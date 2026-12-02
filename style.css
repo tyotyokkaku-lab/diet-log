@@ -299,3 +299,12 @@ dialog { max-height: 90dvh; overflow-y: auto; }
 /* 食事ごとまとめて移す */
 .meal-group h2 small { display: flex; align-items: center; gap: 8px; }
 .meal-move { font-size: 12px; padding: 3px 8px; border-radius: 999px; font-weight: 500; }
+
+.mm-head { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; }
+.mm-all { font-size: 13px; padding: 4px 10px; }
+.mm-list { max-height: 40dvh; overflow-y: auto; border: 1px solid var(--line, #ddd); border-radius: 10px; margin-bottom: 8px; }
+.mm-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line, #eee); }
+.mm-item:last-child { border-bottom: 0; }
+.mm-item input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.mm-item .nm { flex: 1; }
+.mm-item .kc { color: var(--muted); white-space: nowrap; font-size: 14px; }

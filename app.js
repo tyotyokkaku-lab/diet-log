@@ -11,7 +11,7 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-12-02a";
+const APP_VERSION = "2026-12-02b";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
@@ -597,14 +597,26 @@ function mealMoveItems() {
 function openMealMove(meal) {
   mealMoveFrom = { date: currentDate, meal };
   const items = mealMoveItems();
-  $("mmTitle").textContent = `${dateLabel(currentDate)} の${MEAL_LABEL[meal]}（${items.length}品）をまとめて移す`;
+  $("mmTitle").textContent = `${dateLabel(currentDate)} の${MEAL_LABEL[meal]}を移す`;
   $("mmDate").value = todayStr();
   $("mmMeal").innerHTML = MEALS.map((m) => `<option value="${m.id}" ${m.id === meal ? "selected" : ""}>${m.label}</option>`).join("");
+  $("mmList").innerHTML = items.map((e) => `<label class="mm-item"><input type="checkbox" value="${e.id}" checked>
+    <span class="nm">${esc(e.name)}${e.qty !== 1 ? ` ×${Math.round(e.qty * 100) / 100}` : ""}</span>
+    <span class="kc">${r0(e.kcal * e.qty)} kcal</span></label>`).join("");
   updateMealMovePreview();
   $("mealMoveDialog").showModal();
 }
+// チェックの付いた記録だけ
+function mealMoveChecked() {
+  const ids = new Set([...document.querySelectorAll("#mmList input:checked")].map((x) => x.value));
+  return mealMoveItems().filter((e) => ids.has(e.id));
+}
 function updateMealMovePreview() {
-  const items = mealMoveItems();
+  const items = mealMoveChecked();
+  const all = document.querySelectorAll("#mmList input").length;
+  $("mmAll").textContent = items.length === all ? "すべて外す" : "すべて選ぶ";
+  $("mmGo").disabled = !items.length;
+  if (!items.length) { $("mmPreview").textContent = "移すものにチェックを付けてください"; return; }
   const total = items.reduce((a, e) => a + e.kcal * e.qty, 0);
   const d = $("mmDate").value;
   $("mmPreview").textContent = d
@@ -613,10 +625,17 @@ function updateMealMovePreview() {
 }
 $("mmDate").addEventListener("input", updateMealMovePreview);
 $("mmMeal").addEventListener("change", updateMealMovePreview);
+$("mmList").addEventListener("change", updateMealMovePreview);
+$("mmAll").addEventListener("click", () => {
+  const boxes = [...document.querySelectorAll("#mmList input")];
+  const on = !boxes.every((x) => x.checked);
+  boxes.forEach((x) => { x.checked = on; });
+  updateMealMovePreview();
+});
 $("mealMoveDialog").addEventListener("close", () => {
   if ($("mealMoveDialog").returnValue !== "move") return;
   const d = $("mmDate").value, meal = $("mmMeal").value;
-  const items = mealMoveItems();
+  const items = mealMoveChecked();
   if (!d || !items.length) return;
   if (d === mealMoveFrom.date && meal === mealMoveFrom.meal) return;
   items.forEach((e) => { e.date = d; e.meal = meal; });
