@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="食事ログ">
-  <link rel="stylesheet" href="style.css?v=2026-11-28a">
+  <link rel="stylesheet" href="style.css?v=2026-12-02a">
 </head>
 <body>
   <header class="topbar">
@@ -147,6 +147,21 @@
     </form>
   </dialog>
 
+  <dialog id="mealMoveDialog">
+    <form method="dialog">
+      <h3 id="mmTitle">まとめて移す</h3>
+      <div class="row">
+        <label class="field"><span>移す先の日</span><input id="mmDate" type="date"></label>
+        <label class="field"><span>食事</span><select id="mmMeal"></select></label>
+      </div>
+      <p class="hint move-preview" id="mmPreview"></p>
+      <div class="row">
+        <button value="cancel" formnovalidate>キャンセル</button>
+        <button value="move" class="primary">移す</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="editDialog">
     <form method="dialog" id="editForm">
       <h3>記録を編集</h3>
@@ -185,6 +200,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-11-28a"></script>
+  <script type="module" src="app.js?v=2026-12-02a"></script>
 </body>
 </html>

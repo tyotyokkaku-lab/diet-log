@@ -295,3 +295,7 @@ input, select, textarea, .paste-box textarea { font-size: 16px; }
 .move-preview { font-weight: 600; color: var(--text); }
 .move-go { width: 100%; }
 dialog { max-height: 90dvh; overflow-y: auto; }
+
+/* 食事ごとまとめて移す */
+.meal-group h2 small { display: flex; align-items: center; gap: 8px; }
+.meal-move { font-size: 12px; padding: 3px 8px; border-radius: 999px; font-weight: 500; }

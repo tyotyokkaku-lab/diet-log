@@ -11,7 +11,7 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-11-28a";
+const APP_VERSION = "2026-12-02a";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
@@ -156,7 +156,7 @@ function renderEntries() {
     const items = list.filter((e) => e.meal === m.id);
     if (!items.length) return "";
     const sum = items.reduce((a, e) => a + e.kcal * e.qty, 0);
-    return `<div class="card meal-group"><h2>${m.label}<small>${r0(sum)} kcal</small></h2>
+    return `<div class="card meal-group"><h2>${m.label}<small>${r0(sum)} kcal<button type="button" class="meal-move" data-move-meal="${m.id}">まとめて移す</button></small></h2>
       ${items.map((e) => `<button class="entry" data-id="${e.id}">
         <span class="nm">${esc(e.name)}${e.qty !== 1 ? ` ×${Math.round(e.qty * 100) / 100}` : ""}
           <small>P ${r1(e.p * e.qty)} / F ${r1(e.f * e.qty)} / C ${r1(e.c * e.qty)}・${SOURCE_LABEL[e.source] || ""}</small></span>
@@ -589,6 +589,42 @@ $("editDialog").addEventListener("close", () => {
   renderToday();
 });
 
+// ---------- 食事ごとまとめて移す ----------
+let mealMoveFrom = null;
+function mealMoveItems() {
+  return mealMoveFrom ? state.entries.filter((e) => e.date === mealMoveFrom.date && e.meal === mealMoveFrom.meal) : [];
+}
+function openMealMove(meal) {
+  mealMoveFrom = { date: currentDate, meal };
+  const items = mealMoveItems();
+  $("mmTitle").textContent = `${dateLabel(currentDate)} の${MEAL_LABEL[meal]}（${items.length}品）をまとめて移す`;
+  $("mmDate").value = todayStr();
+  $("mmMeal").innerHTML = MEALS.map((m) => `<option value="${m.id}" ${m.id === meal ? "selected" : ""}>${m.label}</option>`).join("");
+  updateMealMovePreview();
+  $("mealMoveDialog").showModal();
+}
+function updateMealMovePreview() {
+  const items = mealMoveItems();
+  const total = items.reduce((a, e) => a + e.kcal * e.qty, 0);
+  const d = $("mmDate").value;
+  $("mmPreview").textContent = d
+    ? `${items.length}品・${r0(total)} kcal を ${dateLabel(d)} の${MEAL_LABEL[$("mmMeal").value]}に移します`
+    : "移す先の日を選んでください";
+}
+$("mmDate").addEventListener("input", updateMealMovePreview);
+$("mmMeal").addEventListener("change", updateMealMovePreview);
+$("mealMoveDialog").addEventListener("close", () => {
+  if ($("mealMoveDialog").returnValue !== "move") return;
+  const d = $("mmDate").value, meal = $("mmMeal").value;
+  const items = mealMoveItems();
+  if (!d || !items.length) return;
+  if (d === mealMoveFrom.date && meal === mealMoveFrom.meal) return;
+  items.forEach((e) => { e.date = d; e.meal = meal; });
+  save();
+  renderToday();
+  alert(`${items.length}品を ${dateLabel(d)} の${MEAL_LABEL[meal]}に移しました`);
+});
+
 // ---------- 履歴 ----------
 const fmt = (v, unit = "") => (v == null ? "—" : r0(v) + unit);
 // 記録がある日だけ合計を返す（記録のない日は null）
@@ -952,6 +988,8 @@ $("candidate").addEventListener("click", (e) => {
 });
 
 $("entryList").addEventListener("click", (e) => {
+  const mm = e.target.closest("[data-move-meal]");
+  if (mm) { openMealMove(mm.dataset.moveMeal); return; }
   const b = e.target.closest(".entry");
   if (b) openEdit(b.dataset.id);
 });
