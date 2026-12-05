@@ -1,6 +1,6 @@
 // おくすりチェック：処方された薬を「朝・夕・寝る前」ごとにチェックしていく
 (() => {
-  const APP_VERSION = '2026-12-03a';
+  const APP_VERSION = '2026-12-05a';
   const $ = (id) => document.getElementById(id);
 
   // ---------- 薬（お薬手帳の No.1〜8） ----------
@@ -167,6 +167,14 @@
     return { pills, nose, total, done, skip };
   };
 
+  // 時刻の入力：iPhoneでは回転ダイヤルを動かすたびに change が来るので、
+  // そこで画面を描き直すとダイヤルが閉じてしまう。閉じた（フォーカスが外れた）ときにだけ確定する
+  const onTimeDone = (inp, fn) => {
+    inp.addEventListener('blur', fn);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); });
+  };
+  const editingTime = () => document.activeElement?.matches?.('input[type=time]');
+
   // ---------- 表示 ----------
   const SKIPMARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 12h12"/></svg>';
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -221,11 +229,12 @@
         el.querySelector(".skip-btn")?.addEventListener('click', () => setSkip(it.key));
         el.querySelector('.what').onclick = () => openInfo(m);
         const tin = el.querySelector('.tchip input');
-        if (tin) tin.onchange = () => {
+        if (tin) onTimeDone(tin, () => {
           if (!tin.value) { tin.value = it.time; return; }
+          if (tin.value === it.time) return;
           state.log[cur][it.key] = tin.value;
           save(); render();
-        };
+        });
         cards.appendChild(el);
       }
       const all = sec.querySelector('.all-btn');
@@ -326,13 +335,15 @@
         save(); render();
       };
       el.querySelectorAll('.tchip input').forEach((inp) => {
-        inp.onchange = () => {
-          if (!inp.value) return;
+        onTimeDone(inp, () => {
+          const old = it.times[+inp.dataset.i];
+          if (!inp.value) { inp.value = old; return; }
+          if (inp.value === old) return;
           const times = [...it.times];
           times[+inp.dataset.i] = inp.value;
           state.log[cur][it.key] = times.sort();
           save(); render();
-        };
+        });
       });
       el.querySelectorAll('[data-del]').forEach((b) => {
         b.onclick = () => {
@@ -450,7 +461,16 @@
     render();
   };
   const render0 = render;
-  render = () => { render0(); updateUndo(); };
+  // 時刻を選んでいる途中は描き直さない（タイマーなどで閉じないように）。閉じたあとで描き直す
+  let renderLater = false;
+  document.addEventListener('focusout', () => {
+    if (!renderLater) return;
+    setTimeout(() => { if (renderLater && !editingTime()) { renderLater = false; render(); } }, 0);
+  });
+  render = () => {
+    if (editingTime()) { renderLater = true; return; }
+    render0(); updateUndo();
+  };
 
   render();
 
