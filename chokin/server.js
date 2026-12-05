@@ -1,4 +1,4 @@
-// ふたりの貯金: Cloudflare Worker + D1 (binding: DB)
+// ふたり貯金: Cloudflare Worker + D1 (binding: DB)
 // PAGE and ICONS are injected by build.py
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const BOX_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -30,7 +30,7 @@ export default {
     if (parts[0] === "m" && parts.length === 2) {
       const t = parts[1].replace(/\.webmanifest$/, "");
       if (BOX_RE.test(t)) return new Response(JSON.stringify({
-        name: "ふたりの貯金", short_name: "ふたりの貯金", lang: "ja",
+        name: "ふたり貯金", short_name: "ふたり貯金", lang: "ja",
         start_url: "/c/" + t, scope: "/c/" + t, display: "standalone",
         background_color: "#eef0ef", theme_color: "#eef0ef",
         icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }]
