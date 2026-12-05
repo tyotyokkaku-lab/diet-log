@@ -11,7 +11,7 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-12-02b";
+const APP_VERSION = "2026-12-05a";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
@@ -173,6 +173,8 @@ function renderCandidate(extra = "") {
   const box = $("candidate");
   if (!candidates) { box.innerHTML = extra; return; }
   const { items, source, note } = candidates;
+  // 手入力のときだけ0を空欄にする（AI・写真・辞書の結果は0もそのまま表示）
+  const show = source === "manual" ? blank0 : (n) => n;
   box.innerHTML = `<div class="cand">
     <div><b>この内容で記録しますか？</b><span class="badge ${source === "ai" || source === "photo" ? "ai" : ""}">${SOURCE_LABEL[source]}</span></div>
     ${candidates.photoUrls?.length ? `<div class="thumbs">${candidates.photoUrls.map((u) => `<img src="${u}" alt="送った写真">`).join("")}</div>` : ""}
@@ -183,10 +185,10 @@ function renderCandidate(extra = "") {
         ${items.length > 1 ? `<button type="button" class="cand-rm" data-rm-item="${i}" aria-label="${esc(it.name)}を記録しない">×</button>` : ""}
       </div>
       <div class="row four">
-        <label class="field"><span>kcal</span><input data-k="kcal" type="number" inputmode="decimal" step="any" value="${blank0(r0(it.kcal * it.qty))}"></label>
-        <label class="field"><span>P</span><input data-k="p" type="number" inputmode="decimal" step="any" value="${blank0(r1(it.p * it.qty))}"></label>
-        <label class="field"><span>F</span><input data-k="f" type="number" inputmode="decimal" step="any" value="${blank0(r1(it.f * it.qty))}"></label>
-        <label class="field"><span>C</span><input data-k="c" type="number" inputmode="decimal" step="any" value="${blank0(r1(it.c * it.qty))}"></label>
+        <label class="field"><span>kcal</span><input data-k="kcal" type="number" inputmode="decimal" step="any" value="${show(r0(it.kcal * it.qty))}"></label>
+        <label class="field"><span>P</span><input data-k="p" type="number" inputmode="decimal" step="any" value="${show(r1(it.p * it.qty))}"></label>
+        <label class="field"><span>F</span><input data-k="f" type="number" inputmode="decimal" step="any" value="${show(r1(it.f * it.qty))}"></label>
+        <label class="field"><span>C</span><input data-k="c" type="number" inputmode="decimal" step="any" value="${show(r1(it.c * it.qty))}"></label>
       </div>
       <label class="field qty"><span>量（人前）</span><input data-k="qty" type="number" inputmode="decimal" step="0.1" min="0.1" value="${it.qty}"></label>
     </div>`).join("")}
