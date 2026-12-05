@@ -11,7 +11,7 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-12-05a";
+const APP_VERSION = "2026-12-05b";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
@@ -176,7 +176,7 @@ function renderCandidate(extra = "") {
   // 手入力のときだけ0を空欄にする（AI・写真・辞書の結果は0もそのまま表示）
   const show = source === "manual" ? blank0 : (n) => n;
   box.innerHTML = `<div class="cand">
-    <div><b>この内容で記録しますか？</b><span class="badge ${source === "ai" || source === "photo" ? "ai" : ""}">${SOURCE_LABEL[source]}</span></div>
+    <div class="cand-head"><b>この内容で記録しますか？</b><span class="cand-count">（${items.length}品）</span><span class="badge ${source === "ai" || source === "photo" ? "ai" : ""}">${SOURCE_LABEL[source]}</span></div>
     ${candidates.photoUrls?.length ? `<div class="thumbs">${candidates.photoUrls.map((u) => `<img src="${u}" alt="送った写真">`).join("")}</div>` : ""}
     <p class="note">数値は「量」に合わせた合計です。量を変えると自動で計算し直します。違っていたら直してから記録してください。</p>
     ${items.map((it, i) => `<div class="cand-item" data-i="${i}">
