@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.2.2';
+  const APP_VERSION = '1.2.3';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,14 +45,16 @@
   const sDay = (y, m, d) => { const n = toNum(d); return `${y}-${pad(m)}-${pad(!n || n > lastDay(y, m) ? lastDay(y, m) : n)}`; };
 
   function defaultNo(ym) {
-    // ほかの月で一番大きい番号＋1（なければ設定の「次の請求書番号」）
-    let max = 0, width = 3;
-    for (const [k, v] of Object.entries(st.m)) {
-      if (k === ym || !v.no) continue;
-      const n = toNum(v.no); if (Number.isFinite(n) && n > max) { max = n; width = Math.max(width, String(v.no).length); }
+    // 前の月で番号が決まっている一番新しい請求書の番号から、1か月ごとに1ずつ足す
+    // （例：11月が011なら12月は012、1月は013、2月は014…）
+    const prev = Object.keys(st.m).filter((k) => k < ym && st.m[k].no != null && Number.isFinite(toNum(st.m[k].no))).sort().pop();
+    let no = prev ? toNum(st.m[prev].no) : (toNum(st.s.nextNo) || 1) - 1;
+    const width = prev ? Math.max(3, String(st.m[prev].no).length) : 3;
+    if (prev) {
+      const [py, pm] = prev.split('-').map(Number), [y, m] = ym.split('-').map(Number);
+      no += (y - py) * 12 + (m - pm) - 1;
     }
-    const next = Math.max(max + 1, toNum(st.s.nextNo) || 1);
-    return pad(next, width);
+    return pad(no + 1, width);
   }
   function info(ym = curYm()) {
     const [y, m] = ym.split('-').map(Number);
