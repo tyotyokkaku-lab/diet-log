@@ -213,5 +213,6 @@ body { position: fixed; inset: 0; padding: 0 !important; }
 .ytable td { text-align: right; padding: 10px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
 .ytable td small { display: block; font-size: 10px; color: #c27a00; }
 .ytable tr.none td { color: var(--muted); }
-.ytable tr.sum td { font-weight: 700; border-top: 2px solid var(--fg); }
+.ytable tr.ytot td { font-weight: 700; border-top: 2px solid var(--fg); background: var(--accent-soft); }
 .tabbar button { max-width: 110px; }
+.ytable tr.ylab td { border-top: 0; padding: 2px 4px 0; font-size: 11px; color: var(--muted); }

@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.7.0';
+  const APP_VERSION = '1.7.1';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -450,7 +450,7 @@
     $('yDays').textContent = d.days + '日';
     $('yNote').textContent = d.open.length ? `※ まだ完了していない月があります（${d.open.map((r) => r.m + '月').join('・')}）。その月の分も合計に入っています。` : '';
     $('yBody').innerHTML = d.rows.map((r) => `<tr data-ym="${r.ym}" class="${r.has ? '' : 'none'}"><td>${r.m}月${r.has && !r.done ? '<small>作成中</small>' : ''}</td><td>${r.has ? r.days : ''}</td><td>${r.has ? fmt(r.total) : '−'}</td><td>${r.has ? fmt(r.sub) : ''}</td><td>${r.has ? fmt(r.tax) : ''}</td></tr>`).join('')
-      + `<tr class="sum"><td>合計</td><td>${d.days}</td><td>${fmt(d.total)}</td><td>${fmt(d.sub)}</td><td>${fmt(d.tax)}</td></tr>`;
+      + `<tr class="ytot"><td>合計</td><td>${d.days}日</td><td>${fmt(d.total)}</td><td>${fmt(d.sub)}</td><td>${fmt(d.tax)}</td></tr><tr class="ylab"><td></td><td>日数</td><td>税込</td><td>税抜</td><td>消費税</td></tr>`;
   }
   $('yBody').addEventListener('click', (e) => {
     const r = e.target.closest('tr[data-ym]'); if (!r || r.classList.contains('none')) return;
