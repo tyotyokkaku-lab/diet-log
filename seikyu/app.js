@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -91,6 +91,26 @@
   }
   const move = (k) => { cur.m += k; if (cur.m < 1) { cur.m = 12; cur.y--; } if (cur.m > 12) { cur.m = 1; cur.y++; } render(); };
   $('prevM').addEventListener('click', () => move(-1));
+  // 左右にスワイプで月を移動（左へ＝次の月、右へ＝前の月）。設定画面と入力欄の上では動かさない
+  {
+    let sx = null, sy = 0, st0 = 0;
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1 || view === 'set' || e.target.closest('input, textarea, select')) { sx = null; return; }
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st0 = Date.now();
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (sx == null) return;
+      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - st0 > 800) return;
+      move(dx < 0 ? 1 : -1);
+      const m = document.querySelector('main.view:not([hidden])');
+      if (m) { m.classList.remove('swL', 'swR'); void m.offsetWidth; m.classList.add(dx < 0 ? 'swL' : 'swR'); }
+    }, { passive: true });
+  }
+  // 2本指の拡大（iPhoneのSafari）を止める
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   $('nextM').addEventListener('click', () => move(1));
 
   // ---------- 入力 ----------

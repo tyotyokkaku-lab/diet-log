@@ -148,3 +148,14 @@ h2.ttl { color: var(--fg); font-size: 17px; font-weight: 700; }
 #view-preview .paperWrap { margin-bottom: 20px; }
 @media print { .topbar { display: none !important; } }
 .card.warn .btn { margin-top: 10px; }
+
+/* 拡大させない（ダブルタップ・2本指）。縦のスクロールだけ許す */
+html, body { touch-action: pan-y; -webkit-text-size-adjust: 100%; }
+button, input, textarea, select, a { touch-action: manipulation; }
+.form input { min-width: 0; max-width: 100%; }
+.form input[type="date"] { text-align: left; }
+/* スワイプしたときに少し流れる */
+@keyframes swL { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes swR { from { transform: translateX(-40px); opacity: .3; } to { transform: none; opacity: 1; } }
+main.swL { animation: swL .22s ease-out; }
+main.swR { animation: swR .22s ease-out; }
