@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
-<link rel="stylesheet" href="style.css?v=1.1.1">
+<link rel="stylesheet" href="style.css?v=1.1.2">
 </head>
 <body>
 
@@ -27,7 +27,8 @@
 <!-- 入力 -->
 <main id="view-make" class="view">
   <div id="needSetup" class="card warn" hidden>
-    はじめに「設定」で自分の情報・取引先・振込先を入れてください。
+    情報がまだ入っていません。チャットで送られた「#import=」のリンクを長押し →「コピー」してから、下のボタンを押してください。
+    <button type="button" class="btn primary pasteImport">コピーしたリンクから情報を入れる</button>
   </div>
   <div class="card form">
     <h2 class="ttl">作業日を追加</h2>
@@ -65,6 +66,10 @@
 
 <!-- 設定 -->
 <main id="view-set" class="view" hidden>
+  <div class="card warn" id="needSetup2" hidden>
+    情報がまだ入っていません。チャットで送られた「#import=」のリンクを長押し →「コピー」してから、下のボタンを押してください。
+    <button type="button" class="btn primary pasteImport">コピーしたリンクから情報を入れる</button>
+  </div>
   <div class="card form">
     <h2>請求先（取引先）</h2>
     <label>会社名<input data-s="toName" type="text"></label>
@@ -120,6 +125,6 @@
 </nav>
 
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=1.1.1"></script>
+<script src="app.js?v=1.1.2"></script>
 </body>
 </html>

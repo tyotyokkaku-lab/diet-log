@@ -169,3 +169,4 @@ h2.ttl { color: var(--fg); font-size: 17px; font-weight: 700; }
 .form .btn + .btn { margin-top: 0; }
 #view-preview .paperWrap { margin-bottom: 20px; }
 @media print { .topbar { display: none !important; } }
+.card.warn .btn { margin-top: 10px; }

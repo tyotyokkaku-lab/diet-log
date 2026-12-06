@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.1.1';
+  const APP_VERSION = '1.1.2';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +85,7 @@
     const mo = month();
     $('monLabel').textContent = `${cur.y}年${cur.m}月`;
     $('topTotal').textContent = fmt(totals(lines()).total);
-    $('needSetup').hidden = !!(st.s.toName && st.s.meName && st.s.bank1);
+    $('needSetup').hidden = $('needSetup2').hidden = !!(st.s.toName && st.s.meName && st.s.bank1);
     return mo;
   }
   const move = (k) => { cur.m += k; if (cur.m < 1) { cur.m = 12; cur.y--; } if (cur.m > 12) { cur.m = 1; cur.y++; } render(); };
@@ -256,6 +256,15 @@
     for (const [k, v] of Object.entries(d.m || {})) if (overwriteMonths || !st.m[k] || !Object.keys(st.m[k].days || {}).length) st.m[k] = v;
     save();
   }
+  // コピーしたリンク（またはデータの文字）を読み取って取り込む
+  document.querySelectorAll('.pasteImport').forEach((b) => b.addEventListener('click', async () => {
+    let txt = '';
+    try { txt = await navigator.clipboard.readText(); } catch {}
+    if (!txt) txt = prompt('コピーしたリンクをここに貼り付けてください') || '';
+    const d = parseImport(txt);
+    if (!d || d.seikyu !== 1) { toast('リンクが読み取れませんでした。もう一度コピーしてください'); return; }
+    applyImport(d, false); render(); toast('情報を入れました');
+  }));
   $('importData').addEventListener('click', () => {
     const d = parseImport($('importText').value);
     if (!d || d.seikyu !== 1) { toast('請求書のデータではありません'); return; }
