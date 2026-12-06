@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.4.0';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -171,63 +171,132 @@
   });
 
   // ---------- 請求書（A4） ----------
-  // 位置・大きさはこれまでの請求書PDF（A4、単位pt）を測った値
-  function paperHTML(ym) {
-    const s = st.s, inf = info(ym), ls = lines(ym), t = totals(ls);
-    const T = (x, y, size, text, al = '') => text === '' || text == null ? '' :
-      `<div class="t ${al}" style="left:${x}pt;top:${y}pt;font-size:${size}pt">${esc(text)}</div>`;
-    const BX = (x0, y0, x1, y1, cls = '') => `<div class="bx ${cls}" style="left:${x0}pt;top:${y0}pt;width:${x1 - x0}pt;height:${y1 - y0}pt"></div>`;
-    const VL = (x, y0, y1) => `<div class="vl" style="left:${x}pt;top:${y0}pt;height:${y1 - y0}pt"></div>`;
-    const HL = (x0, x1, y) => `<div class="hl" style="left:${x0}pt;top:${y}pt;width:${x1 - x0}pt"></div>`;
+  // 位置・大きさはこれまでの請求書PDF（A4、単位pt）を測った値。画面とPDFの両方をこの部品から作る
+  const PAGE_W = 595.28, PAGE_H = 841.89;
+  function paperItems(ym) {
+    const s = st.s, inf = info(ym), ls = lines(ym), t = totals(ls), it = [];
+    const T = (x, y, size, text, al = '') => { if (text !== '' && text != null && text !== false) it.push({ k: 't', x, y, size, text: String(text), al }); };
+    const BX = (x0, y0, x1, y1, w = 0.27) => it.push({ k: 'bx', x0, y0, x1, y1, w });
+    const VL = (x, y0, y1) => it.push({ k: 'l', x0: x, y0, x1: x, y1 });
+    const HL = (x0, x1, y) => it.push({ k: 'l', x0, y0: y, x1, y1: y });
     const R = 552.7, L = 42.5;
-    let h = '';
-    h += T(297.6, 42.5, 16, '請求書', 'c');
+    T(297.6, 42.5, 16, '請求書', 'c');
     // 請求先
-    h += T(L, 100, 14, s.toName);
-    h += T(L, 120, 9, s.toZip && '〒' + s.toZip);
-    h += T(L, 132, 9, s.toAddr);
-    h += T(L, 148, 9, s.toTel);
-    h += T(L, 160, 9, s.toPerson && s.toPerson + '　様');
+    T(L, 100, 14, s.toName);
+    T(L, 120, 9, s.toZip && '〒' + s.toZip);
+    T(L, 132, 9, s.toAddr);
+    T(L, 148, 9, s.toTel);
+    T(L, 160, 9, s.toPerson && s.toPerson + '　様');
     // 請求日・番号
-    h += T(360, 101, 9, '請求日') + T(R, 100, 9, inf.date, 'r');
-    h += T(360, 117, 9, '請求書番号') + T(R, 116, 9, inf.no, 'r');
-    if (s.meReg) h += T(360, 133, 9, '登録番号') + T(R, 132, 9, s.meReg, 'r');
+    T(360, 101, 9, '請求日'); T(R, 100, 9, inf.date, 'r');
+    T(360, 117, 9, '請求書番号'); T(R, 116, 9, inf.no, 'r');
+    if (s.meReg) { T(360, 133, 9, '登録番号'); T(R, 132, 9, s.meReg, 'r'); }
     // 自分
-    h += T(360, 208, 9, s.meName.trim().replace(/\s+/, '　'));
-    h += T(360, 223, 9, s.meZip && '〒' + s.meZip);
+    T(360, 208, 9, s.meName.trim().replace(/\s+/, '　'));
+    T(360, 223, 9, s.meZip && '〒' + s.meZip);
     let y = 235.7;
-    for (const v of [s.meAddr, s.meAddr2, s.meTel && 'Tel: ' + s.meTel]) if (v) { h += T(360, y, 9, v); y += 12.7; }
+    for (const v of [s.meAddr, s.meAddr2, s.meTel && 'Tel: ' + s.meTel]) if (v) { T(360, y, 9, v); y += 12.7; }
     // 件名・金額
-    h += T(L, 237, 9, '下記の通りご請求申し上げます。');
-    h += T(L, 255.4, 12, '件名') + T(100, 255, 12, inf.subject);
-    h += BX(L, 276, 336.5, 319.3) + VL(128.5, 276, 319.3) + VL(202, 276, 319.3) + HL(L, 336.5, 294);
-    h += T(85.5, 280, 9, '小計', 'c') + T(165.25, 280, 9, '消費税', 'c') + T(269.25, 280, 9, '請求金額', 'c');
-    h += T(124.5, 302.9, 9, fmt(t.sub) + '円', 'r') + T(198, 302.9, 9, fmt(t.tax) + '円', 'r') + T(332.5, 299.6, 16, fmt(t.total) + '円', 'r');
+    T(L, 237, 9, '下記の通りご請求申し上げます。');
+    T(L, 255.4, 12, '件名'); T(100, 255, 12, inf.subject);
+    BX(L, 276, 336.5, 319.3); VL(128.5, 276, 319.3); VL(202, 276, 319.3); HL(L, 336.5, 294);
+    T(85.5, 280, 9, '小計', 'c'); T(165.25, 280, 9, '消費税', 'c'); T(269.25, 280, 9, '請求金額', 'c');
+    T(124.5, 302.9, 9, fmt(t.sub) + '円', 'r'); T(198, 302.9, 9, fmt(t.tax) + '円', 'r'); T(332.5, 299.6, 16, fmt(t.total) + '円', 'r');
     // 入金期日・振込先
-    h += BX(L, 327.3, 336.5, 380.3) + VL(128.5, 327.3, 380.3) + HL(L, 336.5, 345.3);
-    h += T(85.5, 331.3, 9, '入金期日', 'c') + T(232.5, 331.3, 9, '振込先', 'c');
-    h += T(85.5, 357.8, 9, inf.due, 'c');
-    [s.bank1, s.bank2, s.bank3].filter(Boolean).forEach((v, i) => { h += T(132, 349.9 + i * 8.95, 9, v); });
+    BX(L, 327.3, 336.5, 380.3); VL(128.5, 327.3, 380.3); HL(L, 336.5, 345.3);
+    T(85.5, 331.3, 9, '入金期日', 'c'); T(232.5, 331.3, 9, '振込先', 'c');
+    T(85.5, 357.8, 9, inf.due, 'c');
+    [s.bank1, s.bank2, s.bank3].filter(Boolean).forEach((v, i) => T(132, 349.9 + i * 8.95, 9, v));
     // 明細（15行）
-    h += BX(L, 396, R, 414) + VL(336.5, 396, 414) + VL(398, 396, 414) + VL(466, 396, 414);
-    h += T(189.5, 401, 9, '摘要', 'c') + T(367.25, 401, 9, '数量', 'c') + T(432, 401, 9, '単価', 'c') + T(509.35, 401, 9, '明細金額', 'c');
+    BX(L, 396, R, 414); VL(336.5, 396, 414); VL(398, 396, 414); VL(466, 396, 414);
+    T(189.5, 401, 9, '摘要', 'c'); T(367.25, 401, 9, '数量', 'c'); T(432, 401, 9, '単価', 'c'); T(509.35, 401, 9, '明細金額', 'c');
     const rows = Math.max(15, ls.length);
     for (let i = 0; i < rows; i++) {
       const top = 414 + i * 18, l = ls[i];
-      h += BX(L, top, R, top + 18) + VL(336.5, top, top + 18) + VL(398, top, top + 18) + VL(466, top, top + 18);
-      if (l) h += T(46.5, top + 5, 9, l.desc) + T(367.25, top + 5, 9, fmt(l.qty), 'c') + T(462, top + 5, 9, fmt(l.price), 'r') + T(548, top + 5, 9, fmt(l.qty * l.price), 'r');
+      BX(L, top, R, top + 18); VL(336.5, top, top + 18); VL(398, top, top + 18); VL(466, top, top + 18);
+      if (l) { T(46.5, top + 5, 9, l.desc); T(367.25, top + 5, 9, fmt(l.qty), 'c'); T(462, top + 5, 9, fmt(l.price), 'r'); T(548, top + 5, 9, fmt(l.qty * l.price), 'r'); }
     }
     const dy = (rows - 15) * 18;
     // 内訳
-    h += BX(336.5, 696.9 + dy, R, 727.3 + dy);
-    h += T(340.5, 700.9 + dy, 9, '内訳') + T(371, 700.9 + dy, 9, `${t.rate}%対象(税抜)`) + T(548, 700.9 + dy, 9, fmt(t.sub) + '円', 'r');
-    h += T(371, 716.9 + dy, 6, `${t.rate}%消費税`) + T(548, 716.9 + dy, 6, fmt(t.tax) + '円', 'r');
+    BX(336.5, 696.9 + dy, R, 727.3 + dy);
+    T(340.5, 700.9 + dy, 9, '内訳'); T(371, 700.9 + dy, 9, `${t.rate}%対象(税抜)`); T(548, 700.9 + dy, 9, fmt(t.sub) + '円', 'r');
+    T(371, 716.9 + dy, 6, `${t.rate}%消費税`); T(548, 716.9 + dy, 6, fmt(t.tax) + '円', 'r');
     // 備考
-    h += BX(L, 737.3 + dy, R, 799.3 + dy, 'thick');
-    h += T(58.5, 741.3 + dy, 9, '備考');
-    String(inf.note || '').split('\n').forEach((v, i) => { h += T(58.5, 755.3 + dy + i * 12, 9, v); });
-    h += T(297.6, 812, 9, '1 / 1', 'c');
-    return h;
+    BX(L, 737.3 + dy, R, 799.3 + dy, 0.45);
+    T(58.5, 741.3 + dy, 9, '備考');
+    String(inf.note || '').split('\n').forEach((v, i) => T(58.5, 755.3 + dy + i * 12, 9, v));
+    T(297.6, 812, 9, '1 / 1', 'c');
+    return it;
+  }
+  function paperHTML(ym) {
+    return paperItems(ym).map((o) => {
+      if (o.k === 't') return `<div class="t ${o.al}" style="left:${o.x}pt;top:${o.y}pt;font-size:${o.size}pt">${esc(o.text)}</div>`;
+      if (o.k === 'bx') return `<div class="bx" style="left:${o.x0}pt;top:${o.y0}pt;width:${o.x1 - o.x0}pt;height:${o.y1 - o.y0}pt;border-width:${o.w}pt"></div>`;
+      return o.x0 === o.x1 ? `<div class="vl" style="left:${o.x0}pt;top:${o.y0}pt;height:${o.y1 - o.y0}pt"></div>`
+        : `<div class="hl" style="left:${o.x0}pt;top:${o.y0}pt;width:${o.x1 - o.x0}pt"></div>`;
+    }).join('');
+  }
+
+  // ---------- PDFを作る（ホーム画面のアプリでは印刷が使えないので、PDFを自分で作って共有する） ----------
+  let libP = null, fontP = null;
+  const loadLib = () => (libP ||= new Promise((ok, ng) => {
+    if (window.PDFLib) return ok();
+    const sc = document.createElement('script'); sc.src = '../vendor/pdf-lib-1.17.1-fontkit-1.1.1.js';
+    sc.onload = ok; sc.onerror = () => { libP = null; ng(new Error('lib')); }; document.head.appendChild(sc);
+  }));
+  const loadFont = () => (fontP ||= fetch('fonts/seikyu-gothic-p.ttf').then((r) => { if (!r.ok) throw new Error('font'); return r.arrayBuffer(); }).catch((e) => { fontP = null; throw e; }));
+  async function buildPdf(ym) {
+    await loadLib(); const fontBytes = await loadFont();
+    const { PDFDocument, rgb } = window.PDFLib;
+    const doc = await PDFDocument.create(); doc.registerFontkit(window.fontkit);
+    const font = await doc.embedFont(fontBytes, { subset: true });
+    const inf = info(ym);
+    doc.setTitle(`請求書_${inf.no}`); doc.setCreator('請求書作成'); doc.setProducer('請求書作成');
+    const pg = doc.addPage([PAGE_W, PAGE_H]), black = rgb(0, 0, 0);
+    for (const o of paperItems(ym)) {
+      if (o.k === 't') {
+        const w = font.widthOfTextAtSize(o.text, o.size);
+        const x = o.al === 'r' ? o.x - w : o.al === 'c' ? o.x - w / 2 : o.x;
+        pg.drawText(o.text, { x, y: PAGE_H - (o.y + 0.88 * o.size), size: o.size, font, color: black });
+      } else if (o.k === 'bx') {
+        pg.drawRectangle({ x: o.x0, y: PAGE_H - o.y1, width: o.x1 - o.x0, height: o.y1 - o.y0, borderColor: black, borderWidth: o.w });
+      } else {
+        pg.drawLine({ start: { x: o.x0, y: PAGE_H - o.y0 }, end: { x: o.x1, y: PAGE_H - o.y1 }, thickness: 0.27, color: black });
+      }
+    }
+    const bytes = await doc.save();
+    return new File([bytes], `請求書_${inf.no}.pdf`, { type: 'application/pdf' });
+  }
+  // 画面を開いたときに先に作っておく（ボタンを押したらすぐ共有できるように）
+  let pdfReady = null, pdfTimer = 0;
+  const pdfKey = (ym) => JSON.stringify([ym, st.s, st.m[ym], info(ym)]);
+  function prepPdf() {
+    clearTimeout(pdfTimer);
+    const ym = curYm(); if (!lines(ym).length) return;
+    const key = pdfKey(ym);
+    if (pdfReady && pdfReady.key === key) return;
+    pdfTimer = setTimeout(() => {
+      const job = { key, p: buildPdf(ym) }; pdfReady = job;
+      job.p.then((f) => { job.file = f; }).catch(() => { if (pdfReady === job) pdfReady = null; });
+    }, 250);
+  }
+  async function sharePdf() {
+    const ym = curYm(), key = pdfKey(ym);
+    let file = pdfReady && pdfReady.key === key ? pdfReady.file : null;
+    if (!file) {
+      toast('PDFを作っています…');
+      try { file = await buildPdf(ym); pdfReady = { key, file, p: Promise.resolve(file) }; }
+      catch { toast('PDFを作れませんでした。電波のある所でもう一度押してください'); return; }
+    }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }); }
+      catch (e) { if (e && e.name === 'NotAllowedError') toast('PDFができました。もう一度ボタンを押してください'); }
+      return;
+    }
+    // 共有が使えない（パソコンなど）ときはダウンロード
+    const url = URL.createObjectURL(file), a = document.createElement('a');
+    a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   function fitPaper() {
     const w = $('paperWrap').clientWidth, sc = Math.min(1, w / 793.7);
@@ -245,6 +314,7 @@
     ['fSubject', 'fDate', 'fNo', 'fDue'].forEach((id) => { $(id).disabled = done; });
     $('resetMonth').hidden = done;
     requestAnimationFrame(fitPaper);
+    prepPdf();
   }
   window.addEventListener('resize', () => { if (!$('view-preview').hidden) fitPaper(); });
   [['fSubject', 'subject'], ['fDate', 'date'], ['fNo', 'no'], ['fDue', 'due']].forEach(([id, k]) =>
@@ -256,10 +326,8 @@
   $('printBtn').addEventListener('click', () => {
     if (!lines().length) { toast('まだ明細がありません'); return; }
     // PDFを作っただけでは何も固定しない（やり直せる）。固定は「完了にする」で
-    document.title = `請求書_${info().no}_${cur.y}年${cur.m}月`;
-    window.print();
+    sharePdf();
   });
-  window.addEventListener('afterprint', () => { document.title = '請求書作成'; });
   $('sentBtn').addEventListener('click', () => {
     const mo = month();
     if (mo.sent) {
