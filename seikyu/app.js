@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.4.1';
+  const APP_VERSION = '1.5.1';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -100,7 +100,7 @@
   {
     let sx = null, sy = 0, st0 = 0;
     document.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1 || view === 'set' || e.target.closest('input, textarea, select')) { sx = null; return; }
+      if (e.touches.length !== 1 || view === 'set' || e.target.closest('input, textarea, select, #zoomer')) { sx = null; return; }
       sx = e.touches[0].clientX; sy = e.touches[0].clientY; st0 = Date.now();
     }, { passive: true });
     document.addEventListener('touchend', (e) => {
@@ -116,6 +116,60 @@
   // 2本指の拡大（iPhoneのSafari）を止める
   ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+  // ---------- 請求書を大きく見る（ここだけ拡大できる） ----------
+  {
+    const zm = $('zoomer'), zp = $('zpaper'), PW = 793.7, PH = 1122.5;
+    let base = 1, sc = 1, tx = 0, ty = 0, g = null, lastTap = 0;
+    const apply = () => { zp.style.transform = `translate(${tx}px,${ty}px) scale(${base * sc})`; };
+    const clamp = () => {
+      const w = PW * base * sc, h = PH * base * sc, vw = innerWidth, vh = innerHeight;
+      tx = w <= vw ? (vw - w) / 2 : Math.min(0, Math.max(vw - w, tx));
+      ty = h <= vh ? (vh - h) / 2 : Math.min(0, Math.max(vh - h, ty));
+    };
+    const zoomAt = (ns, px, py) => {
+      ns = Math.min(5, Math.max(1, ns));
+      const cx = (px - tx) / (base * sc), cy = (py - ty) / (base * sc);
+      sc = ns; tx = px - cx * base * sc; ty = py - cy * base * sc; clamp(); apply();
+    };
+    const open = () => {
+      if (!lines().length) return;
+      zp.innerHTML = paperHTML(curYm()); zm.hidden = false;
+      base = Math.min(innerWidth / PW, innerHeight / PH); sc = 1; tx = 0; ty = 0; clamp(); apply();
+    };
+    $('paperWrap').addEventListener('click', open);
+    $('zclose').addEventListener('click', () => { zm.hidden = true; });
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+    zm.addEventListener('touchstart', (e) => {
+      if (e.target.closest('.zclose')) return;
+      const t = e.touches;
+      if (t.length >= 2) g = { pinch: true, d: dist(t), m: mid(t), sc, tx, ty };
+      else {
+        g = { pinch: false, x: t[0].clientX, y: t[0].clientY, tx, ty, moved: false };
+        const now = Date.now();
+        if (now - lastTap < 300) { zoomAt(sc > 1.2 ? 1 : 2.5, t[0].clientX, t[0].clientY); lastTap = 0; g = null; }
+        else lastTap = now;
+      }
+    }, { passive: true });
+    zm.addEventListener('touchmove', (e) => {
+      e.preventDefault(); if (!g) return;
+      const t = e.touches;
+      if (g.pinch && t.length >= 2) {
+        const ns = Math.min(5, Math.max(1, g.sc * dist(t) / g.d)), [mx, my] = mid(t);
+        const cx = (g.m[0] - g.tx) / (base * g.sc), cy = (g.m[1] - g.ty) / (base * g.sc);
+        sc = ns; tx = mx - cx * base * sc; ty = my - cy * base * sc; clamp(); apply();
+      } else if (!g.pinch && t.length === 1) {
+        tx = g.tx + t[0].clientX - g.x; ty = g.ty + t[0].clientY - g.y; clamp(); apply();
+      }
+    }, { passive: false });
+    zm.addEventListener('touchend', (e) => {
+      // 2本指のあと1本残ったら、そこから動かせるように
+      if (e.touches.length === 1) g = { pinch: false, x: e.touches[0].clientX, y: e.touches[0].clientY, tx, ty };
+      else if (!e.touches.length) g = null;
+    }, { passive: true });
+    window.addEventListener('resize', () => { if (!zm.hidden) { base = Math.min(innerWidth / PW, innerHeight / PH); clamp(); apply(); } });
+  }
   $('nextM').addEventListener('click', () => move(1));
 
   // ---------- 入力 ----------
@@ -229,12 +283,14 @@
     return it;
   }
   function paperHTML(ym) {
-    return paperItems(ym).map((o) => {
-      if (o.k === 't') return `<div class="t ${o.al}" style="left:${o.x}pt;top:${o.y}pt;font-size:${o.size}pt">${esc(o.text)}</div>`;
-      if (o.k === 'bx') return `<div class="bx" style="left:${o.x0}pt;top:${o.y0}pt;width:${o.x1 - o.x0}pt;height:${o.y1 - o.y0}pt;border-width:${o.w}pt"></div>`;
-      return o.x0 === o.x1 ? `<div class="vl" style="left:${o.x0}pt;top:${o.y0}pt;height:${o.y1 - o.y0}pt"></div>`
-        : `<div class="hl" style="left:${o.x0}pt;top:${o.y0}pt;width:${o.x1 - o.x0}pt"></div>`;
-    }).join('');
+    // 文字は div、線はまとめて1枚の SVG（拡大しても線が2重にならない）
+    let txt = '', svg = '';
+    for (const o of paperItems(ym)) {
+      if (o.k === 't') txt += `<div class="t ${o.al}" style="left:${o.x}pt;top:${o.y}pt;font-size:${o.size}pt">${esc(o.text)}</div>`;
+      else if (o.k === 'bx') svg += `<rect x="${o.x0}" y="${o.y0}" width="${o.x1 - o.x0}" height="${o.y1 - o.y0}" fill="none" stroke="#000" stroke-width="${o.w}"/>`;
+      else svg += `<line x1="${o.x0}" y1="${o.y0}" x2="${o.x1}" y2="${o.y1}" stroke="#000" stroke-width="0.27"/>`;
+    }
+    return `<svg class="lines" viewBox="0 0 ${PAGE_W} ${PAGE_H}" width="${PAGE_W}pt" height="${PAGE_H}pt" xmlns="http://www.w3.org/2000/svg">${svg}</svg>` + txt;
   }
 
   // ---------- PDFを作る（ホーム画面のアプリでは印刷が使えないので、PDFを自分で作って共有する） ----------

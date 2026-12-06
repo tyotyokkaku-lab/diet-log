@@ -166,3 +166,18 @@ main.swR { animation: swR .22s ease-out; }
 #sentBtn { background: #1a8a4a; color: #fff; }
 #sentBtn.done { background: transparent; color: var(--muted); border: 1px solid var(--line); font-size: 15px; padding: 12px; }
 .form input:disabled { color: var(--fg); opacity: .65; -webkit-text-fill-color: var(--fg); }
+
+/* 請求書を大きく見る（ここだけ拡大できる） */
+.hint.center { text-align: center; margin: 0 0 8px; }
+.paperWrap { cursor: zoom-in; }
+.zoomer { position: fixed; inset: 0; z-index: 20; background: #3a3a3c; overflow: hidden; touch-action: none; }
+.zoomer[hidden] { display: none; }
+.zstage { position: absolute; inset: 0; }
+.zoomer .paper { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: 0 2px 16px rgba(0,0,0,.4); }
+.zclose {
+  position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 22px; touch-action: manipulation;
+}
+.zhint { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); margin: 0; text-align: center; color: #fff; font-size: 12px; opacity: .8; pointer-events: none; }
+@media print { #zoomer { display: none !important; } }
+.paper svg.lines { position: absolute; left: 0; top: 0; overflow: visible; shape-rendering: geometricPrecision; }
