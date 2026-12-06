@@ -1,0 +1,9 @@
+name = "warikan"
+main = "dist/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "warikan-db"
+database_id = "e87ac7a1-ea4a-43d2-bc7a-e290306119bd"

@@ -1,0 +1,9 @@
+name = "chokin"
+main = "dist/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chokin"
+database_id = "79581bcc-cd51-4433-8bc0-f1ea03264be8"

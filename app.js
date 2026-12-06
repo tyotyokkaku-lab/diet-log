@@ -11,7 +11,7 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-11-22d";
+const APP_VERSION = "2026-12-05b";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
@@ -156,9 +156,9 @@ function renderEntries() {
     const items = list.filter((e) => e.meal === m.id);
     if (!items.length) return "";
     const sum = items.reduce((a, e) => a + e.kcal * e.qty, 0);
-    return `<div class="card meal-group"><h2>${m.label}<small>${r0(sum)} kcal</small></h2>
+    return `<div class="card meal-group"><h2>${m.label}<small>${r0(sum)} kcal<button type="button" class="meal-move" data-move-meal="${m.id}">まとめて移す</button></small></h2>
       ${items.map((e) => `<button class="entry" data-id="${e.id}">
-        <span class="nm">${esc(e.name)}${e.qty !== 1 ? ` ×${e.qty}` : ""}
+        <span class="nm">${esc(e.name)}${e.qty !== 1 ? ` ×${Math.round(e.qty * 100) / 100}` : ""}
           <small>P ${r1(e.p * e.qty)} / F ${r1(e.f * e.qty)} / C ${r1(e.c * e.qty)}・${SOURCE_LABEL[e.source] || ""}</small></span>
         <span class="kc">${r0(e.kcal * e.qty)} kcal</span></button>`).join("")}</div>`;
   }).join("");
@@ -173,8 +173,10 @@ function renderCandidate(extra = "") {
   const box = $("candidate");
   if (!candidates) { box.innerHTML = extra; return; }
   const { items, source, note } = candidates;
+  // 手入力のときだけ0を空欄にする（AI・写真・辞書の結果は0もそのまま表示）
+  const show = source === "manual" ? blank0 : (n) => n;
   box.innerHTML = `<div class="cand">
-    <div><b>この内容で記録しますか？</b><span class="badge ${source === "ai" || source === "photo" ? "ai" : ""}">${SOURCE_LABEL[source]}</span></div>
+    <div class="cand-head"><b>この内容で記録しますか？</b><span class="cand-count">（${items.length}品）</span><span class="badge ${source === "ai" || source === "photo" ? "ai" : ""}">${SOURCE_LABEL[source]}</span></div>
     ${candidates.photoUrls?.length ? `<div class="thumbs">${candidates.photoUrls.map((u) => `<img src="${u}" alt="送った写真">`).join("")}</div>` : ""}
     <p class="note">数値は「量」に合わせた合計です。量を変えると自動で計算し直します。違っていたら直してから記録してください。</p>
     ${items.map((it, i) => `<div class="cand-item" data-i="${i}">
@@ -183,10 +185,10 @@ function renderCandidate(extra = "") {
         ${items.length > 1 ? `<button type="button" class="cand-rm" data-rm-item="${i}" aria-label="${esc(it.name)}を記録しない">×</button>` : ""}
       </div>
       <div class="row four">
-        <label class="field"><span>kcal</span><input data-k="kcal" type="number" inputmode="decimal" step="any" value="${blank0(r0(it.kcal * it.qty))}"></label>
-        <label class="field"><span>P</span><input data-k="p" type="number" inputmode="decimal" step="any" value="${blank0(r1(it.p * it.qty))}"></label>
-        <label class="field"><span>F</span><input data-k="f" type="number" inputmode="decimal" step="any" value="${blank0(r1(it.f * it.qty))}"></label>
-        <label class="field"><span>C</span><input data-k="c" type="number" inputmode="decimal" step="any" value="${blank0(r1(it.c * it.qty))}"></label>
+        <label class="field"><span>kcal</span><input data-k="kcal" type="number" inputmode="decimal" step="any" value="${show(r0(it.kcal * it.qty))}"></label>
+        <label class="field"><span>P</span><input data-k="p" type="number" inputmode="decimal" step="any" value="${show(r1(it.p * it.qty))}"></label>
+        <label class="field"><span>F</span><input data-k="f" type="number" inputmode="decimal" step="any" value="${show(r1(it.f * it.qty))}"></label>
+        <label class="field"><span>C</span><input data-k="c" type="number" inputmode="decimal" step="any" value="${show(r1(it.c * it.qty))}"></label>
       </div>
       <label class="field qty"><span>量（人前）</span><input data-k="qty" type="number" inputmode="decimal" step="0.1" min="0.1" value="${it.qty}"></label>
     </div>`).join("")}
@@ -515,8 +517,39 @@ function openEdit(id) {
   $("eMeal").innerHTML = MEALS.map((m) => `<option value="${m.id}" ${m.id === e.meal ? "selected" : ""}>${m.label}</option>`).join("");
   $("eQty").value = e.qty;
   $("eKcal").value = r0(e.kcal); $("eP").value = r1(e.p); $("eF").value = r1(e.f); $("eC").value = r1(e.c);
+  // 一部を移す：既定は「今日」（今日の記録なら同じ日）、別の日へなら朝
+  $("eMoveBox").open = false;
+  $("eMoveM").value = ""; $("eMoveN").value = "";
+  const t = todayStr();
+  $("eMoveDate").value = t;
+  const destMeal = e.date !== t ? "breakfast" : defaultMeal();
+  $("eMoveMeal").innerHTML = MEALS.map((m) => `<option value="${m.id}" ${m.id === destMeal ? "selected" : ""}>${m.label}</option>`).join("");
+  updateMovePreview();
   $("editDialog").showModal();
 }
+function moveFraction() {
+  const m = num($("eMoveM").value), n = num($("eMoveN").value);
+  if (m <= 0 || n <= 0 || m > n) return null;
+  return m / n;
+}
+function updateMovePreview() {
+  const frac = moveFraction();
+  const qty = num($("eQty").value) || 1, kcal1 = num($("eKcal").value);
+  const total = kcal1 * qty;
+  if (frac == null) {
+    $("eMovePreview").textContent = num($("eMoveM").value) > num($("eMoveN").value) && num($("eMoveN").value) > 0
+      ? "「移す分」が「全体」より大きくなっています" : "移す分と全体を入れると、ここに結果が出ます";
+    return;
+  }
+  const dest = $("eMoveDate").value ? dateLabel($("eMoveDate").value) : "";
+  const meal = MEAL_LABEL[$("eMoveMeal").value] || "";
+  $("eMovePreview").textContent = frac >= 1
+    ? `全部（${r0(total)} kcal）を ${dest} の${meal} に移します`
+    : `${r0(total * frac)} kcal を ${dest} の${meal} に移し、ここには ${r0(total * (1 - frac))} kcal が残ります`;
+}
+["eMoveM", "eMoveN", "eMoveDate", "eMoveMeal", "eQty", "eKcal"].forEach((id) => $(id).addEventListener("input", updateMovePreview));
+$("eMoveMeal").addEventListener("change", updateMovePreview);
+
 $("editDialog").addEventListener("close", () => {
   const action = $("editDialog").returnValue;
   const i = state.entries.findIndex((x) => x.id === editingId);
@@ -531,9 +564,86 @@ $("editDialog").addEventListener("close", () => {
     e.qty = num($("eQty").value) || 1;
     e.kcal = num($("eKcal").value); e.p = num($("eP").value); e.f = num($("eF").value); e.c = num($("eC").value);
     upsertDict(e, e.source === "ai" || e.source === "photo" ? "manual" : e.source, null);
+  } else if (action === "move") {
+    const frac = moveFraction();
+    const destDate = $("eMoveDate").value;
+    if (frac == null || !destDate) { alert("「移す分 / 全体」と移す先の日を正しく入れてください。"); return; }
+    const e = state.entries[i];
+    // 先に編集欄の内容を反映してから移す
+    e.name = $("eName").value.trim() || e.name;
+    e.meal = $("eMeal").value;
+    e.qty = num($("eQty").value) || 1;
+    e.kcal = num($("eKcal").value); e.p = num($("eP").value); e.f = num($("eF").value); e.c = num($("eC").value);
+    const destMeal = $("eMoveMeal").value;
+    if (frac >= 1) {
+      e.date = destDate; e.meal = destMeal;
+    } else {
+      const movedQty = e.qty * frac;
+      e.qty = Math.round((e.qty - movedQty) * 1000) / 1000;
+      state.entries.push({ ...e, id: uid(), date: destDate, meal: destMeal, qty: Math.round(movedQty * 1000) / 1000, createdAt: Date.now() });
+    }
+    save();
+    renderToday();
+    alert(`${dateLabel(destDate)} の${MEAL_LABEL[destMeal]}に移しました`);
+    return;
   } else return;
   save();
   renderToday();
+});
+
+// ---------- 食事ごとまとめて移す ----------
+let mealMoveFrom = null;
+function mealMoveItems() {
+  return mealMoveFrom ? state.entries.filter((e) => e.date === mealMoveFrom.date && e.meal === mealMoveFrom.meal) : [];
+}
+function openMealMove(meal) {
+  mealMoveFrom = { date: currentDate, meal };
+  const items = mealMoveItems();
+  $("mmTitle").textContent = `${dateLabel(currentDate)} の${MEAL_LABEL[meal]}を移す`;
+  $("mmDate").value = todayStr();
+  $("mmMeal").innerHTML = MEALS.map((m) => `<option value="${m.id}" ${m.id === meal ? "selected" : ""}>${m.label}</option>`).join("");
+  $("mmList").innerHTML = items.map((e) => `<label class="mm-item"><input type="checkbox" value="${e.id}" checked>
+    <span class="nm">${esc(e.name)}${e.qty !== 1 ? ` ×${Math.round(e.qty * 100) / 100}` : ""}</span>
+    <span class="kc">${r0(e.kcal * e.qty)} kcal</span></label>`).join("");
+  updateMealMovePreview();
+  $("mealMoveDialog").showModal();
+}
+// チェックの付いた記録だけ
+function mealMoveChecked() {
+  const ids = new Set([...document.querySelectorAll("#mmList input:checked")].map((x) => x.value));
+  return mealMoveItems().filter((e) => ids.has(e.id));
+}
+function updateMealMovePreview() {
+  const items = mealMoveChecked();
+  const all = document.querySelectorAll("#mmList input").length;
+  $("mmAll").textContent = items.length === all ? "すべて外す" : "すべて選ぶ";
+  $("mmGo").disabled = !items.length;
+  if (!items.length) { $("mmPreview").textContent = "移すものにチェックを付けてください"; return; }
+  const total = items.reduce((a, e) => a + e.kcal * e.qty, 0);
+  const d = $("mmDate").value;
+  $("mmPreview").textContent = d
+    ? `${items.length}品・${r0(total)} kcal を ${dateLabel(d)} の${MEAL_LABEL[$("mmMeal").value]}に移します`
+    : "移す先の日を選んでください";
+}
+$("mmDate").addEventListener("input", updateMealMovePreview);
+$("mmMeal").addEventListener("change", updateMealMovePreview);
+$("mmList").addEventListener("change", updateMealMovePreview);
+$("mmAll").addEventListener("click", () => {
+  const boxes = [...document.querySelectorAll("#mmList input")];
+  const on = !boxes.every((x) => x.checked);
+  boxes.forEach((x) => { x.checked = on; });
+  updateMealMovePreview();
+});
+$("mealMoveDialog").addEventListener("close", () => {
+  if ($("mealMoveDialog").returnValue !== "move") return;
+  const d = $("mmDate").value, meal = $("mmMeal").value;
+  const items = mealMoveChecked();
+  if (!d || !items.length) return;
+  if (d === mealMoveFrom.date && meal === mealMoveFrom.meal) return;
+  items.forEach((e) => { e.date = d; e.meal = meal; });
+  save();
+  renderToday();
+  alert(`${items.length}品を ${dateLabel(d)} の${MEAL_LABEL[meal]}に移しました`);
 });
 
 // ---------- 履歴 ----------
@@ -899,6 +1009,8 @@ $("candidate").addEventListener("click", (e) => {
 });
 
 $("entryList").addEventListener("click", (e) => {
+  const mm = e.target.closest("[data-move-meal]");
+  if (mm) { openMealMove(mm.dataset.moveMeal); return; }
   const b = e.target.closest(".entry");
   if (b) openEdit(b.dataset.id);
 });
