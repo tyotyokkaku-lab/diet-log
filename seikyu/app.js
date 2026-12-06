@@ -1,6 +1,6 @@
 // 請求書：毎月、作業した日をタップして請求書（A4）を作る。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.0.1';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -234,14 +234,36 @@
     try { await navigator.clipboard.writeText(txt); toast('コピーしました'); }
     catch { $('importText').value = txt; $('importText').select(); toast('下の欄の文字をコピーしてください'); }
   });
+  // 「…#import=〇〇」のリンク（中身は base64url の JSON）か、JSON の文字そのもの
+  function parseImport(text) {
+    const t = String(text || '').trim();
+    const m = t.match(/#import=([A-Za-z0-9_-]+)/);
+    try {
+      if (m) {
+        const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+        return JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))));
+      }
+      return JSON.parse(t);
+    } catch { return null; }
+  }
+  function applyImport(d, overwriteMonths) {
+    st.s = { ...DEFAULTS, ...st.s, ...(d.s || {}) };
+    for (const [k, v] of Object.entries(d.m || {})) if (overwriteMonths || !st.m[k] || !Object.keys(st.m[k].days || {}).length) st.m[k] = v;
+    save();
+  }
   $('importData').addEventListener('click', () => {
-    let d; try { d = JSON.parse($('importText').value.trim()); } catch { toast('読み取れませんでした'); return; }
+    const d = parseImport($('importText').value);
     if (!d || d.seikyu !== 1) { toast('請求書のデータではありません'); return; }
     if (!confirm('取り込みます。同じ月の請求書は取り込んだ内容で上書きします。')) return;
-    st.s = { ...DEFAULTS, ...st.s, ...(d.s || {}) };
-    Object.assign(st.m, d.m || {});
-    save(); $('importText').value = ''; renderSet(); toast('取り込みました');
+    applyImport(d, true);
+    $('importText').value = ''; renderSet(); toast('取り込みました');
   });
+  // リンクから開いたときは自動で取り込む（作りかけの月は上書きしない）
+  if (location.hash.startsWith('#import=')) {
+    const d = parseImport(location.hash);
+    history.replaceState(null, '', location.pathname);
+    if (d && d.seikyu === 1) { applyImport(d, false); setTimeout(() => toast('情報を入れました'), 300); }
+  }
 
   // ---------- 画面の切り替え ----------
   function show(v) {
