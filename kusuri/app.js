@@ -1,6 +1,6 @@
 // おくすりチェック：処方された薬を「朝・夕・寝る前」ごとにチェックしていく
 (() => {
-  const APP_VERSION = '2026-12-05a';
+  const APP_VERSION = '2026-12-06a';
   const $ = (id) => document.getElementById(id);
 
   // ---------- 薬（お薬手帳の No.1〜8） ----------
@@ -209,7 +209,7 @@
       const sec = document.createElement('section');
       sec.className = 'slot';
       const allDone = list.every((i) => i.checked);
-      sec.innerHTML = `<div class="slot-head"><h2>${s.label}<small>${s.sub}</small></h2>${allDone ? '' : '<button type="button" class="all-btn">まとめて ✓</button>'}</div><div class="cards"></div>`;
+      sec.innerHTML = `<div class="slot-head"><h2>${s.label}<small>${s.sub}</small></h2><button type="button" class="all-btn"${allDone ? ' disabled style="visibility:hidden"' : ''}>まとめて ✓</button></div><div class="cards"></div>`;
       const cards = sec.querySelector('.cards');
       for (const it of list) {
         const m = it.med;
@@ -218,17 +218,17 @@
         el.className = `card ${m.kind}${it.skipped ? ' skipped' : it.checked ? ' done' : ''}`;
         el.innerHTML = `
           <span class="no">${m.no}</span>
-          <button type="button" class="what">
-            <div class="name">${esc(m.name)}</div>
-            <div class="sub">${esc(m.amount)}・${esc(left)}${it.skipped ? '　<span class="time skip">今日はなし</span>' : ''}</div>
-          </button>
-          ${it.checked ? '' : `<button type="button" class="skip-btn" aria-label="${esc(m.name)}は今日はなし">なし</button>`}
-          <button type="button" class="chk" aria-label="${esc(m.name)}を${it.checked ? '未チェックに戻す' : 'チェック'}">${it.skipped ? SKIPMARK : CHECK}</button>
-          ${it.checked && !it.skipped ? `<div class="times"><span class="tchip done"><span class="tchk">✓</span><input type="time" value="${esc(it.time)}" aria-label="${esc(m.name)}を飲んだ時刻（タップで変更）"></span><span class="thint">時刻はタップで変更</span></div>` : ''}`;
+          <div class="what-wrap">
+            <button type="button" class="what"><div class="name">${esc(m.name)}</div></button>
+            <div class="sub"><span class="what-sub">${esc(m.amount)}・${esc(left)}</span>${it.skipped ? '　<span class="time skip">今日はなし</span>' : it.checked ? `<span class="tmini"><span class="tchk">✓</span><input type="time" value="${esc(it.time)}" aria-label="${esc(m.name)}を飲んだ時刻（タップで変更）"></span>` : ''}</div>
+          </div>
+          <button type="button" class="skip-btn"${it.checked ? ' disabled style="visibility:hidden"' : ''} aria-label="${esc(m.name)}は今日はなし">なし</button>
+          <button type="button" class="chk" aria-label="${esc(m.name)}を${it.checked ? '未チェックに戻す' : 'チェック'}">${it.skipped ? SKIPMARK : CHECK}</button>`;
         el.querySelector('.chk').onclick = () => toggle(it.key);
         el.querySelector(".skip-btn")?.addEventListener('click', () => setSkip(it.key));
         el.querySelector('.what').onclick = () => openInfo(m);
-        const tin = el.querySelector('.tchip input');
+        el.querySelector('.what-sub').onclick = () => openInfo(m);
+        const tin = el.querySelector('.tmini input');
         if (tin) onTimeDone(tin, () => {
           if (!tin.value) { tin.value = it.time; return; }
           if (tin.value === it.time) return;
@@ -237,7 +237,7 @@
         });
         cards.appendChild(el);
       }
-      const all = sec.querySelector('.all-btn');
+      const all = sec.querySelector('.all-btn:not([disabled])');
       if (all) all.onclick = () => {
         const target = list;
         const rec = (state.log[cur] ||= {});
