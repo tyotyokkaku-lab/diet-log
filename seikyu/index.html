@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>請求書</title>
+<meta name="theme-color" content="#f2f2f7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="請求書">
+<link rel="stylesheet" href="style.css?v=1.0.0">
+</head>
+<body>
+
+<!-- 作る -->
+<main id="view-make" class="view">
+  <h1>請求書</h1>
+  <div id="needSetup" class="card warn" hidden>
+    はじめに「設定」で自分の情報・取引先・振込先を入れてください。
+  </div>
+
+  <div class="card">
+    <div class="mnav">
+      <button type="button" id="prevM" aria-label="前の月">‹</button>
+      <b id="monLabel"></b>
+      <button type="button" id="nextM" aria-label="次の月">›</button>
+    </div>
+    <p class="hint">作業した日をタップ（もう一度タップで外す）</p>
+    <div class="cal" id="cal"></div>
+    <div class="sum" id="sum"></div>
+  </div>
+
+  <div class="card">
+    <h2>明細</h2>
+    <div id="lines"></div>
+    <button type="button" class="btn ghost" id="addExtra">＋ ほかの明細を足す（交通費など）</button>
+  </div>
+
+  <div class="card form">
+    <h2>請求書の内容</h2>
+    <label>件名<input id="fSubject" type="text"></label>
+    <label>請求日<input id="fDate" type="date"></label>
+    <label>請求書番号<input id="fNo" type="text" inputmode="numeric"></label>
+    <label>入金期日<input id="fDue" type="date"></label>
+    <button type="button" class="link" id="resetMonth">この月の内容をはじめに戻す</button>
+  </div>
+
+  <button type="button" class="btn primary big" id="toPreview">請求書を見る →</button>
+</main>
+
+<!-- 見る・送る -->
+<main id="view-preview" class="view" hidden>
+  <div class="pvbar">
+    <button type="button" class="btn ghost" id="backMake">‹ 戻る</button>
+    <span class="status" id="pvStatus"></span>
+  </div>
+  <div class="paperWrap" id="paperWrap"><div class="paper" id="paper"></div></div>
+  <div class="pvactions">
+    <button type="button" class="btn primary big" id="printBtn">PDFにする・印刷</button>
+    <button type="button" class="btn big" id="sentBtn">送った（済みにする）</button>
+  </div>
+  <p class="hint" id="pdfHint">iPhone：「PDFにする・印刷」→ 上の共有ボタン（□↑）→ メール・LINE などで送れます。PDFだけ保存するときは「ファイルに保存」。</p>
+</main>
+
+<!-- これまで -->
+<main id="view-list" class="view" hidden>
+  <h1>これまで</h1>
+  <div id="history"></div>
+</main>
+
+<!-- 設定 -->
+<main id="view-set" class="view" hidden>
+  <h1>設定</h1>
+  <div class="card form">
+    <h2>請求先（取引先）</h2>
+    <label>会社名<input data-s="toName" type="text"></label>
+    <label>郵便番号<input data-s="toZip" type="text" inputmode="numeric" placeholder="581-0044"></label>
+    <label>住所<input data-s="toAddr" type="text"></label>
+    <label>電話<input data-s="toTel" type="tel"></label>
+    <label>担当者（様は自動）<input data-s="toPerson" type="text"></label>
+  </div>
+  <div class="card form">
+    <h2>自分（請求元）</h2>
+    <label>氏名<input data-s="meName" type="text"></label>
+    <label>郵便番号<input data-s="meZip" type="text" inputmode="numeric"></label>
+    <label>住所<input data-s="meAddr" type="text"></label>
+    <label>建物名・部屋<input data-s="meAddr2" type="text"></label>
+    <label>電話<input data-s="meTel" type="tel"></label>
+    <label>登録番号（インボイス、なければ空）<input data-s="meReg" type="text" placeholder="T1234567890123"></label>
+  </div>
+  <div class="card form">
+    <h2>振込先</h2>
+    <label>銀行・支店<input data-s="bank1" type="text" placeholder="〇〇銀行 〇〇支店"></label>
+    <label>種別・口座番号<input data-s="bank2" type="text" placeholder="(普通)1234567"></label>
+    <label>名義<input data-s="bank3" type="text" placeholder="山田 太郎(ヤマダ タロウ)"></label>
+  </div>
+  <div class="card form">
+    <h2>いつもの内容</h2>
+    <label>1日の金額（税込）<input data-s="price" type="text" inputmode="numeric"></label>
+    <label>摘要（日付のあとに付く）<input data-s="item" type="text"></label>
+    <label>件名（{月} が月になる）<input data-s="subject" type="text"></label>
+    <label>請求日（毎月この日。0＝月末）<input data-s="billDay" type="text" inputmode="numeric"></label>
+    <label>入金期日（請求の翌月の何日。0＝月末）<input data-s="dueDay" type="text" inputmode="numeric"></label>
+    <label>消費税率（%）<input data-s="rate" type="text" inputmode="numeric"></label>
+    <label>次の請求書番号<input data-s="nextNo" type="text" inputmode="numeric"></label>
+    <label>備考<textarea data-s="note" rows="3"></textarea></label>
+  </div>
+  <div class="card form">
+    <h2>バックアップ・引っ越し</h2>
+    <p class="hint">設定とこれまでの請求書を文字にしてコピーできます。別のスマホでは下に貼り付けて「取り込む」。</p>
+    <button type="button" class="btn" id="copyData">データをコピー</button>
+    <textarea id="importText" rows="4" placeholder="ここに貼り付け"></textarea>
+    <button type="button" class="btn" id="importData">取り込む</button>
+  </div>
+  <p class="ver">版 <span id="ver"></span></p>
+</main>
+
+<nav class="tabbar">
+  <button type="button" data-view="make">📝<span>作る</span></button>
+  <button type="button" data-view="list">🗂<span>これまで</span></button>
+  <button type="button" data-view="set">⚙️<span>設定</span></button>
+</nav>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js?v=1.0.0"></script>
+</body>
+</html>
