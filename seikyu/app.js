@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -244,7 +244,7 @@
     const sc = document.createElement('script'); sc.src = '../vendor/pdf-lib-1.17.1-fontkit-1.1.1.js';
     sc.onload = ok; sc.onerror = () => { libP = null; ng(new Error('lib')); }; document.head.appendChild(sc);
   }));
-  const loadFont = () => (fontP ||= fetch('fonts/seikyu-gothic-p.ttf').then((r) => { if (!r.ok) throw new Error('font'); return r.arrayBuffer(); }).catch((e) => { fontP = null; throw e; }));
+  const loadFont = () => (fontP ||= fetch('fonts/seikyu-gothic-p.ttf?v=2').then((r) => { if (!r.ok) throw new Error('font'); return r.arrayBuffer(); }).catch((e) => { fontP = null; throw e; }));
   async function buildPdf(ym) {
     await loadLib(); const fontBytes = await loadFont();
     const { PDFDocument, rgb } = window.PDFLib;

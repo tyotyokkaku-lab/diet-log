@@ -97,7 +97,7 @@ h2 { font-size: 15px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
 /* ---------- 請求書（A4：595.28×841.89pt、これまでの請求書PDFと同じ位置・大きさ） ---------- */
 @font-face {
   font-family: "Seikyu Gothic P";
-  src: url("fonts/seikyu-gothic-p.ttf") format("truetype");
+  src: url("fonts/seikyu-gothic-p.ttf?v=2") format("truetype");
   font-display: swap;
 }
 .paper {
