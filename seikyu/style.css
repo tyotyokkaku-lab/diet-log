@@ -143,3 +143,29 @@ h2 { font-size: 15px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
   .paperWrap { box-shadow: none; height: auto !important; overflow: visible; border-radius: 0; margin: 0; }
   .paper { transform: none !important; width: 210mm; height: 296mm; page-break-after: avoid; break-after: avoid; }
 }
+
+/* ---------- 1.1：入力／請求書／設定 ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 -14px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+body { padding-top: 0; }
+.topbar .mnav { gap: 6px; }
+.topbar .mnav b { font-size: 18px; padding: 8px 14px; border-radius: 10px; background: var(--bg); white-space: nowrap; }
+.topbar .mnav button { width: 42px; height: 42px; font-size: 22px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.topsum { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.topsum b { font-size: 28px; color: var(--fg); font-variant-numeric: tabular-nums; }
+main { padding-top: 14px; }
+h2.ttl { color: var(--fg); font-size: 17px; font-weight: 700; }
+.muted { color: var(--muted); font-weight: 400; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.two label { min-width: 0; }
+.ln { padding: 12px 0; }
+.ln b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.ln .ic { border: 0; background: none; color: var(--muted); font-size: 18px; width: 36px; height: 36px; }
+.ln:last-child { border-bottom: 0; }
+.form .btn + .btn { margin-top: 0; }
+#view-preview .paperWrap { margin-bottom: 20px; }
+@media print { .topbar { display: none !important; } }

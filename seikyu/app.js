@@ -1,6 +1,6 @@
-// 請求書：毎月、作業した日をタップして請求書（A4）を作る。データはこの端末の localStorage だけ
+// 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.0.1';
+  const APP_VERSION = '1.1.0';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37,8 +37,6 @@
   // ---------- 今見ている月 ----------
   const now = new Date();
   let cur = { y: now.getFullYear(), m: now.getMonth() + 1 };
-  // 月のはじめ（1〜5日）は前の月の請求を作ることが多いので前の月から
-  if (now.getDate() <= 5) { cur.m -= 1; if (cur.m < 1) { cur.m = 12; cur.y -= 1; } }
   const curYm = () => ymOf(cur.y, cur.m);
 
   const month = (ym = curYm()) => (st.m[ym] ||= { days: {}, extras: [] });
@@ -69,7 +67,8 @@
     const [, m] = ym.split('-').map(Number);
     const mo = month(ym);
     const out = Object.keys(mo.days).map(Number).sort((a, b) => a - b).map((d) => ({
-      day: d, desc: `${pad(m)}/${pad(d)} ${st.s.item}`, qty: 1, price: toNum(mo.days[d]) || 0,
+      day: d, desc: `${pad(m)}/${pad(d)} ${(typeof mo.days[d] === 'object' && mo.days[d].t) || st.s.item}`, qty: 1,
+      price: toNum(typeof mo.days[d] === 'object' ? mo.days[d].p : mo.days[d]) || 0,
     }));
     mo.extras.forEach((e, i) => out.push({ extra: i, desc: e.desc, qty: toNum(e.qty) || 0, price: toNum(e.price) || 0 }));
     return out;
@@ -81,66 +80,66 @@
     return { rate, total, tax, sub: total - tax };
   }
 
-  // ---------- 作る画面 ----------
-  function renderMake() {
-    const ym = curYm(), mo = month(ym), def = toNum(st.s.price) || 0;
+  // ---------- 上の帯（月と合計） ----------
+  function renderTop() {
+    const mo = month();
+    $('monLabel').textContent = `${cur.y}年${cur.m}月`;
+    $('topTotal').textContent = fmt(totals(lines()).total);
     $('needSetup').hidden = !!(st.s.toName && st.s.meName && st.s.bank1);
-    $('monLabel').textContent = `${cur.y}年${cur.m}月` + (mo.sent ? '（送付済み）' : '');
-
-    // カレンダー
-    const first = new Date(cur.y, cur.m - 1, 1).getDay();
-    let h = '日月火水木金土'.split('').map((w, i) => `<div class="w w${i}">${w}</div>`).join('');
-    for (let i = 0; i < first; i++) h += '<div></div>';
-    const today = new Date();
-    for (let d = 1; d <= lastDay(cur.y, cur.m); d++) {
-      const wd = (first + d - 1) % 7;
-      const isT = today.getFullYear() === cur.y && today.getMonth() + 1 === cur.m && today.getDate() === d;
-      h += `<button type="button" class="d w${wd}${mo.days[d] != null ? ' on' : ''}${isT ? ' today' : ''}" data-d="${d}">${d}</button>`;
-    }
-    $('cal').innerHTML = h;
-
-    const ls = lines(ym), t = totals(ls);
-    $('sum').innerHTML = `<span>${Object.keys(mo.days).length}日</span><b>${fmt(t.total)}円</b><small>（税抜 ${fmt(t.sub)}円・消費税 ${fmt(t.tax)}円）</small>`;
-
-    // 明細（金額を変えられる）
-    $('lines').innerHTML = ls.length ? ls.map((l) => l.extra == null
-      ? `<div class="ln"><span class="desc">${esc(l.desc)}</span><input data-day="${l.day}" type="text" inputmode="numeric" value="${l.price}"${l.price !== def ? ' class="diff"' : ''}><span class="u">円</span></div>`
-      : `<div class="ln ex"><input data-ex="${l.extra}" data-f="desc" type="text" value="${esc(l.desc)}" placeholder="内容"><input data-ex="${l.extra}" data-f="qty" type="text" inputmode="numeric" value="${l.qty}" class="q"><span class="u">×</span><input data-ex="${l.extra}" data-f="price" type="text" inputmode="numeric" value="${l.price}"><button type="button" class="x" data-del="${l.extra}" aria-label="消す">×</button></div>`
-    ).join('') : '<p class="hint">まだありません。上のカレンダーで日をタップ。</p>';
-
-    const inf = info(ym);
-    $('fSubject').value = inf.subject; $('fDate').value = inf.date; $('fNo').value = inf.no; $('fDue').value = inf.due;
+    return mo;
   }
-
-  $('cal').addEventListener('click', (e) => {
-    const b = e.target.closest('button.d'); if (!b) return;
-    const mo = month(), d = Number(b.dataset.d);
-    if (mo.days[d] != null) delete mo.days[d]; else mo.days[d] = String(toNum(st.s.price) || 0);
-    save(); renderMake();
-  });
-  $('lines').addEventListener('change', (e) => {
-    const el = e.target, mo = month();
-    if (el.dataset.day) { const n = toNum(el.value); mo.days[el.dataset.day] = String(Number.isFinite(n) ? n : 0); }
-    if (el.dataset.ex != null) mo.extras[el.dataset.ex][el.dataset.f] = el.value;
-    save(); renderMake();
-  });
-  $('lines').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-del]'); if (!b) return;
-    month().extras.splice(Number(b.dataset.del), 1); save(); renderMake();
-  });
-  $('addExtra').addEventListener('click', () => {
-    month().extras.push({ desc: '', qty: '1', price: '0' }); save(); renderMake();
-    const ins = $('lines').querySelectorAll('input[data-f="desc"]'); ins[ins.length - 1]?.focus();
-  });
-  [['fSubject', 'subject'], ['fDate', 'date'], ['fNo', 'no'], ['fDue', 'due']].forEach(([id, k]) =>
-    $(id).addEventListener('change', () => { month()[k] = $(id).value; save(); renderMake(); }));
-  $('resetMonth').addEventListener('click', () => {
-    if (!confirm(`${cur.y}年${cur.m}月の件名・日付・番号を設定どおりに戻します（作業日はそのまま）`)) return;
-    const mo = month(); delete mo.subject; delete mo.date; delete mo.no; delete mo.due; save(); renderMake();
-  });
-  const move = (k) => { cur.m += k; if (cur.m < 1) { cur.m = 12; cur.y--; } if (cur.m > 12) { cur.m = 1; cur.y++; } renderMake(); };
+  const move = (k) => { cur.m += k; if (cur.m < 1) { cur.m = 12; cur.y--; } if (cur.m > 12) { cur.m = 1; cur.y++; } render(); };
   $('prevM').addEventListener('click', () => move(-1));
   $('nextM').addEventListener('click', () => move(1));
+
+  // ---------- 入力 ----------
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  function resetForm() {
+    const t = todayStr();
+    $('inDate').value = t.startsWith(curYm()) ? t : `${curYm()}-01`;
+    $('inPrice').value = toNum(st.s.price) || '';
+    $('inItem').value = st.s.item;
+  }
+  function renderMake() {
+    renderTop();
+    const ls = lines();
+    $('cnt').textContent = `${ls.length}件`;
+    $('lines').innerHTML = ls.length ? ls.map((l) =>
+      `<div class="ln"><span class="desc">${esc(l.desc)}</span><b>${fmt(l.qty * l.price)}円</b>` +
+      `<button type="button" class="ic" data-edit="${l.extra == null ? 'd' + l.day : 'e' + l.extra}" aria-label="直す">✎</button>` +
+      `<button type="button" class="ic" data-del="${l.extra == null ? 'd' + l.day : 'e' + l.extra}" aria-label="消す">×</button></div>`
+    ).join('') : '<p class="hint">まだありません。上で日付を選んで「追加する」。</p>';
+  }
+  $('addDay').addEventListener('click', () => {
+    const v = $('inDate').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast('日付を入れてください'); return; }
+    const price = toNum($('inPrice').value); if (!Number.isFinite(price)) { toast('金額を入れてください'); return; }
+    const [y, m, d] = v.split('-').map(Number);
+    cur = { y, m };
+    const mo = month(), item = $('inItem').value.trim();
+    if (mo.days[d] != null && !confirm(`${m}/${d} はもう入っています。入れ直しますか？`)) return;
+    mo.days[d] = item && item !== st.s.item ? { p: String(price), t: item } : String(price);
+    save(); render(); toast(`${m}/${d} を追加しました`);
+    // 次の入力用に日付を1日進める
+    const nx = new Date(y, m - 1, d + 1);
+    if (nx.getMonth() + 1 === m) $('inDate').value = `${y}-${pad(m)}-${pad(nx.getDate())}`;
+  });
+  $('lines').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-edit],[data-del]'); if (!b) return;
+    const key = b.dataset.edit || b.dataset.del, kind = key[0], n = Number(key.slice(1)), mo = month();
+    if (b.dataset.del) {
+      if (!confirm('この明細を消しますか？')) return;
+      if (kind === 'd') delete mo.days[n]; else mo.extras.splice(n, 1);
+    } else if (kind === 'd') {
+      const cv = mo.days[n], cp = typeof cv === 'object' ? cv.p : cv;
+      const p = prompt(`${cur.m}/${n} の金額（円）`, cp); if (p == null) return;
+      const np = toNum(p); if (!Number.isFinite(np)) { toast('数字で入れてください'); return; }
+      mo.days[n] = typeof cv === 'object' ? { ...cv, p: String(np) } : String(np);
+    } else {
+      const p = prompt('金額（円）', mo.extras[n].price); if (p == null) return;
+      mo.extras[n].price = String(toNum(p) || 0);
+    }
+    save(); render();
+  });
 
   // ---------- 請求書（A4） ----------
   const jd = (s) => s || '';
@@ -185,36 +184,41 @@
     $('paperWrap').style.height = `${1123 * sc}px`;
   }
   function renderPreview() {
-    const ym = curYm(), mo = month(ym);
-    // 番号を決める（あとで別の月を作っても変わらないように）
-    if (mo.no == null) { mo.no = info(ym).no; save(); }
+    const ym = curYm(), mo = renderTop(), inf = info(ym);
+    $('fSubject').value = inf.subject; $('fDate').value = inf.date; $('fNo').value = inf.no; $('fDue').value = inf.due;
     $('paper').innerHTML = paperHTML(ym);
-    $('pvStatus').textContent = mo.sent ? `送付済み（${mo.sent}）` : '送付待ち';
+    $('pvStatus').textContent = mo.sent ? `（${mo.sent} に送付済み）` : '';
     $('sentBtn').textContent = mo.sent ? '送付待ちに戻す' : '送った（済みにする）';
-    document.title = `請求書_${info(ym).no}_${cur.y}年${cur.m}月`;
     requestAnimationFrame(fitPaper);
   }
   window.addEventListener('resize', () => { if (!$('view-preview').hidden) fitPaper(); });
-  $('toPreview').addEventListener('click', () => {
-    if (!lines().length) { toast('作業した日を選んでください'); return; }
-    show('preview');
+  [['fSubject', 'subject'], ['fDate', 'date'], ['fNo', 'no'], ['fDue', 'due']].forEach(([id, k]) =>
+    $(id).addEventListener('change', () => { month()[k] = $(id).value; save(); renderPreview(); }));
+  $('resetMonth').addEventListener('click', () => {
+    if (!confirm(`${cur.y}年${cur.m}月の件名・日付・番号を自動の値に戻します（明細はそのまま）`)) return;
+    const mo = month(); delete mo.subject; delete mo.date; delete mo.no; delete mo.due; save(); renderPreview();
   });
-  $('backMake').addEventListener('click', () => show('make'));
-  $('printBtn').addEventListener('click', () => window.print());
-  window.addEventListener('afterprint', () => { document.title = '請求書'; setTimeout(() => (document.title = '請求書'), 0); });
+  $('printBtn').addEventListener('click', () => {
+    if (!lines().length) { toast('まだ明細がありません'); return; }
+    const mo = month();
+    if (mo.no == null) { mo.no = info().no; save(); } // 番号を決める（あとで別の月を作っても変わらないように）
+    document.title = `請求書_${mo.no}_${cur.y}年${cur.m}月`;
+    window.print();
+  });
+  window.addEventListener('afterprint', () => { document.title = '請求書'; });
   $('sentBtn').addEventListener('click', () => {
     const mo = month();
     if (mo.sent) delete mo.sent;
-    else { const d = new Date(); mo.sent = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; mo.total = totals(lines()).total; }
+    else { if (mo.no == null) mo.no = info().no; mo.sent = todayStr(); }
     save(); renderPreview(); toast(mo.sent ? '送付済みにしました' : '送付待ちに戻しました');
   });
 
-  // ---------- これまで ----------
+  // ---------- これまで（設定の中） ----------
   function renderList() {
     const keys = Object.keys(st.m).filter((k) => lines(k).length).sort().reverse();
     $('history').innerHTML = keys.length ? keys.map((k) => {
       const [y, m] = k.split('-').map(Number), inf = info(k), t = totals(lines(k)), mo = st.m[k];
-      return `<button type="button" class="hist" data-ym="${k}"><span><b>${y}年${m}月</b><small>No.${esc(inf.no)}・${Object.keys(mo.days).length}日</small></span>
+      return `<button type="button" class="hist" data-ym="${k}"><span><b>${y}年${m}月</b><small>No.${esc(inf.no)}・${lines(k).length}件</small></span>
         <span class="r"><b>${fmt(t.total)}円</b><small class="${mo.sent ? 'ok' : 'wait'}">${mo.sent ? '送付済み ' + mo.sent : '送付待ち'}</small></span></button>`;
     }).join('') : '<p class="hint">まだありません。</p>';
   }
@@ -227,6 +231,7 @@
   function renderSet() {
     document.querySelectorAll('[data-s]').forEach((el) => { el.value = st.s[el.dataset.s] ?? ''; });
     $('ver').textContent = APP_VERSION;
+    renderTop(); renderList();
   }
   document.querySelectorAll('[data-s]').forEach((el) => el.addEventListener('change', () => { st.s[el.dataset.s] = el.value.trim(); save(); }));
   $('copyData').addEventListener('click', async () => {
@@ -266,12 +271,14 @@
   }
 
   // ---------- 画面の切り替え ----------
+  let view = 'make';
+  const render = () => ({ make: renderMake, preview: renderPreview, set: renderSet })[view]();
   function show(v) {
+    view = v;
     document.querySelectorAll('main.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
-    const tab = v === 'preview' ? 'make' : v;
-    document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.view === tab));
-    ({ make: renderMake, preview: renderPreview, list: renderList, set: renderSet })[v]();
-    window.scrollTo(0, 0);
+    document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+    if (v === 'make') resetForm();
+    render(); window.scrollTo(0, 0);
   }
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
   show('make');
