@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-06a">
+  <link rel="stylesheet" href="style.css?v=2026-12-06b">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -114,6 +114,10 @@
         <button type="button" class="primary wide" id="saveKey" style="margin-top:8px">保存</button>
         <p class="hint" id="keyStatus"></p>
         <button type="button" class="wide" id="checkKey" hidden>キーが使えるか確認する</button>
+        <div class="share-key" id="shareKeyBox" hidden>
+          <label class="switch-row"><input type="checkbox" id="shareKey"><span>このキーを相手のスマホでも使う</span></label>
+          <p class="hint" id="shareKeyNote"></p>
+        </div>
       </div>
       <div class="card stack">
         <h2>アプリ</h2>
@@ -184,6 +188,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-06a"></script>
+  <script type="module" src="app.js?v=2026-12-06b"></script>
 </body>
 </html>

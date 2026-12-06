@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff } from "./sync.js?v=2026-12-06a";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-06b";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-06a";
+const APP_VERSION = "2026-12-06b";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -86,8 +86,9 @@ function save() {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(() => pushDiff(state, PEOPLE), 300);
 }
+const SHARED_KEY_KEY = "shiftcal.sharedKey"; // 合言葉の場所で共有されたAPIキー
 function getKey() {
-  try { return localStorage.getItem(KEY_KEY) || localStorage.getItem(DIET_KEY_KEY) || ""; } catch { return ""; }
+  try { return localStorage.getItem(KEY_KEY) || localStorage.getItem(SHARED_KEY_KEY) || localStorage.getItem(DIET_KEY_KEY) || ""; } catch { return ""; }
 }
 function setKey(v) {
   try { v ? localStorage.setItem(KEY_KEY, v) : localStorage.removeItem(KEY_KEY); } catch {}
@@ -771,12 +772,38 @@ for (const p of PEOPLE) {
     save(); renderNames();
   });
 }
+let keyShared = false; // 合言葉の場所にAPIキーが共有されているか
+$("shareKey").addEventListener("change", () => {
+  const on = $("shareKey").checked;
+  let own = "";
+  try { own = localStorage.getItem(KEY_KEY) || ""; } catch {}
+  if (on && !own) { $("shareKey").checked = false; return; }
+  if (!on && !confirm("キーの共有をやめますか？相手のスマホでは、自分でキーを入れるまでスクショの読み取りが使えなくなります。")) { $("shareKey").checked = true; return; }
+  if (!pushField("apiKey", { v: on ? own : "", u: Date.now() })) { alert("同期につながっていないため変更できませんでした。"); $("shareKey").checked = !on; return; }
+  applySharedKey(on ? own : "");
+});
+function applySharedKey(v) {
+  keyShared = !!v;
+  try { v ? localStorage.setItem(SHARED_KEY_KEY, v) : localStorage.removeItem(SHARED_KEY_KEY); } catch {}
+  renderKeyStatus();
+}
 function renderKeyStatus() {
-  let own = "", diet = "";
-  try { own = localStorage.getItem(KEY_KEY) || ""; diet = localStorage.getItem(DIET_KEY_KEY) || ""; } catch {}
+  let own = "", shared = "", diet = "";
+  try { own = localStorage.getItem(KEY_KEY) || ""; shared = localStorage.getItem(SHARED_KEY_KEY) || ""; diet = localStorage.getItem(DIET_KEY_KEY) || ""; } catch {}
   // 最後の4文字を出して、Claude Console のキー一覧と見比べられるようにする
-  $("keyStatus").textContent = own ? `設定済み（最後の4文字：${own.slice(-4)}）` : diet ? "食事ログのキーを使います" : "未設定";
+  $("keyStatus").textContent = own ? `設定済み（最後の4文字：${own.slice(-4)}）`
+    : shared ? `共有されたキーを使っています（最後の4文字：${shared.slice(-4)}）`
+    : diet ? "食事ログのキーを使います" : "未設定";
   $("checkKey").hidden = !getKey();
+  // 共有のスイッチ（同期中だけ使える）
+  const connected = !!getRoom() && syncConfigured;
+  $("shareKeyBox").hidden = !connected;
+  $("shareKey").checked = keyShared;
+  $("shareKey").disabled = !syncConnected() || (!keyShared && !own);
+  $("shareKeyNote").textContent = keyShared
+    ? "オン：合言葉でつながっているスマホは、このキーでスクショを読み取れます。アプリのデータが消えても、つなぎ直せばキーも戻ります。"
+    : own ? "オンにすると、合言葉でつながっている相手のスマホでもこのキーが使えるようになります（合言葉を知っている人はキーも使えるようになるので、合言葉はほかの人に教えないでください）。"
+    : "このスマホでキーを保存すると、相手のスマホと共有できるようになります。";
 }
 $("saveKey").addEventListener("click", () => {
   // 貼り付けで混ざりやすい空白・改行・見えない文字を取り除く
@@ -790,6 +817,7 @@ $("saveKey").addEventListener("click", () => {
   }
   setKey(v);
   $("apiKey").value = "";
+  if (keyShared) pushField("apiKey", { v, u: Date.now() }); // 共有中なら新しいキーを相手にも送る
   renderKeyStatus();
   $("checkKey").click();
 });
@@ -851,6 +879,9 @@ function applyRemote(data) {
   }
   for (const p of PEOPLE) typesFromShifts(p);
   fixOffLabels();
+  // 共有されたAPIキー（{ v, u }。v が空なら共有なし）
+  const sk = data.apiKey && typeof data.apiKey.v === "string" && /^sk-ant-[A-Za-z0-9_-]{80,}$/.test(data.apiKey.v) ? data.apiKey.v : "";
+  applySharedKey(sk);
   saveLocal();
   pushDiff(state, PEOPLE); // こちらにしかない・こちらの方が新しいものを送る
   for (const p of PEOPLE) $(p === "him" ? "nameHim" : "nameHer").value = state.names[p];
@@ -905,6 +936,7 @@ $("syncInvite").addEventListener("click", async () => {
 $("syncStop").addEventListener("click", () => {
   if (!confirm("自動同期をやめますか？（このスマホのシフトは残ります。相手のアプリには影響しません）")) return;
   setRoom(""); stopSync(); syncStatus = { text: "", ok: false };
+  applySharedKey(""); // 同期をやめたら共有のキーも使わない
   renderSync();
 });
 $("appVersion").textContent = APP_VERSION;

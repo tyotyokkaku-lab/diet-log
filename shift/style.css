@@ -289,3 +289,7 @@ dialog .row .field { min-width: 0; }
 
 .sync-hint { border-color: var(--accent); background: var(--accent-soft); }
 .sync-hint p { margin: 0 0 10px; font-size: .9rem; }
+
+.share-key { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.switch-row { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.switch-row input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
