@@ -181,3 +181,6 @@ main.swR { animation: swR .22s ease-out; }
 .zhint { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); margin: 0; text-align: center; color: #fff; font-size: 12px; opacity: .8; pointer-events: none; }
 @media print { #zoomer { display: none !important; } }
 .paper svg.lines { position: absolute; left: 0; top: 0; overflow: visible; shape-rendering: geometricPrecision; }
+.cal .d { min-height: 44px; touch-action: manipulation; }
+.cal .d:disabled { opacity: .55; }
+.cal .d.on:disabled { opacity: .8; }

@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.5.1';
+  const APP_VERSION = '1.6.0';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -173,12 +173,6 @@
   $('nextM').addEventListener('click', () => move(1));
 
   // ---------- 入力 ----------
-  function resetForm() {
-    const t = todayStr();
-    $('inDate').value = t.startsWith(curYm()) ? t : `${curYm()}-01`;
-    $('inPrice').value = toNum(st.s.price) || '';
-    $('inItem').value = st.s.item;
-  }
   function renderMake() {
     renderTop();
     const ls = lines();
@@ -188,22 +182,30 @@
       `<div class="ln"><span class="desc">${esc(l.desc)}</span><b>${fmt(l.qty * l.price)}円</b>` + (done ? '' :
       `<button type="button" class="ic" data-edit="${l.extra == null ? 'd' + l.day : 'e' + l.extra}" aria-label="直す">✎</button>` +
       `<button type="button" class="ic" data-del="${l.extra == null ? 'd' + l.day : 'e' + l.extra}" aria-label="消す">×</button>`) + '</div>'
-    ).join('') : '<p class="hint">まだありません。上で日付を選んで「追加する」。</p>';
+    ).join('') : '<p class="hint">まだありません。上のカレンダーで作業した日をタップ。</p>';
     if (done) $('lines').insertAdjacentHTML('beforeend', '<p class="hint">この月は完了しています。直すときは「請求書」タブの「完了を取り消す」から。</p>');
+    renderCal();
   }
-  $('addDay').addEventListener('click', () => {
-    const v = $('inDate').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast('日付を入れてください'); return; }
-    const price = toNum($('inPrice').value); if (!Number.isFinite(price)) { toast('金額を入れてください'); return; }
-    const [y, m, d] = v.split('-').map(Number);
-    cur = { y, m };
-    const mo = month(), item = $('inItem').value.trim();
-    if (mo.sent) { render(); toast(`${m}月は完了しているので追加できません`); return; }
-    if (mo.days[d] != null && !confirm(`${m}/${d} はもう入っています。入れ直しますか？`)) return;
-    mo.days[d] = item && item !== st.s.item ? { p: String(price), t: item } : String(price);
-    save(); render(); toast(`${m}/${d} を追加しました`);
-    // 次の入力用に日付を1日進める
-    const nx = new Date(y, m - 1, d + 1);
-    if (nx.getMonth() + 1 === m) $('inDate').value = `${y}-${pad(m)}-${pad(nx.getDate())}`;
+  // その月のカレンダー。タップでその日の「作業費」（設定の金額）を付ける／もう一度タップで外す
+  function renderCal() {
+    const mo = month(), done = !!mo.sent, first = new Date(cur.y, cur.m - 1, 1).getDay(), t = todayStr();
+    $('calHint').textContent = done ? 'この月は完了しているので変えられません。'
+      : `タップした日に「${st.s.item} ${fmt(toNum(st.s.price) || 0)}円」が付きます。もう一度タップで外します。`;
+    let h = '日月火水木金土'.split('').map((w, i) => `<div class="w w${i}">${w}</div>`).join('');
+    for (let i = 0; i < first; i++) h += '<div></div>';
+    for (let d = 1; d <= lastDay(cur.y, cur.m); d++) {
+      const wd = (first + d - 1) % 7, ds = `${curYm()}-${pad(d)}`;
+      h += `<button type="button" class="d w${wd}${mo.days[d] != null ? ' on' : ''}${ds === t ? ' today' : ''}" data-d="${d}"${done ? ' disabled' : ''}>${d}</button>`;
+    }
+    $('cal').innerHTML = h;
+  }
+  $('cal').addEventListener('click', (e) => {
+    const b = e.target.closest('button.d'); if (!b) return;
+    const mo = month(), d = Number(b.dataset.d);
+    if (mo.sent) { toast(`${cur.m}月は完了しているので変えられません`); return; }
+    if (mo.days[d] != null) { delete mo.days[d]; toast(`${cur.m}/${d} を外しました`); }
+    else { mo.days[d] = String(toNum(st.s.price) || 0); toast(`${cur.m}/${d} ${st.s.item} ${fmt(toNum(st.s.price) || 0)}円`); }
+    save(); render();
   });
   $('lines').addEventListener('click', (e) => {
     const b = e.target.closest('[data-edit],[data-del]'); if (!b) return;
@@ -473,7 +475,6 @@
     view = v;
     document.querySelectorAll('main.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
     document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-    if (v === 'make') resetForm();
     render(); window.scrollTo(0, 0);
   }
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
