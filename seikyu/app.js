@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.2.4';
+  const APP_VERSION = '1.3.0';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -128,12 +128,14 @@
   function renderMake() {
     renderTop();
     const ls = lines();
-    $('cnt').textContent = `${ls.length}件`;
+    const done = !!month().sent;
+    $('cnt').innerHTML = `${ls.length}件` + (done ? ` <span class="badge">✓ 完了 ${esc(month().sent)}</span>` : '');
     $('lines').innerHTML = ls.length ? ls.map((l) =>
-      `<div class="ln"><span class="desc">${esc(l.desc)}</span><b>${fmt(l.qty * l.price)}円</b>` +
+      `<div class="ln"><span class="desc">${esc(l.desc)}</span><b>${fmt(l.qty * l.price)}円</b>` + (done ? '' :
       `<button type="button" class="ic" data-edit="${l.extra == null ? 'd' + l.day : 'e' + l.extra}" aria-label="直す">✎</button>` +
-      `<button type="button" class="ic" data-del="${l.extra == null ? 'd' + l.day : 'e' + l.extra}" aria-label="消す">×</button></div>`
+      `<button type="button" class="ic" data-del="${l.extra == null ? 'd' + l.day : 'e' + l.extra}" aria-label="消す">×</button>`) + '</div>'
     ).join('') : '<p class="hint">まだありません。上で日付を選んで「追加する」。</p>';
+    if (done) $('lines').insertAdjacentHTML('beforeend', '<p class="hint">この月は完了しています。直すときは「請求書」タブの「完了を取り消す」から。</p>');
   }
   $('addDay').addEventListener('click', () => {
     const v = $('inDate').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { toast('日付を入れてください'); return; }
@@ -141,6 +143,7 @@
     const [y, m, d] = v.split('-').map(Number);
     cur = { y, m };
     const mo = month(), item = $('inItem').value.trim();
+    if (mo.sent) { render(); toast(`${m}月は完了しているので追加できません`); return; }
     if (mo.days[d] != null && !confirm(`${m}/${d} はもう入っています。入れ直しますか？`)) return;
     mo.days[d] = item && item !== st.s.item ? { p: String(price), t: item } : String(price);
     save(); render(); toast(`${m}/${d} を追加しました`);
@@ -151,6 +154,7 @@
   $('lines').addEventListener('click', (e) => {
     const b = e.target.closest('[data-edit],[data-del]'); if (!b) return;
     const key = b.dataset.edit || b.dataset.del, kind = key[0], n = Number(key.slice(1)), mo = month();
+    if (mo.sent) return;
     if (b.dataset.del) {
       if (!confirm('この明細を消しますか？')) return;
       if (kind === 'd') delete mo.days[n]; else mo.extras.splice(n, 1);
@@ -234,8 +238,12 @@
     const ym = curYm(), mo = renderTop(), inf = info(ym);
     $('fSubject').value = inf.subject; $('fDate').value = inf.date; $('fNo').value = inf.no; $('fDue').value = inf.due;
     $('paper').innerHTML = paperHTML(ym);
-    $('pvStatus').textContent = mo.sent ? `（${mo.sent} に送付済み）` : '';
-    $('sentBtn').textContent = mo.sent ? '送付待ちに戻す' : '送った（済みにする）';
+    const done = !!mo.sent;
+    $('pvStatus').innerHTML = done ? `<span class="badge">✓ 完了 ${esc(mo.sent)}</span> この内容で固定されています。` : 'まだ作成中です（請求日は開いた日の日付になります）。PDFは何度でも作り直せます。';
+    $('sentBtn').textContent = done ? '完了を取り消す（直せるようにする）' : '✓ 完了にする（もう触らない）';
+    $('sentBtn').classList.toggle('done', done);
+    ['fSubject', 'fDate', 'fNo', 'fDue'].forEach((id) => { $(id).disabled = done; });
+    $('resetMonth').hidden = done;
     requestAnimationFrame(fitPaper);
   }
   window.addEventListener('resize', () => { if (!$('view-preview').hidden) fitPaper(); });
@@ -247,18 +255,24 @@
   });
   $('printBtn').addEventListener('click', () => {
     if (!lines().length) { toast('まだ明細がありません'); return; }
-    const mo = month();
-    // 番号・請求日・入金期日を決める（あとで開いても変わらないように）
-    const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; if (mo.due == null) mo.due = inf0.due; save(); renderPreview();
-    document.title = `請求書_${mo.no}_${cur.y}年${cur.m}月`;
+    // PDFを作っただけでは何も固定しない（やり直せる）。固定は「完了にする」で
+    document.title = `請求書_${info().no}_${cur.y}年${cur.m}月`;
     window.print();
   });
   window.addEventListener('afterprint', () => { document.title = '請求書作成'; });
   $('sentBtn').addEventListener('click', () => {
     const mo = month();
-    if (mo.sent) delete mo.sent;
-    else { const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; if (mo.due == null) mo.due = inf0.due; mo.sent = todayStr(); }
-    save(); renderPreview(); toast(mo.sent ? '送付済みにしました' : '送付待ちに戻しました');
+    if (mo.sent) {
+      if (!confirm(`${cur.y}年${cur.m}月の完了を取り消して、直せるようにしますか？\n（請求日・番号・入金期日は今の値のまま残ります）`)) return;
+      delete mo.sent;
+    } else {
+      if (!lines().length) { toast('まだ明細がありません'); return; }
+      const inf0 = info();
+      if (!confirm(`${cur.y}年${cur.m}月の請求書をこの内容で完了にします。\n請求日 ${inf0.date}・番号 ${inf0.no}・入金期日 ${inf0.due}・${fmt(totals(lines()).total)}円\n完了すると明細や日付は変えられなくなります（PDFはいつでも作れます）。`)) return;
+      // ここで最終固定
+      Object.assign(mo, { no: inf0.no, date: inf0.date, due: inf0.due, subject: inf0.subject, note: inf0.note, sent: todayStr() });
+    }
+    save(); renderPreview(); toast(mo.sent ? '完了にしました' : '完了を取り消しました');
   });
 
   // ---------- これまで（設定の中） ----------
@@ -267,7 +281,7 @@
     $('history').innerHTML = keys.length ? keys.map((k) => {
       const [y, m] = k.split('-').map(Number), inf = info(k), t = totals(lines(k)), mo = st.m[k];
       return `<button type="button" class="hist" data-ym="${k}"><span><b>${y}年${m}月</b><small>No.${esc(inf.no)}・${lines(k).length}件</small></span>
-        <span class="r"><b>${fmt(t.total)}円</b><small class="${mo.sent ? 'ok' : 'wait'}">${mo.sent ? '送付済み ' + mo.sent : '送付待ち'}</small></span></button>`;
+        <span class="r"><b>${fmt(t.total)}円</b><small class="${mo.sent ? 'ok' : 'wait'}">${mo.sent ? '✓ 完了 ' + mo.sent : '作成中'}</small></span></button>`;
     }).join('') : '<p class="hint">まだありません。</p>';
   }
   $('history').addEventListener('click', (e) => {

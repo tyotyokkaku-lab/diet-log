@@ -159,3 +159,10 @@ button, input, textarea, select, a { touch-action: manipulation; }
 @keyframes swR { from { transform: translateX(-40px); opacity: .3; } to { transform: none; opacity: 1; } }
 main.swL { animation: swL .22s ease-out; }
 main.swR { animation: swR .22s ease-out; }
+
+/* 完了（最終固定） */
+.badge { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; background: #1a8a4a; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
+.status2 { font-size: 13px; color: var(--muted); margin: 4px 2px 10px; }
+#sentBtn { background: #1a8a4a; color: #fff; }
+#sentBtn.done { background: transparent; color: var(--muted); border: 1px solid var(--line); font-size: 15px; padding: 12px; }
+.form input:disabled { color: var(--fg); opacity: .65; -webkit-text-fill-color: var(--fg); }
