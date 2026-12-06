@@ -216,3 +216,11 @@ body { position: fixed; inset: 0; padding: 0 !important; }
 .ytable tr.ytot td { font-weight: 700; border-top: 2px solid var(--fg); background: var(--accent-soft); }
 .tabbar button { max-width: 110px; }
 .ytable tr.ylab td { border-top: 0; padding: 2px 4px 0; font-size: 11px; color: var(--muted); }
+
+/* 設定の枠のロック（ふだんはグレー、「変更する」で白くなって書きかえられる） */
+.lockhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.lockhead h2 { margin: 0; }
+.lockbtn { font: inherit; font-size: 14px; font-weight: 600; border: 1px solid var(--accent); background: var(--card); color: var(--accent); border-radius: 999px; padding: 6px 14px; touch-action: manipulation; }
+.card:not(.locked) .lockbtn { background: var(--accent); color: #fff; }
+.card.locked input, .card.locked textarea { background: var(--bg); color: var(--muted); -webkit-text-fill-color: var(--muted); border-color: transparent; opacity: 1; }
+.card:not(.locked):has(.lockhead) { box-shadow: 0 0 0 2px var(--accent); }

@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.7.1';
+  const APP_VERSION = '1.8.0';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -464,7 +464,21 @@
   });
 
   // ---------- 設定 ----------
+  // 設定の枠は、ふだんはグレーで触れない。「変更する」を押したときだけ書きかえられる
+  function lockCard(card, locked) {
+    card.classList.toggle('locked', locked);
+    card.querySelectorAll('[data-s]').forEach((el) => { el.disabled = locked; });
+    const b = card.querySelector('.lockbtn'); if (b) b.textContent = locked ? '✎ 変更する' : '✓ 変更を終わる';
+  }
+  const lockAll = () => document.querySelectorAll('.lockhead').forEach((h) => lockCard(h.closest('.card'), true));
+  document.querySelectorAll('.lockbtn').forEach((b) => b.addEventListener('click', () => {
+    const card = b.closest('.card'), unlock = card.classList.contains('locked');
+    if (!unlock) { const a = document.activeElement; if (a && card.contains(a)) a.blur(); toast('変更を保存しました'); }
+    lockCard(card, !unlock);
+    if (unlock) card.querySelector('[data-s]')?.focus();
+  }));
   function renderSet() {
+    lockAll();
     document.querySelectorAll('[data-s]').forEach((el) => { el.value = st.s[el.dataset.s] ?? ''; });
     $('ver').textContent = APP_VERSION;
     renderTop(); renderList();

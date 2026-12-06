@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
-<link rel="stylesheet" href="style.css?v=1.7.1">
+<link rel="stylesheet" href="style.css?v=1.8.0">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
     <button type="button" class="btn primary pasteImport">コピーしたリンクから情報を入れる</button>
   </div>
   <div class="card form">
-    <h2>請求先（取引先）</h2>
+    <div class="lockhead"><h2>請求先（取引先）</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
     <label>会社名<input data-s="toName" type="text"></label>
     <label>郵便番号<input data-s="toZip" type="text" inputmode="numeric" placeholder="581-0044"></label>
     <label>住所<input data-s="toAddr" type="text"></label>
@@ -96,7 +96,7 @@
     <label>担当者（様は自動）<input data-s="toPerson" type="text"></label>
   </div>
   <div class="card form">
-    <h2>自分（請求元）</h2>
+    <div class="lockhead"><h2>自分（請求元）</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
     <label>氏名<input data-s="meName" type="text"></label>
     <label>郵便番号<input data-s="meZip" type="text" inputmode="numeric"></label>
     <label>住所<input data-s="meAddr" type="text"></label>
@@ -105,13 +105,13 @@
     <label>登録番号（インボイス、なければ空）<input data-s="meReg" type="text" placeholder="T1234567890123"></label>
   </div>
   <div class="card form">
-    <h2>振込先</h2>
+    <div class="lockhead"><h2>振込先</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
     <label>銀行・支店<input data-s="bank1" type="text" placeholder="〇〇銀行 〇〇支店"></label>
     <label>種別・口座番号<input data-s="bank2" type="text" placeholder="(普通)1234567"></label>
     <label>名義<input data-s="bank3" type="text" placeholder="山田 太郎(ヤマダ タロウ)"></label>
   </div>
   <div class="card form">
-    <h2>いつもの内容</h2>
+    <div class="lockhead"><h2>いつもの内容</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
     <label>1日の金額（税込）<input data-s="price" type="text" inputmode="numeric"></label>
     <label>摘要（日付のあとに付く）<input data-s="item" type="text"></label>
     <label>件名（{月} が月になる）<input data-s="subject" type="text"></label>
@@ -151,6 +151,6 @@
   <button type="button" class="zclose" id="zclose" aria-label="閉じる">✕</button>
   <p class="zhint">2本指で拡大・ダブルタップで拡大／戻す</p>
 </div>
-<script src="app.js?v=1.7.1"></script>
+<script src="app.js?v=1.8.0"></script>
 </body>
 </html>
