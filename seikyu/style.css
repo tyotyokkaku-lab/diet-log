@@ -199,3 +199,19 @@ body { position: fixed; inset: 0; padding: 0 !important; }
   .scroller { position: static; overflow: visible; padding: 0; }
   .scroller > *:not(#view-preview) { display: none !important; }
 }
+
+/* 年間 */
+.ybig { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0 12px; border-bottom: 1px solid var(--line); }
+.ybig span { color: var(--muted); font-size: 14px; }
+.ybig b { font-size: 30px; font-variant-numeric: tabular-nums; }
+.yrow { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.yrow span { color: var(--muted); } .yrow b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ysum .btn { margin-top: 6px; }
+.ytable { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ytable th { font-size: 12px; color: var(--muted); font-weight: 500; text-align: right; padding: 4px 4px 8px; white-space: nowrap; }
+.ytable th:first-child, .ytable td:first-child { text-align: left; }
+.ytable td { text-align: right; padding: 10px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+.ytable td small { display: block; font-size: 10px; color: #c27a00; }
+.ytable tr.none td { color: var(--muted); }
+.ytable tr.sum td { font-weight: 700; border-top: 2px solid var(--fg); }
+.tabbar button { max-width: 110px; }

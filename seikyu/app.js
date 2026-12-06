@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.6.1';
+  const APP_VERSION = '1.7.0';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,7 +94,7 @@
     $('needSetup').hidden = $('needSetup2').hidden = !!(st.s.toName && st.s.meName && st.s.bank1);
     return mo;
   }
-  const move = (k) => { cur.m += k; if (cur.m < 1) { cur.m = 12; cur.y--; } if (cur.m > 12) { cur.m = 1; cur.y++; } render(); };
+  const move = (k) => { if (view === 'year') { cur.y += k; render(); return; } cur.m += k; if (cur.m < 1) { cur.m = 12; cur.y--; } if (cur.m > 12) { cur.m = 1; cur.y++; } render(); };
   $('prevM').addEventListener('click', () => move(-1));
   // 左右にスワイプで月を移動（左へ＝次の月、右へ＝前の月）。設定画面と入力欄の上では動かさない
   {
@@ -427,6 +427,42 @@
     const [y, m] = b.dataset.ym.split('-').map(Number); cur = { y, m }; show('preview');
   });
 
+  // ---------- 年間（確定申告用：1/1〜12/31 の作業分の合計） ----------
+  function yearData(y) {
+    const rows = [];
+    for (let m = 1; m <= 12; m++) {
+      const ym = ymOf(y, m), mo = st.m[ym], ls = mo ? lines(ym) : [];
+      const t = totals(ls);
+      rows.push({ m, ym, days: ls.length, ...t, done: !!(mo && mo.sent), has: ls.length > 0 });
+    }
+    const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
+    return { rows, total: sum('total'), sub: sum('sub'), tax: sum('tax'), days: sum('days'), open: rows.filter((r) => r.has && !r.done) };
+  }
+  function renderYear() {
+    renderTop();
+    const y = cur.y, d = yearData(y);
+    $('monLabel').textContent = `${y}年`;
+    $('topTotal').textContent = fmt(d.total);
+    $('yTitle').textContent = `${y}年（1/1〜12/31）`;
+    $('yTotal').textContent = fmt(d.total) + '円';
+    $('ySub').textContent = fmt(d.sub) + '円';
+    $('yTax').textContent = fmt(d.tax) + '円';
+    $('yDays').textContent = d.days + '日';
+    $('yNote').textContent = d.open.length ? `※ まだ完了していない月があります（${d.open.map((r) => r.m + '月').join('・')}）。その月の分も合計に入っています。` : '';
+    $('yBody').innerHTML = d.rows.map((r) => `<tr data-ym="${r.ym}" class="${r.has ? '' : 'none'}"><td>${r.m}月${r.has && !r.done ? '<small>作成中</small>' : ''}</td><td>${r.has ? r.days : ''}</td><td>${r.has ? fmt(r.total) : '−'}</td><td>${r.has ? fmt(r.sub) : ''}</td><td>${r.has ? fmt(r.tax) : ''}</td></tr>`).join('')
+      + `<tr class="sum"><td>合計</td><td>${d.days}</td><td>${fmt(d.total)}</td><td>${fmt(d.sub)}</td><td>${fmt(d.tax)}</td></tr>`;
+  }
+  $('yBody').addEventListener('click', (e) => {
+    const r = e.target.closest('tr[data-ym]'); if (!r || r.classList.contains('none')) return;
+    const [y, m] = r.dataset.ym.split('-').map(Number); cur = { y, m }; show('preview');
+  });
+  $('yCopy').addEventListener('click', async () => {
+    const y = cur.y, d = yearData(y);
+    const txt = [`${y}年 売上（1/1〜12/31）`, `合計（税込） ${fmt(d.total)}円`, `税抜 ${fmt(d.sub)}円`, `消費税 ${fmt(d.tax)}円`, `作業日数 ${d.days}日`, '',
+      '月,日数,税込,税抜,消費税', ...d.rows.filter((r) => r.has).map((r) => `${r.m}月,${r.days},${r.total},${r.sub},${r.tax}`)].join('\n');
+    try { await navigator.clipboard.writeText(txt); toast('コピーしました'); } catch { prompt('コピーしてください', txt); }
+  });
+
   // ---------- 設定 ----------
   function renderSet() {
     document.querySelectorAll('[data-s]').forEach((el) => { el.value = st.s[el.dataset.s] ?? ''; });
@@ -482,7 +518,7 @@
 
   // ---------- 画面の切り替え ----------
   let view = 'make';
-  const render = () => ({ make: renderMake, preview: renderPreview, set: renderSet })[view]();
+  const render = () => ({ make: renderMake, preview: renderPreview, year: renderYear, set: renderSet })[view]();
   function show(v) {
     view = v;
     document.querySelectorAll('main.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });

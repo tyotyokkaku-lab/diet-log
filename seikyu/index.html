@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
-<link rel="stylesheet" href="style.css?v=1.6.1">
+<link rel="stylesheet" href="style.css?v=1.7.0">
 </head>
 <body>
 
@@ -64,6 +64,24 @@
 </main>
 
 <!-- 設定 -->
+<!-- 年間 -->
+<main id="view-year" class="view" hidden>
+  <div class="card ysum">
+    <h2 class="ttl" id="yTitle"></h2>
+    <div class="ybig"><span>売上合計（税込）</span><b id="yTotal"></b></div>
+    <div class="yrow"><span>うち税抜</span><b id="ySub"></b></div>
+    <div class="yrow"><span>うち消費税（10%）</span><b id="yTax"></b></div>
+    <div class="yrow"><span>作業日数</span><b id="yDays"></b></div>
+    <p class="hint" id="yNote"></p>
+    <button type="button" class="btn" id="yCopy">この内容をコピー</button>
+  </div>
+  <div class="card">
+    <h2 class="ttl">月ごと</h2>
+    <table class="ytable"><thead><tr><th>月</th><th>日数</th><th>税込</th><th>税抜</th><th>消費税</th></tr></thead><tbody id="yBody"></tbody></table>
+    <p class="hint">月をタップするとその月の請求書を開きます。作業した月で数えています（1月〜12月の作業分）。</p>
+  </div>
+</main>
+
 <main id="view-set" class="view" hidden>
   <div class="card warn" id="needSetup2" hidden>
     情報がまだ入っていません。チャットで送られた「#import=」のリンクを長押し →「コピー」してから、下のボタンを押してください。
@@ -123,6 +141,7 @@
 <nav class="tabbar">
   <button type="button" data-view="make">✏️<span>入力</span></button>
   <button type="button" data-view="preview">🧾<span>請求書</span></button>
+  <button type="button" data-view="year">📊<span>年間</span></button>
   <button type="button" data-view="set">⚙️<span>設定</span></button>
 </nav>
 
@@ -132,6 +151,6 @@
   <button type="button" class="zclose" id="zclose" aria-label="閉じる">✕</button>
   <p class="zhint">2本指で拡大・ダブルタップで拡大／戻す</p>
 </div>
-<script src="app.js?v=1.6.1"></script>
+<script src="app.js?v=1.7.0"></script>
 </body>
 </html>
