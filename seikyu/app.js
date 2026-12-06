@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.1.1';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -205,7 +205,7 @@
     document.title = `請求書_${mo.no}_${cur.y}年${cur.m}月`;
     window.print();
   });
-  window.addEventListener('afterprint', () => { document.title = '請求書'; });
+  window.addEventListener('afterprint', () => { document.title = '請求書作成'; });
   $('sentBtn').addEventListener('click', () => {
     const mo = month();
     if (mo.sent) delete mo.sent;

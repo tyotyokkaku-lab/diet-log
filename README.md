@@ -140,7 +140,7 @@ curl -X POST https://<サーバー>/api/odometer \
 
 ---
 
-# 請求書（`seikyu/`）
+# 請求書作成（`seikyu/`）
 
 毎月の作業代の請求書（A4）を作るスマホ向けWebアプリ。`seikyu/index.html` を開き、Safariの「ホーム画面に追加」でアプリのように使える。
 
