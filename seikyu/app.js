@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.1.2';
+  const APP_VERSION = '1.2.0';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,13 +61,14 @@
       date: mo.date ?? sDay(y, m, st.s.billDay),
       no: mo.no ?? defaultNo(ym),
       due: mo.due ?? sDay(ny, nm, st.s.dueDay),
+      note: mo.note ?? st.s.note,
     };
   }
   function lines(ym = curYm()) {
     const [, m] = ym.split('-').map(Number);
     const mo = month(ym);
     const out = Object.keys(mo.days).map(Number).sort((a, b) => a - b).map((d) => ({
-      day: d, desc: `${pad(m)}/${pad(d)} ${(typeof mo.days[d] === 'object' && mo.days[d].t) || st.s.item}`, qty: 1,
+      day: d, desc: (typeof mo.days[d] === 'object' && mo.days[d].d) || `${pad(m)}/${pad(d)} ${(typeof mo.days[d] === 'object' && mo.days[d].t) || st.s.item}`, qty: 1,
       price: toNum(typeof mo.days[d] === 'object' ? mo.days[d].p : mo.days[d]) || 0,
     }));
     mo.extras.forEach((e, i) => out.push({ extra: i, desc: e.desc, qty: toNum(e.qty) || 0, price: toNum(e.price) || 0 }));
@@ -142,46 +143,68 @@
   });
 
   // ---------- 請求書（A4） ----------
-  const jd = (s) => s || '';
+  // 位置・大きさはこれまでの請求書PDF（A4、単位pt）を測った値
   function paperHTML(ym) {
     const s = st.s, inf = info(ym), ls = lines(ym), t = totals(ls);
-    const rows = ls.map((l) => `<tr><td class="l">${esc(l.desc)}</td><td>${fmt(l.qty)}</td><td class="r">${fmt(l.price)}</td><td class="r">${fmt(l.qty * l.price)}</td></tr>`);
-    while (rows.length < 15) rows.push('<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>');
-    const br = (...a) => a.filter(Boolean).map(esc).join('<br>');
-    return `
-<div class="p-title">請求書</div>
-<div class="p-head">
-  <div class="p-to">
-    <div class="p-toname">${esc(s.toName)}</div>
-    <div class="p-small">${br(s.toZip && '〒' + s.toZip, s.toAddr)}</div>
-    <div class="p-small p-gap">${br(s.toTel, s.toPerson && s.toPerson + '　様')}</div>
-  </div>
-  <div class="p-meta">
-    <table><tr><th>請求日</th><td>${esc(jd(inf.date))}</td></tr>
-    <tr><th>請求書番号</th><td>${esc(inf.no)}</td></tr>
-    ${s.meReg ? `<tr><th>登録番号</th><td>${esc(s.meReg)}</td></tr>` : ''}</table>
-  </div>
-</div>
-<div class="p-mid">
-  <div class="p-left">
-    <div class="p-small">下記の通りご請求申し上げます。</div>
-    <div class="p-subject"><span>件名</span>${esc(inf.subject)}</div>
-    <table class="p-box p-amt"><tr><th>小計</th><th>消費税</th><th class="wide">請求金額</th></tr>
-      <tr><td>${fmt(t.sub)}円</td><td>${fmt(t.tax)}円</td><td class="big">${fmt(t.total)}円</td></tr></table>
-    <table class="p-box p-bank"><tr><th class="c1">入金期日</th><th>振込先</th></tr>
-      <tr><td class="c1">${esc(jd(inf.due))}</td><td class="l">${br(s.bank1, s.bank2, s.bank3)}</td></tr></table>
-  </div>
-  <div class="p-me p-small">${br(s.meName.replace(/\s+/, '　'), s.meZip && '〒' + s.meZip, s.meAddr, s.meAddr2, s.meTel && 'Tel: ' + s.meTel)}</div>
-</div>
-<table class="p-box p-items"><tr><th class="l0">摘要</th><th>数量</th><th>単価</th><th>明細金額</th></tr>${rows.join('')}</table>
-<table class="p-box p-break"><tr><td class="k">内訳</td><td>${t.rate}%対象(税抜)<div class="tiny">${t.rate}%消費税</div></td><td class="r">${fmt(t.sub)}円<div class="tiny">${fmt(t.tax)}円</div></td></tr></table>
-<div class="p-box p-note"><div class="p-small"><b>備考</b></div><div class="p-small">${esc(s.note).replace(/\n/g, '<br>')}</div></div>
-<div class="p-page">1 / 1</div>`;
+    const T = (x, y, size, text, al = '') => text === '' || text == null ? '' :
+      `<div class="t ${al}" style="left:${x}pt;top:${y}pt;font-size:${size}pt">${esc(text)}</div>`;
+    const BX = (x0, y0, x1, y1, cls = '') => `<div class="bx ${cls}" style="left:${x0}pt;top:${y0}pt;width:${x1 - x0}pt;height:${y1 - y0}pt"></div>`;
+    const VL = (x, y0, y1) => `<div class="vl" style="left:${x}pt;top:${y0}pt;height:${y1 - y0}pt"></div>`;
+    const HL = (x0, x1, y) => `<div class="hl" style="left:${x0}pt;top:${y}pt;width:${x1 - x0}pt"></div>`;
+    const R = 552.7, L = 42.5;
+    let h = '';
+    h += T(297.6, 42.5, 16, '請求書', 'c');
+    // 請求先
+    h += T(L, 100, 14, s.toName);
+    h += T(L, 120, 9, s.toZip && '〒' + s.toZip);
+    h += T(L, 132, 9, s.toAddr);
+    h += T(L, 148, 9, s.toTel);
+    h += T(L, 160, 9, s.toPerson && s.toPerson + '　様');
+    // 請求日・番号
+    h += T(360, 101, 9, '請求日') + T(R, 100, 9, inf.date, 'r');
+    h += T(360, 117, 9, '請求書番号') + T(R, 116, 9, inf.no, 'r');
+    if (s.meReg) h += T(360, 133, 9, '登録番号') + T(R, 132, 9, s.meReg, 'r');
+    // 自分
+    h += T(360, 208, 9, s.meName.trim().replace(/\s+/, '　'));
+    h += T(360, 223, 9, s.meZip && '〒' + s.meZip);
+    let y = 235.7;
+    for (const v of [s.meAddr, s.meAddr2, s.meTel && 'Tel: ' + s.meTel]) if (v) { h += T(360, y, 9, v); y += 12.7; }
+    // 件名・金額
+    h += T(L, 237, 9, '下記の通りご請求申し上げます。');
+    h += T(L, 255.4, 12, '件名') + T(100, 255, 12, inf.subject);
+    h += BX(L, 276, 336.5, 319.3) + VL(128.5, 276, 319.3) + VL(202, 276, 319.3) + HL(L, 336.5, 294);
+    h += T(85.5, 280, 9, '小計', 'c') + T(165.25, 280, 9, '消費税', 'c') + T(269.25, 280, 9, '請求金額', 'c');
+    h += T(124.5, 302.9, 9, fmt(t.sub) + '円', 'r') + T(198, 302.9, 9, fmt(t.tax) + '円', 'r') + T(332.5, 299.6, 16, fmt(t.total) + '円', 'r');
+    // 入金期日・振込先
+    h += BX(L, 327.3, 336.5, 380.3) + VL(128.5, 327.3, 380.3) + HL(L, 336.5, 345.3);
+    h += T(85.5, 331.3, 9, '入金期日', 'c') + T(232.5, 331.3, 9, '振込先', 'c');
+    h += T(85.5, 357.8, 9, inf.due, 'c');
+    [s.bank1, s.bank2, s.bank3].filter(Boolean).forEach((v, i) => { h += T(132, 349.9 + i * 8.95, 9, v); });
+    // 明細（15行）
+    h += BX(L, 396, R, 414) + VL(336.5, 396, 414) + VL(398, 396, 414) + VL(466, 396, 414);
+    h += T(189.5, 401, 9, '摘要', 'c') + T(367.25, 401, 9, '数量', 'c') + T(432, 401, 9, '単価', 'c') + T(509.35, 401, 9, '明細金額', 'c');
+    const rows = Math.max(15, ls.length);
+    for (let i = 0; i < rows; i++) {
+      const top = 414 + i * 18, l = ls[i];
+      h += BX(L, top, R, top + 18) + VL(336.5, top, top + 18) + VL(398, top, top + 18) + VL(466, top, top + 18);
+      if (l) h += T(46.5, top + 5, 9, l.desc) + T(367.25, top + 5, 9, fmt(l.qty), 'c') + T(462, top + 5, 9, fmt(l.price), 'r') + T(548, top + 5, 9, fmt(l.qty * l.price), 'r');
+    }
+    const dy = (rows - 15) * 18;
+    // 内訳
+    h += BX(336.5, 696.9 + dy, R, 727.3 + dy);
+    h += T(340.5, 700.9 + dy, 9, '内訳') + T(371, 700.9 + dy, 9, `${t.rate}%対象(税抜)`) + T(548, 700.9 + dy, 9, fmt(t.sub) + '円', 'r');
+    h += T(371, 716.9 + dy, 6, `${t.rate}%消費税`) + T(548, 716.9 + dy, 6, fmt(t.tax) + '円', 'r');
+    // 備考
+    h += BX(L, 737.3 + dy, R, 799.3 + dy, 'thick');
+    h += T(58.5, 741.3 + dy, 9, '備考');
+    String(inf.note || '').split('\n').forEach((v, i) => { h += T(58.5, 755.3 + dy + i * 12, 9, v); });
+    h += T(297.6, 812, 9, '1 / 1', 'c');
+    return h;
   }
   function fitPaper() {
-    const w = $('paperWrap').clientWidth, sc = Math.min(1, w / 794);
+    const w = $('paperWrap').clientWidth, sc = Math.min(1, w / 793.7);
     $('paper').style.transform = `scale(${sc})`;
-    $('paperWrap').style.height = `${1123 * sc}px`;
+    $('paperWrap').style.height = `${1122.5 * sc}px`;
   }
   function renderPreview() {
     const ym = curYm(), mo = renderTop(), inf = info(ym);
@@ -253,7 +276,8 @@
   }
   function applyImport(d, overwriteMonths) {
     st.s = { ...DEFAULTS, ...st.s, ...(d.s || {}) };
-    for (const [k, v] of Object.entries(d.m || {})) if (overwriteMonths || !st.m[k] || !Object.keys(st.m[k].days || {}).length) st.m[k] = v;
+    // 送付済みの（これまでの）請求書は、その内容で置きかえる
+    for (const [k, v] of Object.entries(d.m || {})) if (overwriteMonths || v.sent || !st.m[k] || !Object.keys(st.m[k].days || {}).length) st.m[k] = v;
     save();
   }
   // コピーしたリンク（またはデータの文字）を読み取って取り込む

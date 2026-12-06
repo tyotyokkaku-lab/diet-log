@@ -11,7 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
-<link rel="stylesheet" href="style.css?v=1.1.2">
+<link rel="preload" href="fonts/seikyu-gothic-p.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=1.2.0">
 </head>
 <body>
 
@@ -110,6 +111,7 @@
   </div>
   <div class="card form">
     <h2>バックアップ・引っ越し</h2>
+    <button type="button" class="btn primary pasteImport">コピーしたリンクから情報を入れる</button>
     <p class="hint">設定とこれまでの請求書を文字にしてコピーできます。別のスマホでは下に貼り付けて「取り込む」。</p>
     <button type="button" class="btn" id="copyData">データをコピー</button>
     <textarea id="importText" rows="4" placeholder="ここに貼り付け（データの文字か、#import= のリンク）"></textarea>
@@ -125,6 +127,6 @@
 </nav>
 
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=1.1.2"></script>
+<script src="app.js?v=1.2.0"></script>
 </body>
 </html>

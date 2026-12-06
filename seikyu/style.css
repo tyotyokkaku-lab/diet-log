@@ -94,46 +94,24 @@ h2 { font-size: 15px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
   background: rgba(0,0,0,.82); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 9;
 }
 
-/* ---------- 請求書（A4：794×1123px＝210×297mm） ---------- */
-.paper {
-  width: 794px; height: 1123px; padding: 52px 40px 30px; background: #fff; color: #111;
-  transform-origin: 0 0; font-size: 13px; line-height: 1.45; position: relative; overflow: hidden;
-  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+/* ---------- 請求書（A4：595.28×841.89pt、これまでの請求書PDFと同じ位置・大きさ） ---------- */
+@font-face {
+  font-family: "Seikyu Gothic P";
+  src: url("fonts/seikyu-gothic-p.woff2") format("woff2");
+  font-display: swap;
 }
-.paper table { border-collapse: collapse; }
-.p-title { text-align: center; font-size: 22px; letter-spacing: .1em; margin: 0 0 36px; }
-.p-head { display: flex; justify-content: space-between; }
-.p-toname { font-size: 19px; margin: 0 0 4px; }
-.p-small { font-size: 12px; }
-.p-gap { margin-top: 8px; }
-.p-meta { width: 280px; }
-.p-meta table { width: 100%; font-size: 12px; }
-.p-meta th { text-align: left; font-weight: 400; padding: 2px 0 8px; }
-.p-meta td { text-align: right; padding: 2px 0 8px; }
-.p-mid { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 24px; }
-.p-left { width: 432px; padding-top: 34px; }
-.p-me { width: 280px; line-height: 1.75; }
-.p-subject { font-size: 16px; margin: 8px 0 10px; }
-.p-subject span { display: inline-block; width: 82px; }
-.p-box { border: 1px solid #333; }
-.p-box th, .p-box td { border: 1px solid #333; font-size: 12px; padding: 4px 6px; }
-.p-box th { font-weight: 400; text-align: center; }
-.p-amt { width: 100%; margin: 0 0 10px; }
-.p-amt td { text-align: right; height: 36px; }
-.p-amt th.wide { width: 46%; }
-.p-amt td.big { font-size: 22px; }
-.p-bank { width: 100%; }
-.p-bank .c1 { width: 30%; text-align: center; }
-.p-bank td.l { line-height: 1.25; height: 50px; }
-.p-items { width: 100%; margin-top: 22px; }
-.p-items th:nth-child(2) { width: 84px; } .p-items th:nth-child(3), .p-items th:nth-child(4) { width: 108px; }
-.p-items td { height: 25px; text-align: center; padding: 2px 6px; }
-.p-items td.l { text-align: left; } .p-items td.r { text-align: right; }
-.p-break { margin: 20px 0 0 auto; width: 342px; }
-.p-break td { border: 0; vertical-align: top; } .p-break td.k { width: 44px; } .p-break td.r { text-align: right; }
-.p-break .tiny { font-size: 9px; margin-top: 2px; }
-.p-note { margin-top: 14px; padding: 6px 24px; height: 76px; }
-.p-page { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12px; }
+.paper {
+  width: 595.28pt; height: 841.89pt; background: #fff; color: #000; position: relative; overflow: hidden;
+  transform-origin: 0 0; font-family: "Seikyu Gothic P", "IPAPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", sans-serif;
+  -webkit-text-size-adjust: none; text-size-adjust: none;
+}
+.paper .t { position: absolute; white-space: pre; line-height: 1; }
+.paper .t.r { transform: translateX(-100%); }
+.paper .t.c { transform: translateX(-50%); }
+.paper .bx { position: absolute; border: 0.27pt solid #000; box-sizing: border-box; }
+.paper .bx.thick { border-width: 0.45pt; }
+.paper .vl { position: absolute; width: 0; border-left: 0.27pt solid #000; }
+.paper .hl { position: absolute; height: 0; border-top: 0.27pt solid #000; }
 
 @media print {
   @page { size: A4; margin: 0; }
@@ -141,7 +119,7 @@ h2 { font-size: 15px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
   body > *:not(#view-preview), #view-preview > *:not(.paperWrap) { display: none !important; }
   #view-preview { padding: 0; max-width: none; }
   .paperWrap { box-shadow: none; height: auto !important; overflow: visible; border-radius: 0; margin: 0; }
-  .paper { transform: none !important; width: 210mm; height: 296mm; page-break-after: avoid; break-after: avoid; }
+  .paper { transform: none !important; height: 841pt; break-after: avoid; page-break-after: avoid; }
 }
 
 /* ---------- 1.1：入力／請求書／設定 ---------- */
