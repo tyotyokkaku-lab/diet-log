@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff } from "./sync.js?v=2026-11-26b";
+import { syncConfigured, startSync, stopSync, pushDiff } from "./sync.js?v=2026-12-06a";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-11-26b";
+const APP_VERSION = "2026-12-06a";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -873,6 +873,7 @@ function renderSync() {
   $("syncOff").hidden = !syncConfigured || !!room;
   $("syncOn").hidden = !on;
   $("usSyncLine").hidden = !on;
+  $("syncHint").hidden = !syncConfigured || !!room; // つながっていないときは、ふたりタブの上で知らせる
   if (on) {
     $("syncRoom").textContent = room;
     $("syncState").textContent = syncStatus.text;
@@ -922,6 +923,14 @@ renderKeyStatus();
 render();
 renderSync();
 connectSync();
+
+// iPhoneが空き容量を作るためにアプリのデータを消さないよう、保存を続けてほしいとお願いする
+try { navigator.storage?.persist?.(); } catch {}
+$("syncHintBtn").addEventListener("click", () => {
+  view = "settings"; render(); renderSync();
+  $("syncOff").scrollIntoView({ block: "center" });
+  setTimeout(() => $("syncCode").focus(), 300);
+});
 
 // 公開中の最新版と違えば、自動で読み込み直す（Safariが古いページを覚えていることがあるため）
 (async () => {

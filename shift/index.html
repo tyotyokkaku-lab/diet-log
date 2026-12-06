@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-11-26b">
+  <link rel="stylesheet" href="style.css?v=2026-12-06a">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -50,6 +50,10 @@
 
     <!-- ふたり -->
     <section id="view-us" class="view">
+      <div class="card sync-hint" id="syncHint" hidden>
+        <p><b>相手とまだつながっていません</b><br>合言葉を入れると、ふたりのシフトが表示されます（前に使っていた合言葉を入れれば、データも元どおりに戻ります）。</p>
+        <button type="button" class="primary wide" id="syncHintBtn">合言葉を入れる</button>
+      </div>
       <div class="card us-card">
         <div class="us-sticky">
         <div class="us-top">
@@ -180,6 +184,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-11-26b"></script>
+  <script type="module" src="app.js?v=2026-12-06a"></script>
 </body>
 </html>
