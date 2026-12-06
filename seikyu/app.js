@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.6.0';
+  const APP_VERSION = '1.6.1';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,6 +112,18 @@
       const m = document.querySelector('main.view:not([hidden])');
       if (m) { m.classList.remove('swL', 'swR'); void m.offsetWidth; m.classList.add(dx < 0 ? 'swL' : 'swR'); }
     }, { passive: true });
+  }
+  // 画面を上下に引っぱっても伸びないように（中身の一番上・一番下でそれ以上動かさない）
+  {
+    const sc = $('scroller'); let y0 = 0;
+    sc.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+    sc.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - y0;
+      const atTop = sc.scrollTop <= 0, atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+      if ((atTop && dy > 0) || (atBottom && dy < 0)) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchmove', (e) => { if (!e.target.closest('#scroller, #zoomer')) e.preventDefault(); }, { passive: false });
   }
   // 2本指の拡大（iPhoneのSafari）を止める
   ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => document.addEventListener(n, (e) => e.preventDefault(), { passive: false }));
@@ -475,7 +487,7 @@
     view = v;
     document.querySelectorAll('main.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
     document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-    render(); window.scrollTo(0, 0);
+    render(); $('scroller').scrollTop = 0;
   }
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
   show('make');

@@ -11,10 +11,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
-<link rel="stylesheet" href="style.css?v=1.6.0">
+<link rel="stylesheet" href="style.css?v=1.6.1">
 </head>
 <body>
 
+<div id="scroller" class="scroller">
 <header class="topbar">
   <div class="mnav">
     <button type="button" id="prevM" aria-label="前の月">‹</button>
@@ -117,6 +118,8 @@
   <p class="ver">版 <span id="ver"></span></p>
 </main>
 
+</div>
+
 <nav class="tabbar">
   <button type="button" data-view="make">✏️<span>入力</span></button>
   <button type="button" data-view="preview">🧾<span>請求書</span></button>
@@ -129,6 +132,6 @@
   <button type="button" class="zclose" id="zclose" aria-label="閉じる">✕</button>
   <p class="zhint">2本指で拡大・ダブルタップで拡大／戻す</p>
 </div>
-<script src="app.js?v=1.6.0"></script>
+<script src="app.js?v=1.6.1"></script>
 </body>
 </html>

@@ -184,3 +184,18 @@ main.swR { animation: swR .22s ease-out; }
 .cal .d { min-height: 44px; touch-action: manipulation; }
 .cal .d:disabled { opacity: .55; }
 .cal .d.on:disabled { opacity: .8; }
+
+/* 画面全体は動かさず、中身だけをスクロール（下に引っぱっても伸びない） */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { position: fixed; inset: 0; padding: 0 !important; }
+.scroller {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: none;
+  padding: 0 14px calc(84px + env(safe-area-inset-bottom));
+}
+.scroller .topbar { margin: 0 -14px; }
+@media print {
+  html, body { height: auto; overflow: visible; position: static; }
+  .scroller { position: static; overflow: visible; padding: 0; }
+  .scroller > *:not(#view-preview) { display: none !important; }
+}
