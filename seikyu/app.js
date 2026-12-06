@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.2.2';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,13 +12,14 @@
   const pad = (n, w = 2) => String(n).padStart(w, '0');
   const ymOf = (y, m) => `${y}-${pad(m)}`;
   const lastDay = (y, m) => new Date(y, m, 0).getDate();
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
   const DEFAULTS = {
     toName: '', toZip: '', toAddr: '', toTel: '', toPerson: '',
     meName: '', meZip: '', meAddr: '', meAddr2: '', meTel: '', meReg: '',
     bank1: '', bank2: '', bank3: '',
     price: '20000', item: '作業費', subject: '{月}月 作業',
-    billDay: '28', dueDay: '0', rate: '10', nextNo: '1',
+    billDay: '', dueDay: '0', rate: '10', nextNo: '1',
     note: '恐れ入りますが、振込手数料はご負担いただきますようお願いいたします。',
   };
 
@@ -27,6 +28,7 @@
   try { st = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { st = {}; }
   st.s = { ...DEFAULTS, ...(st.s || {}) };
   st.m = st.m || {};
+  if (!st.billTodayV) { if (st.s.billDay === '28') st.s.billDay = ''; st.billTodayV = 1; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
   const toast = (msg) => {
@@ -58,7 +60,8 @@
     const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1;
     return {
       subject: mo.subject ?? st.s.subject.replace(/\{月\}/g, m),
-      date: mo.date ?? sDay(y, m, st.s.billDay),
+      // 請求日：決まっていなければ今日（操作した日）。設定に数字があれば毎月その日
+      date: mo.date ?? (String(st.s.billDay).trim() === '' ? todayStr() : sDay(y, m, st.s.billDay)),
       no: mo.no ?? defaultNo(ym),
       due: mo.due ?? sDay(ny, nm, st.s.dueDay),
       note: mo.note ?? st.s.note,
@@ -114,7 +117,6 @@
   $('nextM').addEventListener('click', () => move(1));
 
   // ---------- 入力 ----------
-  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   function resetForm() {
     const t = todayStr();
     $('inDate').value = t.startsWith(curYm()) ? t : `${curYm()}-01`;
@@ -244,7 +246,8 @@
   $('printBtn').addEventListener('click', () => {
     if (!lines().length) { toast('まだ明細がありません'); return; }
     const mo = month();
-    if (mo.no == null) { mo.no = info().no; save(); } // 番号を決める（あとで別の月を作っても変わらないように）
+    // 番号と請求日を決める（あとで開いても変わらないように）
+    const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; save(); renderPreview();
     document.title = `請求書_${mo.no}_${cur.y}年${cur.m}月`;
     window.print();
   });
@@ -252,7 +255,7 @@
   $('sentBtn').addEventListener('click', () => {
     const mo = month();
     if (mo.sent) delete mo.sent;
-    else { if (mo.no == null) mo.no = info().no; mo.sent = todayStr(); }
+    else { const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; mo.sent = todayStr(); }
     save(); renderPreview(); toast(mo.sent ? '送付済みにしました' : '送付待ちに戻しました');
   });
 

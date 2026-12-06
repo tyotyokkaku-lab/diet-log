@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
 <link rel="preload" href="fonts/seikyu-gothic-p.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.2.1">
+<link rel="stylesheet" href="style.css?v=1.2.2">
 </head>
 <body>
 
@@ -99,7 +99,7 @@
     <label>1日の金額（税込）<input data-s="price" type="text" inputmode="numeric"></label>
     <label>摘要（日付のあとに付く）<input data-s="item" type="text"></label>
     <label>件名（{月} が月になる）<input data-s="subject" type="text"></label>
-    <label>請求日（毎月この日。0＝月末）<input data-s="billDay" type="text" inputmode="numeric"></label>
+    <label>請求日（空欄＝操作した日。数字＝毎月その日、0＝月末）<input data-s="billDay" type="text" inputmode="numeric" placeholder="空欄＝今日"></label>
     <label>入金期日（請求の翌月の何日。0＝月末）<input data-s="dueDay" type="text" inputmode="numeric"></label>
     <label>消費税率（%）<input data-s="rate" type="text" inputmode="numeric"></label>
     <label>次の請求書番号<input data-s="nextNo" type="text" inputmode="numeric"></label>
@@ -127,6 +127,6 @@
 </nav>
 
 <div id="toast" class="toast" hidden></div>
-<script src="app.js?v=1.2.1"></script>
+<script src="app.js?v=1.2.2"></script>
 </body>
 </html>
