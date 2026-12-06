@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.2.3';
+  const APP_VERSION = '1.2.4';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -248,8 +248,8 @@
   $('printBtn').addEventListener('click', () => {
     if (!lines().length) { toast('まだ明細がありません'); return; }
     const mo = month();
-    // 番号と請求日を決める（あとで開いても変わらないように）
-    const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; save(); renderPreview();
+    // 番号・請求日・入金期日を決める（あとで開いても変わらないように）
+    const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; if (mo.due == null) mo.due = inf0.due; save(); renderPreview();
     document.title = `請求書_${mo.no}_${cur.y}年${cur.m}月`;
     window.print();
   });
@@ -257,7 +257,7 @@
   $('sentBtn').addEventListener('click', () => {
     const mo = month();
     if (mo.sent) delete mo.sent;
-    else { const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; mo.sent = todayStr(); }
+    else { const inf0 = info(); if (mo.no == null) mo.no = inf0.no; if (mo.date == null) mo.date = inf0.date; if (mo.due == null) mo.due = inf0.due; mo.sent = todayStr(); }
     save(); renderPreview(); toast(mo.sent ? '送付済みにしました' : '送付待ちに戻しました');
   });
 
