@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07c";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07d";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-07c";
+const APP_VERSION = "2026-12-07d";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -204,7 +204,7 @@ function renderPerson(p) {
   $("ocrWho").textContent = nm(p);
   $("personCal").innerHTML = calendarHtml((date) => {
     const e = getShift(p, date);
-    return { inner: chipHtml(e) };
+    return { cls: pick && pick.who === p && pick.date === date ? "picked" : "", inner: chipHtml(e) };
   });
 }
 
@@ -480,8 +480,67 @@ document.querySelector("main").addEventListener("click", (ev) => {
   if (tb) { openType(tb.dataset.tl || ""); return; }
   const b = ev.target.closest("[data-date]");
   if (!b || !PEOPLE.includes(view)) return;
-  openDay(b.dataset.date, view);
+  openPicker(b.dataset.date);
 });
+
+// ---------- 連続入力（画面下の欄。押すと入って次の日へ進む） ----------
+let pick = null; // { who, date }
+function addDays(date, n) {
+  const d = parseDate(date); d.setDate(d.getDate() + n);
+  return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+function openPicker(date) {
+  pick = { who: view, date };
+  showPickDate();
+}
+function closePicker() {
+  pick = null;
+  $("picker").hidden = true;
+  document.body.classList.remove("picking");
+  render();
+}
+function showPickDate() {
+  const [y, m] = pick.date.split("-").map(Number);
+  if (y !== cur.y || m !== cur.m) cur = { y, m }; // 月をまたいだらカレンダーも移動
+  render();
+  renderPicker();
+  const cell = document.querySelector(`#personCal [data-date="${pick.date}"]`);
+  if (cell) cell.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function renderPicker() {
+  if (!pick) return;
+  const { who, date } = pick;
+  document.body.classList.add("picking");
+  $("picker").hidden = false;
+  $("pkDate").textContent = dateLabel(date);
+  $("pkNow").textContent = getShift(who, date) ? describe(getShift(who, date)) : "未設定";
+  const work = typeList(who, "work"), plan = typeList(who, "plan");
+  $("pkBtns").innerHTML =
+    `<button type="button" class="pk-off" data-pk="off">休み</button>` +
+    work.map((t) => typeBtnHtml(t, `data-pk="t" data-l="${esc(t.label)}"`)).join("") +
+    plan.map((t) => typeBtnHtml(t, `data-pk="t" data-l="${esc(t.label)}"`)).join("") +
+    `<button type="button" class="pk-none" data-pk="none">消す</button>`;
+}
+$("pkBtns").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-pk]");
+  if (!b || !pick) return;
+  const { who, date } = pick;
+  const old = state.shifts[who][date];
+  const keep = { note: old?.note || "", extra: old?.extra || null }; // メモと2つ目の予定は残す
+  if (b.dataset.pk === "off") setShift(who, date, { type: "off", ...keep });
+  else if (b.dataset.pk === "none") setShift(who, date, { type: "none" });
+  else {
+    const t = state.types[who][b.dataset.l];
+    setShift(who, date, { type: typeKind(t), label: b.dataset.l, start: t?.start || "", end: t?.end || "", ...keep });
+  }
+  save();
+  pick.date = addDays(date, 1); // 次の日へ
+  showPickDate();
+});
+$("pkPrev").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, -1); showPickDate(); } });
+$("pkNext").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, 1); showPickDate(); } });
+$("pkClose").addEventListener("click", closePicker);
+$("pkDetail").addEventListener("click", () => { if (pick) { const d = pick.date; closePicker(); openDay(d, view); } });
 
 // ---------- スクショ読み取り ----------
 let shots = []; // {dataUrl, base64}
@@ -772,6 +831,7 @@ document.querySelector(".tabbar").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-view]");
   if (!b) return;
   if (b.dataset.view !== view && ocr) { ocr = null; renderOcr(); }
+  if (b.dataset.view !== view && pick) { pick = null; $("picker").hidden = true; document.body.classList.remove("picking"); }
   view = b.dataset.view;
   render();
   window.scrollTo(0, 0);

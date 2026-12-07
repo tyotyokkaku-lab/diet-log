@@ -299,3 +299,25 @@ dialog .row .field { min-width: 0; }
 .toast[hidden] { display: none; }
 .toast button { background: none; border: none; color: #ff9fbd; font-weight: 700; min-height: 36px; padding: 4px 10px; }
 .quick-hint { margin: -4px 0 10px; font-size: .76rem; }
+
+/* 連続入力の欄（画面下） */
+.picker { position: fixed; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 15; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 18px rgba(0,0,0,.12); padding: 8px 10px 8px; border-radius: 16px 16px 0 0; max-width: 560px; margin: 0 auto; }
+.picker[hidden] { display: none; }
+.pk-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.pk-title { flex: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.pk-title b { font-size: 1.05rem; }
+.pk-title small { font-size: .72rem; color: var(--muted); }
+.pk-nav, .pk-close { min-height: 40px; width: 44px; padding: 0; font-size: 1.4rem; line-height: 1; }
+.pk-close { border: none; background: none; color: var(--muted); }
+.pk-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.pk-btns .type-btn { min-height: 40px; padding: 4px 12px; }
+.pk-btns .type-btn b { font-size: .95rem; }
+.pk-off { min-height: 40px; padding: 4px 14px; color: var(--her); border: 1.5px solid var(--maybe-line); font-weight: 700; }
+.pk-none { min-height: 40px; padding: 4px 12px; color: var(--muted); font-size: .85rem; }
+.pk-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: .72rem; color: var(--muted); }
+.pk-foot button { min-height: 34px; padding: 2px 10px; font-size: .8rem; }
+body.picking { padding-bottom: calc(260px + env(safe-area-inset-bottom)); }
+body.picking .day { scroll-margin-bottom: 270px; scroll-margin-top: 70px; }
+.day.picked { border: 2.5px solid var(--accent) !important; background: var(--accent-soft); }
+body.picking .toast { display: none; }
+.pk-btns .type-btn { justify-content: center; }

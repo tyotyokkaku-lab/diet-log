@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-07c">
+  <link rel="stylesheet" href="style.css?v=2026-12-07d">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -25,7 +25,7 @@
       <div class="card">
         <h2 id="personTitle"></h2>
         <div id="personCal"></div>
-        <p class="hint">日にちをタップすると手で入力・修正できます。</p>
+        <p class="hint">日にちをタップすると下にボタンが出ます。押すとその日に入って、次の日へ進みます。</p>
       </div>
 
       <div class="card">
@@ -127,6 +127,17 @@
     </section>
   </main>
 
+  <div class="picker" id="picker" hidden>
+    <div class="pk-head">
+      <button type="button" class="pk-nav" id="pkPrev" aria-label="前の日">‹</button>
+      <div class="pk-title"><b id="pkDate"></b><small id="pkNow"></small></div>
+      <button type="button" class="pk-nav" id="pkNext" aria-label="次の日">›</button>
+      <button type="button" class="pk-close" id="pkClose" aria-label="閉じる">×</button>
+    </div>
+    <div class="pk-btns" id="pkBtns"></div>
+    <div class="pk-foot"><span>押すと入って次の日へ進みます</span><button type="button" id="pkDetail">詳しく（時間・メモなど）</button></div>
+  </div>
+
   <div class="toast" id="toast" hidden><span id="toastText"></span><button type="button" id="toastUndo">元に戻す</button></div>
 
   <nav class="tabbar">
@@ -191,6 +202,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-07c"></script>
+  <script type="module" src="app.js?v=2026-12-07d"></script>
 </body>
 </html>
