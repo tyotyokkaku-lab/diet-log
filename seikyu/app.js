@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.8.1';
+  const APP_VERSION = '1.8.2';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -379,7 +379,7 @@
     $('paper').innerHTML = paperHTML(ym);
     const done = !!mo.sent;
     $('pvStatus').innerHTML = done ? `<span class="badge">✓ 完了 ${esc(mo.sent)}</span> この内容で固定されています。` : 'まだ作成中です（請求日は開いた日の日付になります）。PDFは何度でも作り直せます。';
-    $('sentBtn').textContent = done ? '完了を取り消す（直せるようにする）' : '✓ 完了にする（もう触らない）';
+    $('sentBtn').textContent = done ? '完了を取り消す（直せるようにする）' : '✓ 完了にする';
     $('sentBtn').classList.toggle('done', done);
     ['fSubject', 'fDate', 'fNo', 'fDue'].forEach((id) => { $(id).disabled = done; });
     $('resetMonth').hidden = done;
