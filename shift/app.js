@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07b";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07c";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-07b";
+const APP_VERSION = "2026-12-07c";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -379,7 +379,8 @@ function updateColorField() {
 }
 $("dLabel").addEventListener("input", updateColorField);
 function renderQuick() {
-  const list = editing.type === "work" || editing.type === "plan" ? typeList(editing.who, editing.type) : [];
+  // 開いた時点から仕事の種類（遅番など）を出しておく。「予定」を選んでいるときは予定の種類
+  const list = typeList(editing.who, editing.type === "plan" ? "plan" : "work");
   $("dQuick").hidden = !list.length;
   $("dQuickHint").hidden = !list.length;
   const cur = $("dLabel").value.trim();
@@ -389,6 +390,8 @@ $("dQuick").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-q]");
   if (!b) return;
   const t = state.types[editing.who][b.dataset.q];
+  editing.type = typeKind(t); // 休み・未設定の状態から押しても、その種類（仕事／予定）で入れる
+  renderTypeSeg();
   $("dLabel").value = b.dataset.q;
   $("dStart").value = t?.start || "";
   $("dEnd").value = t?.end || "";

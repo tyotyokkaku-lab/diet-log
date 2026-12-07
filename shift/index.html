@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-07b">
+  <link rel="stylesheet" href="style.css?v=2026-12-07c">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -141,9 +141,9 @@
       <h3 id="dTitle"></h3>
       <div class="seg" id="dWho"></div>
       <div class="seg" id="dType" role="radiogroup" aria-label="種類"></div>
+      <div class="quick" id="dQuick" hidden></div>
+      <p class="hint quick-hint" id="dQuickHint">ボタンを押すとそのまま入ります。ほかの名前や時間は「仕事」「予定」から入れて「保存」。</p>
       <div id="dWorkFields">
-        <div class="quick" id="dQuick" hidden></div>
-        <p class="hint quick-hint" id="dQuickHint">ボタンを押すとそのまま入ります。ほかの名前や時間は下に入れて「保存」。</p>
         <label class="field"><span>名前（任意）</span><input id="dLabel" placeholder="例：早番 / 遅番 / 飲み会"></label>
         <div class="row">
           <label class="field"><span>開始</span><input id="dStart" type="time"></label>
@@ -191,6 +191,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-07b"></script>
+  <script type="module" src="app.js?v=2026-12-07c"></script>
 </body>
 </html>
