@@ -169,3 +169,17 @@ dialog ul { margin: 4px 0 0; padding-left: 1.2em; font-size: 14px; line-height: 
 .tchip.done input { color: var(--accent); }
 .tchk { font-weight: 700; margin-right: 4px; }
 .thint { font-size: 12px; color: var(--muted); align-self: center; }
+
+/* 飲み薬の時刻は「1錠・あと○回」と同じ行に出し、チェックしても行の高さが変わらないように */
+.what-wrap { min-width: 0; }
+.sub { white-space: nowrap; display: flex; align-items: center; gap: 8px; min-height: 20px; }
+.what-sub { cursor: pointer; }
+.tmini { display: inline-flex; align-items: center; color: var(--accent); font-weight: 700; height: 20px; }
+.tmini input {
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums;
+  border: none; border-bottom: 1px dashed var(--accent); background: none; padding: 0; margin: 0;
+  height: 20px; line-height: 20px; min-width: 3.4em; width: 4em; text-align: left;
+  -webkit-appearance: none; appearance: none;
+}
+.tmini input::-webkit-calendar-picker-indicator { display: none; }
+.tmini input::-webkit-date-and-time-value { text-align: left; }

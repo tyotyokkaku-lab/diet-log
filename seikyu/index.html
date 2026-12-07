@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>請求書作成</title>
+<meta name="theme-color" content="#f2f2f7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="請求書作成">
+<link rel="stylesheet" href="style.css?v=1.8.1">
+</head>
+<body>
+
+<div id="scroller" class="scroller">
+<header class="topbar">
+  <div class="mnav">
+    <button type="button" id="prevM" aria-label="前の月">‹</button>
+    <b id="monLabel"></b>
+    <button type="button" id="nextM" aria-label="次の月">›</button>
+  </div>
+  <div class="topsum"><b id="topTotal">0</b> 円</div>
+</header>
+
+<!-- 入力 -->
+<main id="view-make" class="view">
+  <div id="needSetup" class="card warn" hidden>
+    情報がまだ入っていません。チャットで送られた「#import=」のリンクを長押し →「コピー」してから、下のボタンを押してください。
+    <button type="button" class="btn primary pasteImport">コピーしたリンクから情報を入れる</button>
+  </div>
+  <div class="card">
+    <h2 class="ttl">作業した日をタップ</h2>
+    <p class="hint" id="calHint"></p>
+    <div class="cal" id="cal"></div>
+  </div>
+  <div class="card">
+    <h2 class="ttl">この月の明細 <span id="cnt" class="muted"></span></h2>
+    <div id="lines"></div>
+  </div>
+</main>
+
+<!-- 請求書 -->
+<main id="view-preview" class="view" hidden>
+  <div class="card form">
+    <div class="two">
+      <label>請求日<input id="fDate" type="date"></label>
+      <label>請求書番号<input id="fNo" type="text" inputmode="numeric"></label>
+    </div>
+    <div class="two">
+      <label>入金期日<input id="fDue" type="date"></label>
+      <label>件名<input id="fSubject" type="text"></label>
+    </div>
+    <button type="button" class="btn primary big" id="printBtn">PDFを作成して保存</button>
+    <p class="hint">「PDFを作成して保存」→ 共有ボタン（□↑）から、メール・LINEで送ったり「ファイルに保存」したりできます。</p>
+    <p class="status2" id="pvStatus"></p>
+    <button type="button" class="btn big" id="sentBtn">✓ 完了にする（もう触らない）</button>
+    <button type="button" class="link" id="resetMonth">請求日・番号などを自動の値に戻す</button>
+  </div>
+  <p class="hint center">請求書をタップすると大きく表示（2本指で拡大）</p>
+  <div class="paperWrap" id="paperWrap"><div class="paper" id="paper"></div></div>
+</main>
+
+<!-- 設定 -->
+<!-- 年間 -->
+<main id="view-year" class="view" hidden>
+  <div class="card ysum">
+    <h2 class="ttl" id="yTitle"></h2>
+    <div class="ybig"><span>売上合計（税込）</span><b id="yTotal"></b></div>
+    <div class="yrow"><span>うち税抜</span><b id="ySub"></b></div>
+    <div class="yrow"><span>うち消費税（10%）</span><b id="yTax"></b></div>
+    <div class="yrow"><span>作業日数</span><b id="yDays"></b></div>
+    <p class="hint" id="yNote"></p>
+    <button type="button" class="btn" id="yCopy">この内容をコピー</button>
+  </div>
+  <div class="card">
+    <h2 class="ttl">月ごと</h2>
+    <table class="ytable"><thead><tr><th>月</th><th>日数</th><th>税込</th><th>税抜</th><th>消費税</th></tr></thead><tbody id="yBody"></tbody></table>
+    <p class="hint">月をタップするとその月の請求書を開きます。作業した月で数えています（1月〜12月の作業分）。</p>
+  </div>
+</main>
+
+<main id="view-set" class="view" hidden>
+  <div class="card warn" id="needSetup2" hidden>
+    情報がまだ入っていません。チャットで送られた「#import=」のリンクを長押し →「コピー」してから、下のボタンを押してください。
+    <button type="button" class="btn primary pasteImport">コピーしたリンクから情報を入れる</button>
+  </div>
+  <div class="card form">
+    <div class="lockhead"><h2>請求先（取引先）</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
+    <label>会社名<input data-s="toName" type="text"></label>
+    <label>郵便番号<input data-s="toZip" type="text" inputmode="numeric" placeholder="例：581-0044"></label>
+    <label>住所<input data-s="toAddr" type="text"></label>
+    <label>電話<input data-s="toTel" type="tel"></label>
+    <label>担当者（様は自動）<input data-s="toPerson" type="text"></label>
+  </div>
+  <div class="card form">
+    <div class="lockhead"><h2>自分（請求元）</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
+    <label>氏名<input data-s="meName" type="text"></label>
+    <label>郵便番号<input data-s="meZip" type="text" inputmode="numeric"></label>
+    <label>住所<input data-s="meAddr" type="text"></label>
+    <label>建物名・部屋<input data-s="meAddr2" type="text"></label>
+    <label>電話<input data-s="meTel" type="tel"></label>
+    <label>登録番号（インボイス、なければ空）<input data-s="meReg" type="text" placeholder="例：T1234567890123"></label>
+  </div>
+  <div class="card form">
+    <div class="lockhead"><h2>振込先</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
+    <label>銀行・支店<input data-s="bank1" type="text" placeholder="例：〇〇銀行 〇〇支店"></label>
+    <label>種別・口座番号<input data-s="bank2" type="text" placeholder="例：(普通)1234567"></label>
+    <label>名義<input data-s="bank3" type="text" placeholder="例：山田 太郎(ヤマダ タロウ)"></label>
+  </div>
+  <div class="card form">
+    <div class="lockhead"><h2>いつもの内容</h2><button type="button" class="lockbtn">✎ 変更する</button></div>
+    <label>1日の金額（税込）<input data-s="price" type="text" inputmode="numeric"></label>
+    <label>摘要（日付のあとに付く）<input data-s="item" type="text"></label>
+    <label>件名（{月} が月になる）<input data-s="subject" type="text"></label>
+    <label>請求日（空欄＝操作した日。数字＝毎月その日、0＝月末）<input data-s="billDay" type="text" inputmode="numeric" placeholder="空欄＝今日"></label>
+    <label>入金期日（翌月の何日。0か空欄＝翌月末）<input data-s="dueDay" type="text" inputmode="numeric"></label>
+    <label>消費税率（%）<input data-s="rate" type="text" inputmode="numeric"></label>
+    <label>次の請求書番号<input data-s="nextNo" type="text" inputmode="numeric"></label>
+    <label>備考<textarea data-s="note" rows="3"></textarea></label>
+  </div>
+  <div class="card">
+    <h2>これまでの請求書</h2>
+    <div id="history"></div>
+  </div>
+  <div class="card form">
+    <h2>バックアップ・引っ越し</h2>
+    <button type="button" class="btn primary pasteImport">コピーしたリンクから情報を入れる</button>
+    <p class="hint">設定とこれまでの請求書を文字にしてコピーできます。別のスマホでは下に貼り付けて「取り込む」。</p>
+    <button type="button" class="btn" id="copyData">データをコピー</button>
+    <textarea id="importText" rows="4" placeholder="ここに貼り付け（データの文字か、#import= のリンク）"></textarea>
+    <button type="button" class="btn" id="importData">取り込む</button>
+  </div>
+  <p class="ver">版 <span id="ver"></span></p>
+</main>
+
+</div>
+
+<nav class="tabbar">
+  <button type="button" data-view="make">✏️<span>入力</span></button>
+  <button type="button" data-view="preview">🧾<span>請求書</span></button>
+  <button type="button" data-view="year">📊<span>年間</span></button>
+  <button type="button" data-view="set">⚙️<span>設定</span></button>
+</nav>
+
+<div id="toast" class="toast" hidden></div>
+<div id="zoomer" class="zoomer" hidden>
+  <div class="zstage"><div class="paper" id="zpaper"></div></div>
+  <button type="button" class="zclose" id="zclose" aria-label="閉じる">✕</button>
+  <p class="zhint">2本指で拡大・ダブルタップで拡大／戻す</p>
+</div>
+<script src="app.js?v=1.8.1"></script>
+</body>
+</html>
