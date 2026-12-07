@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-06b";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07c";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-06b";
+const APP_VERSION = "2026-12-07c";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -379,8 +379,10 @@ function updateColorField() {
 }
 $("dLabel").addEventListener("input", updateColorField);
 function renderQuick() {
-  const list = editing.type === "work" || editing.type === "plan" ? typeList(editing.who, editing.type) : [];
+  // 開いた時点から仕事の種類（遅番など）を出しておく。「予定」を選んでいるときは予定の種類
+  const list = typeList(editing.who, editing.type === "plan" ? "plan" : "work");
   $("dQuick").hidden = !list.length;
+  $("dQuickHint").hidden = !list.length;
   const cur = $("dLabel").value.trim();
   $("dQuick").innerHTML = list.map((t) => typeBtnHtml(t, `data-q="${esc(t.label)}" aria-pressed="${t.label === cur}"`)).join("");
 }
@@ -388,10 +390,13 @@ $("dQuick").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-q]");
   if (!b) return;
   const t = state.types[editing.who][b.dataset.q];
+  editing.type = typeKind(t); // 休み・未設定の状態から押しても、その種類（仕事／予定）で入れる
+  renderTypeSeg();
   $("dLabel").value = b.dataset.q;
   $("dStart").value = t?.start || "";
   $("dEnd").value = t?.end || "";
   updateColorField(); renderQuick();
+  quickCommit(); // 種類のボタンを押したら、そのまま入れて閉じる
 });
 $("dLabel").addEventListener("input", () => renderQuick());
 function renderTypeSeg() {
@@ -416,9 +421,35 @@ $("dType").addEventListener("click", (ev) => {
   if (/^(休|休み|公休|有給|有休|希望休|OFF|オフ|×)$/i.test($("dLabel").value.trim())) $("dLabel").value = "";
   updateColorField();
   renderTypeSeg();
+  if (editing.type === "off" || editing.type === "none") quickCommit(); // 休み・未設定は押しただけで入れる
 });
 $("dayDialog").addEventListener("close", () => {
-  if ($("dayDialog").returnValue !== "save" || !editing) return;
+  if ($("dayDialog").returnValue === "save" && editing) commitDay();
+});
+// ワンタッチで入れる：今の内容で保存して閉じ、「元に戻す」を少しだけ出す
+function quickCommit() {
+  const { who, date } = editing;
+  const prev = state.shifts[who][date] ? JSON.parse(JSON.stringify(state.shifts[who][date])) : null;
+  commitDay();
+  $("dayDialog").close("quick");
+  showToast(`${dateLabel(date)}：${describe(getShift(who, date))}`, () => {
+    state.shifts[who][date] = prev ? { ...prev, u: Date.now() } : { type: "none", label: "", start: "", end: "", note: "", u: Date.now() };
+    save(); render();
+  });
+}
+let toastTimer = null, toastUndo = null;
+function showToast(text, undo) {
+  $("toastText").textContent = text;
+  toastUndo = undo;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").hidden = true; toastUndo = null; }, 4000);
+}
+$("toastUndo").addEventListener("click", () => {
+  if (toastUndo) toastUndo();
+  toastUndo = null; $("toast").hidden = true;
+});
+function commitDay() {
   const isOff = editing.type === "off";
   setShift(editing.who, editing.date, {
     type: editing.type,
@@ -437,7 +468,7 @@ $("dayDialog").addEventListener("close", () => {
   if (editing.type === "work" || editing.type === "plan") ensureType(editing.who, label, $("dStart").value, $("dEnd").value, editing.type);
   save();
   render();
-});
+}
 document.querySelector("main").addEventListener("click", (ev) => {
   const av = ev.target.closest("[data-av]");
   if (av) {
@@ -725,6 +756,16 @@ $("typeDialog").addEventListener("close", () => {
   state.labelColors[name] = $("tColor").value.toLowerCase();
   save(); render();
 });
+
+// 画面の外（暗いところ）を押したら、保存せずに閉じる
+for (const d of document.querySelectorAll("dialog")) {
+  d.addEventListener("click", (ev) => {
+    if (ev.target !== d) return;
+    const r = d.getBoundingClientRect();
+    const inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    if (!inside) d.close("cancel");
+  });
+}
 
 // ---------- 画面切り替え・設定 ----------
 document.querySelector(".tabbar").addEventListener("click", (ev) => {
