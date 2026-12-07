@@ -293,3 +293,9 @@ dialog .row .field { min-width: 0; }
 .share-key { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
 .switch-row { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
 .switch-row input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+
+/* ワンタッチで入れたあとの「元に戻す」 */
+.toast { position: fixed; left: 12px; right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 20; max-width: 536px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #2b2426; color: #fff; border-radius: 12px; padding: 8px 8px 8px 14px; font-size: .9rem; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.toast[hidden] { display: none; }
+.toast button { background: none; border: none; color: #ff9fbd; font-weight: 700; min-height: 36px; padding: 4px 10px; }
+.quick-hint { margin: -4px 0 10px; font-size: .76rem; }
