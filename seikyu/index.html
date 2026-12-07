@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
-<link rel="stylesheet" href="style.css?v=1.8.1">
+<link rel="stylesheet" href="style.css?v=1.8.3">
 </head>
 <body>
 
@@ -56,7 +56,7 @@
     <button type="button" class="btn primary big" id="printBtn">PDFを作成して保存</button>
     <p class="hint">「PDFを作成して保存」→ 共有ボタン（□↑）から、メール・LINEで送ったり「ファイルに保存」したりできます。</p>
     <p class="status2" id="pvStatus"></p>
-    <button type="button" class="btn big" id="sentBtn">✓ 完了にする（もう触らない）</button>
+    <button type="button" class="btn big" id="sentBtn">✓ 完了にする</button>
     <button type="button" class="link" id="resetMonth">請求日・番号などを自動の値に戻す</button>
   </div>
   <p class="hint center">請求書をタップすると大きく表示（2本指で拡大）</p>
@@ -133,7 +133,8 @@
     <textarea id="importText" rows="4" placeholder="ここに貼り付け（データの文字か、#import= のリンク）"></textarea>
     <button type="button" class="btn" id="importData">取り込む</button>
   </div>
-  <p class="ver">版 <span id="ver"></span></p>
+  <button type="button" class="btn" id="updBtn">最新版に更新</button>
+  <p class="ver">いまの版 <span id="ver"></span></p>
 </main>
 
 </div>
@@ -151,6 +152,6 @@
   <button type="button" class="zclose" id="zclose" aria-label="閉じる">✕</button>
   <p class="zhint">2本指で拡大・ダブルタップで拡大／戻す</p>
 </div>
-<script src="app.js?v=1.8.1"></script>
+<script src="app.js?v=1.8.3"></script>
 </body>
 </html>

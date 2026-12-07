@@ -1,6 +1,6 @@
 // 請求書：作業した日を追加していくと、その月の請求書（A4）ができあがる。データはこの端末の localStorage だけ
 (() => {
-  const APP_VERSION = '1.8.1';
+  const APP_VERSION = '1.8.3';
   const KEY = 'seikyu.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -379,7 +379,7 @@
     $('paper').innerHTML = paperHTML(ym);
     const done = !!mo.sent;
     $('pvStatus').innerHTML = done ? `<span class="badge">✓ 完了 ${esc(mo.sent)}</span> この内容で固定されています。` : 'まだ作成中です（請求日は開いた日の日付になります）。PDFは何度でも作り直せます。';
-    $('sentBtn').textContent = done ? '完了を取り消す（直せるようにする）' : '✓ 完了にする（もう触らない）';
+    $('sentBtn').textContent = done ? '完了を取り消す（直せるようにする）' : '✓ 完了にする';
     $('sentBtn').classList.toggle('done', done);
     ['fSubject', 'fDate', 'fNo', 'fDue'].forEach((id) => { $(id).disabled = done; });
     $('resetMonth').hidden = done;
@@ -543,13 +543,26 @@
   show('make');
 
   // ---------- 古いページなら読み込み直す ----------
+  // location.reload() だと古い index.html がキャッシュから出ることがあるので、URLを変えて開き直す
+  const goLatest = (v) => location.replace(location.pathname + '?u=' + encodeURIComponent(v) + location.hash.replace(/^#import=.*/, ''));
+  const latestVer = async () => {
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('ng');
+    return (await r.text()).trim();
+  };
   (async () => {
     try {
-      const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
-      const v = (await r.text()).trim();
-      if (r.ok && v && v !== APP_VERSION && sessionStorage.getItem('seikyu.reload') !== v) {
-        sessionStorage.setItem('seikyu.reload', v); location.reload();
+      const v = await latestVer();
+      if (v && v !== APP_VERSION && sessionStorage.getItem('seikyu.reload') !== v) {
+        sessionStorage.setItem('seikyu.reload', v); goLatest(v);
       }
     } catch {}
   })();
+  $('updBtn').addEventListener('click', async () => {
+    let v;
+    try { v = await latestVer(); } catch { toast('確認できませんでした。電波のある所でもう一度押してください'); return; }
+    if (v === APP_VERSION) { toast(`最新版です（版 ${APP_VERSION}）`); return; }
+    toast(`版 ${v} に更新します…`);
+    setTimeout(() => goLatest(v), 400);
+  });
 })();
