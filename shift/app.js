@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07a";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07b";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-07a";
+const APP_VERSION = "2026-12-07b";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -753,6 +753,16 @@ $("typeDialog").addEventListener("close", () => {
   state.labelColors[name] = $("tColor").value.toLowerCase();
   save(); render();
 });
+
+// 画面の外（暗いところ）を押したら、保存せずに閉じる
+for (const d of document.querySelectorAll("dialog")) {
+  d.addEventListener("click", (ev) => {
+    if (ev.target !== d) return;
+    const r = d.getBoundingClientRect();
+    const inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    if (!inside) d.close("cancel");
+  });
+}
 
 // ---------- 画面切り替え・設定 ----------
 document.querySelector(".tabbar").addEventListener("click", (ev) => {
