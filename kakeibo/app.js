@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09h';
+  const APP_VERSION = '2026-12-09i';
   const KEY = 'kakeibo.v1';
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
@@ -29,6 +29,9 @@
   const KIND_LABEL = { out: '支出', in: '収入', atm: '引出', dep: '預入' };
   const WALLET_LABEL = { bank: '口座', cash: '手持', card: 'カード' };
   const wl = (w) => WALLET_LABEL[w] || '口座';
+  // 勘定科目（cat）があれば一覧などはそちらで出す。中身の項目は記録をタップすると見える
+  const lbl = (r) => r.cat || r.item;
+  const CATS = ['旅費交通費', '通信費', '水道光熱費', '交際費', '車両費', '消耗品費', '損害保険料', '地代家賃', '広告宣伝費', '支払手数料', '新聞図書費', '研修費', '雑費'];
 
   // 口座・手持の増減
   const delta = (e) => {
@@ -162,7 +165,7 @@
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
       <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
-      <td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(r.item || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
+      <td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(lbl(r) || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
       <td class="${cls} ${sm(r.amount)}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
   }
   function render() {
@@ -205,7 +208,7 @@
       const group = (kind) => {
         const g = new Map();
         inMonth.filter((r) => r.kind === kind).forEach((r) => {
-          const k = r.item || KIND_LABEL[kind]; g.set(k, (g.get(k) || 0) + r.amount);
+          const k = lbl(r) || KIND_LABEL[kind]; g.set(k, (g.get(k) || 0) + r.amount);
         });
         if (kind === 'out') {
           const fees = inMonth.reduce((s, r) => s + (r.fee || 0), 0);
@@ -261,13 +264,13 @@
         }
       }
       const g = new Map();
-      kRows.forEach((r) => { const k = r.item || '支出'; g.set(k, (g.get(k) || 0) + r.amount); });
+      kRows.forEach((r) => { const k = lbl(r) || '支出'; g.set(k, (g.get(k) || 0) + r.amount); });
       const list = [...g].sort((a, b) => b[1] - a[1]);
       const max = Math.max(1, ...list.map((x) => x[1]));
       $('keihiBars').innerHTML = list.length ? list.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
         <span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%"></span></span>
         <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
-      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
+      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(lbl(r))}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
       renderPay(rows);
@@ -384,11 +387,13 @@
       els.item.value = b.textContent; fromChip = true;
       let lastSame = null;
       db.entries.forEach((x) => { if (x.item === b.textContent && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
-      if (lastSame) { setWallet(lastSame.wallet); setKeihi(st.kind === 'out' && lastSame.keihi); }
+      if (lastSame) { setWallet(lastSame.wallet); setKeihi(st.kind === 'out' && lastSame.keihi); if (els.cat) els.cat.value = lastSame.cat || ''; }
       renderChips();
       els.amount.focus();
     });
     els.item.addEventListener('input', () => { fromChip = false; renderChips(); });
+    // 項目を入れたら、前に同じ項目で付けた勘定科目を入れておく
+    if (els.cat) els.item.addEventListener('change', () => { if (!els.cat.value) els.cat.value = lastCat(els.item.value.trim()); });
     // 入っている内容を記録の形にする（だめなら null）
     function read() {
       const amount = toNum(els.amount.value);
@@ -402,6 +407,8 @@
         data.fee = fee || undefined;
       } else data.fee = undefined;
       data.keihi = st.kind === 'out' && st.keihi ? true : undefined;
+      const cat = els.cat ? els.cat.value.trim() : lastCat(data.item);
+      data.cat = cat && cat !== data.item && (st.kind === 'out' || st.kind === 'in') ? cat : undefined;
       return data;
     }
     // 手数料（引出・預入のときだけ）。なし／110／220／330 のボタンか、その他の金額を入れる
@@ -420,6 +427,16 @@
       els.fee.addEventListener('input', markFee);
     }
     return { st, setKind, setWallet, renderChips, read, setFee, setKeihi };
+  }
+  function lastCat(item) {
+    let c = '';
+    if (item) db.entries.forEach((x) => { if (x.item === item && x.cat) c = x.cat; });
+    return c;
+  }
+  function fillCats() {
+    const used = new Set(CATS);
+    db.entries.forEach((x) => { if (x.cat) used.add(x.cat); });
+    $('catList').innerHTML = [...used].map((c) => `<option value="${esc(c)}">`).join('');
   }
   function hideItem(name) {
     if (!confirm(`「${name}」を候補に出さないようにしますか？\n（これまでの記録は消えません。設定から戻せます）`)) return;
@@ -461,6 +478,7 @@
     const data = quick.read(); if (!data) return;
     if (data.fee === undefined) delete data.fee;
     if (data.keihi === undefined) delete data.keihi;
+    if (data.cat === undefined) delete data.cat;
     db.entries.push({ id: ++db.seq, ...data });
     const [y, m] = data.date.split('-').map(Number); ym = { y, m };
     persist();
@@ -479,13 +497,14 @@
   });
 
   // 行をタップしたときの修正シート
-  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox'), keihi: $('fKeihi') }, { long: true });
+  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox'), keihi: $('fKeihi'), cat: $('fCat') }, { long: true });
   let editId = null;
   function openEditor(entry) {
     if (!entry) return;
     editId = entry.id;
     $('fDate').value = entry.date;
     $('fItem').value = entry.item;
+    $('fCat').value = entry.cat || ''; fillCats();
     $('fAmount').value = String(entry.amount);
     editor.setWallet(entry.wallet || 'bank');
     editor.setKind(entry.kind);
@@ -555,7 +574,7 @@
     parts.slice(1).forEach((p) => {
       let id; do { step += 1; id = Math.round((editId + step / 1000) * 1000) / 1000; } while (used.has(id));
       used.add(id);
-      const { keihi, ...rest } = data;
+      const { keihi, cat, ...rest } = data;
       db.entries.push({ ...rest, ...(orig.src ? { src: orig.src } : {}), id, item: p.item, amount: p.amount });
     });
     persist(); render(); closeEditor(); toast(`${parts.length}つに分けました`);
@@ -563,7 +582,9 @@
   $('editor').addEventListener('submit', (e) => {
     e.preventDefault();
     const data = editor.read(); if (!data) return;
-    Object.assign(db.entries.find((x) => x.id === editId), data);
+    const ent = db.entries.find((x) => x.id === editId);
+    Object.assign(ent, data);
+    if (ent.cat === undefined) delete ent.cat;
     persist(); render(); closeEditor(); toast('保存しました');
   });
   $('fDelete').addEventListener('click', () => {
@@ -829,23 +850,23 @@
 
   $('keihiCsv').addEventListener('click', async () => {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['日付', '項目', '口座/手持', '金額'].join(',')];
+    const lines = [['日付', '勘定科目', '項目', '口座/手持', '金額'].join(',')];
     let tot = 0;
     ledger().filter((r) => r.kind === 'out' && r.keihi && r.date.startsWith(year + '-')).forEach((r) => {
       tot += r.amount;
-      lines.push([r.date, q(r.item), wl(r.wallet), r.amount].join(','));
+      lines.push([r.date, q(lbl(r)), q(r.item), wl(r.wallet), r.amount].join(','));
     });
-    lines.push(['合計', '', '', tot].join(','));
+    lines.push(['合計', '', '', '', tot].join(','));
     shareCsv(lines, `経費_${year}年.csv`);
   });
 
   // ---------- 書き出し・引っ越し ----------
   $('exportCsv').addEventListener('click', async () => {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['日付', '種類', '口座/手持', '項目', '金額', '手数料', '経費', '口座', '手持', '合計'].join(',')];
+    const lines = [['日付', '種類', '口座/手持', '項目', '勘定科目', '金額', '手数料', '経費', '口座', '手持', '合計'].join(',')];
     ledger().forEach((r) => lines.push([
       r.date, KIND_LABEL[r.kind], r.kind === 'atm' || r.kind === 'dep' ? '' : wl(r.wallet),
-      q(r.item), r.amount, r.fee || '', r.keihi ? '経費' : '', r.bank, r.cash, r.bank + r.cash].join(',')));
+      q(r.item), q(r.cat || ''), r.amount, r.fee || '', r.keihi ? '経費' : '', r.bank, r.cash, r.bank + r.cash].join(',')));
     shareCsv(lines, `家計簿_${today()}.csv`);
   });
   $('copyData').addEventListener('click', async () => {
@@ -874,7 +895,8 @@
       const [y, mo, d] = half(m[1]).split(/[\/-]/).map(Number);
       const dt = new Date(y, mo - 1, d), amount = toNum(m[3]);
       if (dt.getMonth() !== mo - 1 || dt.getDate() !== d || !amount) { bad.push(line); return; }
-      ok.push({ date: ymd(dt), item: m[2], amount, kind: 'out', wallet: 'card', ...(m[4] ? { keihi: true } : {}) });
+      const cm = m[2].match(/^(.+?)[:：](.+)$/);
+      ok.push({ date: ymd(dt), item: cm ? cm[2].trim() : m[2], ...(cm ? { cat: cm[1].trim() } : {}), amount, kind: 'out', wallet: 'card', ...(m[4] ? { keihi: true } : {}) });
     });
     return { ok, bad };
   }
@@ -889,7 +911,7 @@
     $('cdRows').innerHTML = ok.map((e) => {
       const dup = have.get(key(e)) > 0;
       if (dup) have.set(key(e), have.get(key(e)) - 1); else cdNew.push(e);
-      return `<tr${dup ? '' : ` data-n="${cdNew.length - 1}"`}><td>${+e.date.slice(5, 7)}/${+e.date.slice(8)}</td><td>${esc(e.item)}</td><td>${dup ? '済' : e.keihi ? '経費' : ''}</td><td>${fmt(e.amount)}</td></tr>`;
+      return `<tr${dup ? '' : ` data-n="${cdNew.length - 1}"`}><td>${+e.date.slice(5, 7)}/${+e.date.slice(8)}</td><td>${e.cat ? `${esc(e.cat)}<span class="tag">${esc(e.item)}</span>` : esc(e.item)}</td><td>${dup ? '済' : e.keihi ? '経費' : ''}</td><td>${fmt(e.amount)}</td></tr>`;
     }).join('');
     $('cdInfo').textContent = `追加するのは ${cdNew.length}件、合計 ${fmt(cdNew.reduce((a, e) => a + e.amount, 0))}円`
       + (ok.length > cdNew.length ? `。「済」の${ok.length - cdNew.length}件はもう記録があるので追加しません` : '')
