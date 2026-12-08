@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09n';
+  const APP_VERSION = '2026-12-09o';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1222,6 +1222,28 @@
     clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 1600);
   }
 
+  // 今までの記録も1回だけ：同じ日・同じ項目・同じ口座／手持（経費かどうかも同じ）を、いちばん後の行にまとめる（カードは別の支払いなのでそのまま）
+  if (!db.mergeDone1) {
+    const sorted = db.entries.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
+    const last = new Map(), drop = new Set();
+    sorted.forEach((e) => {
+      if ((e.kind !== 'out' && e.kind !== 'in') || !e.item || e.wallet === 'card') return;
+      const k = [e.date, e.kind, e.wallet, e.item, !!e.keihi].join('|');
+      if (last.has(k)) drop.add(last.get(k));
+      last.set(k, e);
+    });
+    if (drop.size) {
+      sorted.forEach((e) => {
+        if (!drop.has(e)) return;
+        const k = [e.date, e.kind, e.wallet, e.item, !!e.keihi].join('|'), keep = last.get(k);
+        keep.amount += e.amount;
+        if (!keep.cat && e.cat) keep.cat = e.cat;
+      });
+      db.entries = db.entries.filter((e) => !drop.has(e));
+    }
+    db.mergeDone1 = true; persist();
+    if (drop.size) setTimeout(() => toast(`同じ日の同じ項目 ${drop.size}件を、後の行にまとめました`), 300);
+  }
   show('list');
 
   // 公開中の最新版と違えば、自動で読み込み直す（Safariが古いページを覚えていることがあるため）
