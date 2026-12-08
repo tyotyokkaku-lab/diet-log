@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09r';
+  const APP_VERSION = '2026-12-09s';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -313,8 +313,6 @@
       $('hiddenList').innerHTML = hid.length
         ? hid.map((h, i) => `<li><span>${esc(h)}</span><span class="liBtns"><button type="button" data-i="${i}">戻す</button><button type="button" class="danger" data-erase="${i}">消す</button></span></li>`).join('')
         : '<li class="sub">なし</li>';
-      $('startBank').value = db.start ? db.start.bank : '';
-      $('startCash').value = db.start ? db.start.cash : '';
     }
   }
 
@@ -325,7 +323,6 @@
     db.start = { bank, cash }; persist(); render(); return true;
   };
   $('setupSave').addEventListener('click', () => { if (saveStart($('setupBank'), $('setupCash'))) toast('はじめました'); });
-  $('startSave').addEventListener('click', () => { if (saveStart($('startBank'), $('startCash'))) toast('保存しました'); });
 
   // ---------- 入力欄（下にいつも出ている入力欄と、行をタップしたときの修正シート） ----------
   // 同じ部品を2か所で使う。els: kind, wallet, date, item, chips, amount, hint
