@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09q';
+  const APP_VERSION = '2026-12-09r';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -679,6 +679,21 @@
   // 入力中はタブを隠して、入力欄を広く見せる
   dock.addEventListener('focusin', (e) => { if (e.target.matches('input[type=text]')) dock.classList.add('typing'); });
   dock.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && dock.contains(a) && a.matches('input[type=text]'))) dock.classList.remove('typing'); }, 50));
+  // 入力中に下の欄のボタン（支出・口座・経費・未・候補など）を押しても、キーボードを閉じない
+  let keepInput = null;
+  const typingInput = () => { const a = document.activeElement; return a && dock.contains(a) && a.matches('input[type=text]') ? a : null; };
+  const holdFocus = (e) => {
+    if (e.type === 'pointerdown') keepInput = null;
+    const a = typingInput();
+    if (!a || !e.target.closest('#quick button:not([type=submit])')) return;
+    keepInput = a; e.preventDefault();
+  };
+  dock.addEventListener('pointerdown', holdFocus);
+  dock.addEventListener('mousedown', holdFocus);
+  dock.addEventListener('click', () => {
+    if (keepInput && !typingInput()) keepInput.focus();
+    keepInput = null;
+  });
   const fitDock = () => {
     $('scroller').style.bottom = dock.offsetHeight + 'px';
     // キーボードが出たとき（表示できる高さが大きく減ったとき）だけ持ち上げる。引っぱったときの揺れでは動かさない
