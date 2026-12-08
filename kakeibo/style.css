@@ -319,3 +319,9 @@ body { position: fixed; inset: 0; }
 .sheet.latest td:nth-child(1) { width: 36px; font-size: 11px; letter-spacing: -.4px; }
 .sheet td.dSat, .klist td.dSat { color: #1a73e8; }
 .sheet td.dSun, .klist td.dSun { color: #d93025; }
+
+/* 給料の月ごと */
+.stable[hidden] { display: none; }
+.stable th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+.stable td { font-size: 13px; }
+.stable tbody tr { cursor: pointer; }
