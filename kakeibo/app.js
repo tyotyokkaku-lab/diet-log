@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08p';
+  const APP_VERSION = '2026-12-08q';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -210,7 +210,7 @@
         `<li><span>${custom.includes(c) ? '<b class="star">★</b>' : ''}${esc(c)}</span><button type="button" data-hide="${esc(c)}">外す</button></li>`).join('') || '<li class="sub">なし</li>';
       const hid = db.hidden || [];
       $('hiddenList').innerHTML = hid.length
-        ? hid.map((h, i) => `<li><span>${esc(h)}</span><button type="button" data-i="${i}">戻す</button></li>`).join('')
+        ? hid.map((h, i) => `<li><span>${esc(h)}</span><span class="liBtns"><button type="button" data-i="${i}">戻す</button><button type="button" class="danger" data-erase="${i}">消す</button></span></li>`).join('')
         : '<li class="sub">なし</li>';
       $('startBank').value = db.start ? db.start.bank : '';
       $('startCash').value = db.start ? db.start.cash : '';
@@ -235,7 +235,7 @@
     db.entries.forEach((e) => { if (e.kind === kind && e.item) count.set(e.item, (count.get(e.item) || 0) + 1); });
     const defaults = kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ['給料'];
     defaults.forEach((d) => { if (!count.has(d)) count.set(d, 0); });
-    const hidden = new Set(db.hidden || []);
+    const hidden = new Set([...(db.hidden || []), ...(db.erased || [])]);
     custom.forEach((c) => count.delete(c));
     hidden.forEach((h) => count.delete(h));
     const freq = [...count].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
@@ -479,11 +479,22 @@
     db.custom = db.custom || { out: [], in: [] };
     db.custom[candKind] = [name, ...(db.custom[candKind] || []).filter((c) => c !== name)];
     db.hidden = (db.hidden || []).filter((h) => h !== name);
+    db.erased = (db.erased || []).filter((h) => h !== name);
     persist(); $('candName').value = ''; quick.renderChips(); render();
     toast(`「${name}」を候補に追加しました`);
   });
 
   $('hiddenList').addEventListener('click', (e) => {
+    // 消す：この一覧からも消す（候補にも二度と出さない。記録は消えない。追加し直すとまた出る）
+    const er = e.target.closest('button[data-erase]');
+    if (er) {
+      const name = db.hidden[Number(er.dataset.erase)];
+      if (!confirm(`「${name}」をこの一覧から消しますか？\n候補にはもう出ません（これまでの記録は消えません）`)) return;
+      db.hidden.splice(Number(er.dataset.erase), 1);
+      db.erased = [...new Set([...(db.erased || []), name])];
+      persist(); render(); toast('消しました');
+      return;
+    }
     const b = e.target.closest('button[data-i]'); if (!b) return;
     db.hidden.splice(Number(b.dataset.i), 1);
     persist(); quick.renderChips(); render(); toast('候補に戻しました');

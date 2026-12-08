@@ -279,3 +279,6 @@ body { position: fixed; inset: 0; }
 .bulkBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .card .bulkBtns button { margin: 0; padding: 12px; }
 .card .bulkBtns button:disabled { opacity: .4; }
+
+.liBtns { display: flex; gap: 6px; flex: 0 0 auto; }
+.card .liBtns button.danger { color: var(--minus); }
