@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08c';
+  const APP_VERSION = '2026-12-08d';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -59,6 +59,10 @@
   };
   document.querySelectorAll('.month .prev').forEach((b) => b.addEventListener('click', () => moveMonth(-1)));
   document.querySelectorAll('.month .next').forEach((b) => b.addEventListener('click', () => moveMonth(1)));
+  // 「今月」ボタン（今月以外を見ているときだけ出る）
+  document.querySelectorAll('.thisMonth').forEach((b) => b.addEventListener('click', () => {
+    const t = new Date(); ym = { y: t.getFullYear(), m: t.getMonth() + 1 }; render();
+  }));
   // 月の表示をタップ → 年と月をスクロールで選ぶ
   document.querySelectorAll('.monthInput').forEach((el) => {
     el.addEventListener('click', () => { try { el.showPicker && el.showPicker(); } catch {} });
@@ -104,6 +108,8 @@
     setNum($('balBank'), bank); setNum($('balCash'), cash); setNum($('balTotal'), bank + cash);
     document.querySelectorAll('.monthLabel').forEach((h) => { h.textContent = `${ym.y}年${ym.m}月`; });
     document.querySelectorAll('.monthInput').forEach((el) => { el.value = ymKey(); });
+    const t = new Date();
+    document.querySelectorAll('.thisMonth').forEach((b) => { b.hidden = ym.y === t.getFullYear() && ym.m === t.getMonth() + 1; });
     $('setup').hidden = !!db.start;
 
     const inMonth = rows.filter((r) => r.date.startsWith(ymKey()));
