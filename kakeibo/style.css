@@ -330,3 +330,7 @@ body { position: fixed; inset: 0; }
 .salDetail { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--out); }
 .salDetail[hidden] { display: none; }
 .salDetail h3 { font-size: 14px; margin: 0 0 4px; }
+
+/* 項目の右に勘定科目 */
+.field.catRow { grid-template-columns: 3em 1fr 8.5em; }
+.field.catRow input { min-width: 0; }
