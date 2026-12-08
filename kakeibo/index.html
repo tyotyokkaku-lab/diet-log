@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -153,6 +153,7 @@
       <textarea id="cdText" rows="5" placeholder="2026/3/2 シール 499&#10;2026/3/9 工具 2,700 経費"></textarea>
       <button id="cdCheck" type="button">内容を確認する</button>
       <div id="cdPreview" hidden>
+        <p class="sub">行を押すと「経費」を付けたり外したりできます。</p>
         <table class="klist"><tbody id="cdRows"></tbody></table>
         <p class="sub" id="cdInfo"></p>
         <button id="cdAdd" type="button" class="primary">追加する</button>
@@ -288,6 +289,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=35"></script>
+  <script src="app.js?v=36"></script>
 </body>
 </html>
