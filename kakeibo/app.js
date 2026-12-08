@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08a';
+  const APP_VERSION = '2026-12-08b';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -285,6 +285,203 @@
       if (!Array.isArray(d.entries)) throw 0;
       db = Object.assign(blank(), d); persist(); render(); toast('取り込みました');
     } catch { alert('データの形が正しくありません'); }
+  });
+
+  // ---------- Excelの取り込み ----------
+  // 表（行の配列）から記録を作る。種類・口座/手持は、前の行からの口座・手持の増え方で決める
+  //   口座−X・手持＋X → ATM、口座＋X・手持−X → 預け入れ、片方だけ減る → 支出、増える → 収入
+  //   （金額欄がマイナスで残高が増えていれば、返金としてマイナスの支出にする）
+  const cellText = (v) => (v == null ? '' : String(v).trim());
+  const cellNum = (v) => {
+    if (typeof v === 'number') return Math.round(v);
+    const s = cellText(v).replace(/^[-−ー－‐]$/, '');
+    if (!s) return NaN;
+    const t = s.replace(/[▲△]/, '-').replace(/[.．]\d*$/, '');
+    return toNum(t);
+  };
+  // 日付のセル → {y?, m, d}。Excelの日付（シリアル値）、2024/12/3、12/3、12月3日
+  function cellDate(v) {
+    if (typeof v === 'number' && v > 20000 && v < 80000) {
+      const dt = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+      return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+    }
+    const s = cellText(v).replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    let m = s.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/);
+    if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+    m = s.match(/^(\d{1,2})[\/月](\d{1,2})日?$/);
+    if (m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31) return { m: +m[1], d: +m[2] };
+    return null;
+  }
+
+  function parseTable(table, lastYear) {
+    // 見出しの行（「口座」「手持」がある行）から列を決める。なければ A〜F（5列なら B〜F）
+    let col = null, from = 0;
+    for (let i = 0; i < Math.min(table.length, 50); i++) {
+      const r = table[i].map(cellText);
+      const b = r.indexOf('口座'), c = r.indexOf('手持');
+      if (b >= 0 && c >= 0) {
+        const item = r.indexOf('項目'), amt = r.indexOf('金額');
+        col = { item, amt, bank: b, cash: c, date: item > 0 ? item - 1 : -1 };
+        if (r.indexOf('日付') >= 0) col.date = r.indexOf('日付');
+        from = i + 1; break;
+      }
+    }
+    if (!col) {
+      const w = Math.max(0, ...table.map((r) => r.length));
+      col = w >= 6 ? { date: 0, item: 1, amt: 2, bank: 3, cash: 4 } : { date: -1, item: 0, amt: 1, bank: 2, cash: 3 };
+    }
+
+    // 1回目：行ごとの日付（空欄は上の行と同じ日）と残高
+    const rows = [];
+    let curDate = null;
+    for (let i = from; i < table.length; i++) {
+      const r = table[i];
+      if (col.date >= 0) { const dt = cellDate(r[col.date]); if (dt) curDate = dt; }
+      const bank = cellNum(r[col.bank]), cash = cellNum(r[col.cash]);
+      if (!Number.isFinite(bank) || !Number.isFinite(cash)) continue;
+      rows.push({ date: curDate, item: cellText(r[col.item]), amt: cellNum(r[col.amt]), bank, cash });
+    }
+    if (rows.length < 2) return null;
+
+    // 年のない日付は、最後の行を lastYear として下からさかのぼって決める（月が増えたら前の年）
+    const dates = [...new Set(rows.map((r) => r.date).filter(Boolean))];
+    let year = lastYear, nextM = null;
+    for (let i = dates.length - 1; i >= 0; i--) {
+      const dt = dates[i];
+      if (dt.y) year = dt.y;
+      else { if (nextM != null && dt.m > nextM) year--; dt.y = year; }
+      nextM = dt.m;
+    }
+    const firstDate = dates[0];
+    if (!firstDate) return null;
+    const iso = (dt) => `${dt.y}-${pad(dt.m)}-${pad(dt.d)}`;
+
+    // 2回目：残高の差から記録を作る
+    const entries = [];
+    const add = (r, kind, wallet, amount) => entries.push({
+      date: iso(r.date || firstDate), item: r.item, amount, kind, wallet,
+    });
+    const single = (r, wallet, d) => {
+      if (d < 0) add(r, 'out', wallet, -d);
+      else if (r.amt === -d) add(r, 'out', wallet, -d); // 返金（金額がマイナス）
+      else add(r, 'in', wallet, d);
+    };
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i], p = rows[i - 1];
+      const dB = r.bank - p.bank, dC = r.cash - p.cash;
+      if (!dB && !dC) continue;
+      if (dB < 0 && dC > 0 && dB === -dC) add(r, 'atm', 'bank', dC);
+      else if (dB > 0 && dC < 0 && dB === -dC) add(r, 'dep', 'bank', dB);
+      else { if (dB) single(r, 'bank', dB); if (dC) single(r, 'cash', dC); }
+    }
+    const last = rows[rows.length - 1];
+    return {
+      entries, start: { bank: rows[0].bank, cash: rows[0].cash },
+      end: { bank: last.bank, cash: last.cash },
+      from: entries.length ? entries[0].date : iso(firstDate),
+      to: entries.length ? entries[entries.length - 1].date : iso(firstDate),
+      rows: rows.length, col,
+    };
+  }
+
+  let pending = null;
+  function showPreview(res) {
+    const el = $('xlPreview');
+    if (!res || !res.entries.length) {
+      pending = null; el.hidden = false;
+      el.innerHTML = '<div class="preview"><p class="warn">記録を読み取れませんでした。「口座」「手持」の見出しがある表か、A〜F列（日付・項目・金額・口座・手持・合計）か確かめてください。</p></div>';
+      return;
+    }
+    pending = res;
+    const appOwn = db.entries.filter((e) => e.src !== 'excel');
+    const overlap = appOwn.filter((e) => e.date <= res.to).length;
+    const hadExcel = db.entries.some((e) => e.src === 'excel');
+    const warn = [];
+    if (db.start && appOwn.length && (db.start.bank !== res.end.bank || db.start.cash !== res.end.cash) && !hadExcel) {
+      warn.push(`Excelの最後の残高（口座 ${fmt(res.end.bank)}・手持 ${fmt(res.end.cash)}）と、アプリのはじめの残高（口座 ${fmt(db.start.bank)}・手持 ${fmt(db.start.cash)}）が違います。取り込むと、アプリで記録した分はExcelの最後の残高から続けて計算されます。`);
+    }
+    if (overlap) warn.push(`アプリで記録した ${overlap}件 が、Excelの最後の日（${res.to}）以前の日付です。同じ記録が二重になっていたら、一覧から消してください。`);
+    if (hadExcel) warn.push('前に取り込んだExcelの記録は、今回の内容に置き換わります（アプリで記録した分はそのまま）。');
+    const kinds = { out: 0, in: 0, atm: 0, dep: 0 };
+    res.entries.forEach((e) => kinds[e.kind]++);
+    const sample = res.entries.slice(-6).map((e) => `<tr><td>${e.date.slice(5).replace('-', '/')}</td><td>${esc(e.item)}</td><td>${KIND_LABEL[e.kind]}${e.kind === 'out' || e.kind === 'in' ? (e.wallet === 'cash' ? '・手持' : '・口座') : ''}</td><td>${fmt(e.amount)}</td></tr>`).join('');
+    el.hidden = false;
+    el.innerHTML = `<div class="preview">
+      <dl>
+        <dt>記録</dt><dd>${fmt(res.entries.length)}件</dd>
+        <dt>期間</dt><dd>${res.from} 〜 ${res.to}</dd>
+        <dt>内訳</dt><dd>支出 ${fmt(kinds.out)}・収入 ${fmt(kinds.in)}・ATM ${fmt(kinds.atm)}・預入 ${fmt(kinds.dep)}</dd>
+        <dt>最初の残高</dt><dd>口座 ${fmt(res.start.bank)}・手持 ${fmt(res.start.cash)}</dd>
+        <dt>最後の残高</dt><dd>口座 ${fmt(res.end.bank)}・手持 ${fmt(res.end.cash)}</dd>
+      </dl>
+      <p class="sub">最後の6件（年がずれていたら「最後の行の年」を直して読み込み直してください）</p>
+      <table class="samples">${sample}</table>
+      ${warn.map((w) => `<p class="warn">${w}</p>`).join('')}
+      <button id="xlApply" class="primary" type="button">この内容で取り込む</button>
+      <button id="xlCancel" type="button">やめる</button>
+    </div>`;
+    $('xlApply').addEventListener('click', applyImport);
+    $('xlCancel').addEventListener('click', () => { pending = null; el.hidden = true; });
+  }
+
+  function applyImport() {
+    if (!pending) return;
+    const res = pending;
+    // Excelの分は id をマイナスにして、同じ日ならアプリで入れた分より前に並ぶようにする
+    const n = res.entries.length;
+    const imported = res.entries.map((e, i) => ({ id: i - n, ...e, src: 'excel' }));
+    db.entries = imported.concat(db.entries.filter((e) => e.src !== 'excel'));
+    db.start = { ...res.start };
+    const [y, m] = res.to.split('-').map(Number);
+    ym = { y, m };
+    persist();
+    pending = null; $('xlPreview').hidden = true; $('xlPaste').value = '';
+    toast(`${fmt(n)}件 取り込みました`);
+    show('list');
+  }
+
+  const xlYear = () => {
+    const y = toNum($('xlYear').value);
+    return Number.isFinite(y) && y > 1990 && y < 2200 ? y : new Date().getFullYear();
+  };
+  $('xlYear').value = new Date().getFullYear();
+  let lastTable = null;
+  $('xlYear').addEventListener('change', () => { if (lastTable) showPreview(parseTable(lastTable, xlYear())); });
+
+  // SheetJS は取り込むときだけ読み込む
+  const loadXLSX = () => window.XLSX ? Promise.resolve(window.XLSX) : new Promise((ok, ng) => {
+    const s = document.createElement('script');
+    s.src = '../vendor/xlsx-0.18.5.mini.min.js';
+    s.onload = () => ok(window.XLSX); s.onerror = () => ng(new Error('load'));
+    document.head.appendChild(s);
+  });
+  $('xlFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    toast('読み込み中…');
+    try {
+      const XLSX = await loadXLSX();
+      const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', raw: false, cellDates: false });
+      // 「口座」「手持」の見出しがあるシートを使う（なければ最初のシート）
+      let best = null;
+      for (const name of wb.SheetNames) {
+        const t = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '', blankrows: false });
+        const hasHead = t.slice(0, 50).some((r) => r.map(cellText).includes('口座') && r.map(cellText).includes('手持'));
+        if (!best || (hasHead && !best.hasHead)) best = { t, hasHead };
+        if (hasHead) break;
+      }
+      lastTable = best ? best.t : [];
+      showPreview(parseTable(lastTable, xlYear()));
+    } catch (err) {
+      alert('ファイルを読み込めませんでした');
+    }
+  });
+  $('xlPasteGo').addEventListener('click', () => {
+    const text = $('xlPaste').value;
+    if (!text.trim()) { toast('貼り付けてください'); return; }
+    const sep = text.includes('\t') ? '\t' : ',';
+    lastTable = text.replace(/\r/g, '').split('\n').map((l) => l.split(sep));
+    showPreview(parseTable(lastTable, xlYear()));
   });
 
   // ---------- トースト ----------

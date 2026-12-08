@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <!-- いまの残高（どのタブでも上に出す） -->
@@ -74,6 +74,20 @@
       <label class="field"><span>手持</span><input id="startCash" type="text" inputmode="numeric"><i>円</i></label>
       <button id="startSave" class="primary" type="button">保存する</button>
     </section>
+    <section class="card" id="importCard">
+      <h2>Excelの記録を取り込む</h2>
+      <p class="sub">「日付・項目・金額・口座・手持・合計」の並びの家計簿を読み込みます。支出か収入か、口座か手持か、ATMかは、口座・手持の残高の増え方から自動で判断します。</p>
+      <label class="fileBtn">Excelファイルを選ぶ（.xlsx / .csv）<input id="xlFile" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt"></label>
+      <details>
+        <summary>ファイルが選べないときは：貼り付けで取り込む</summary>
+        <p class="sub">Excelで日付〜合計の列（A〜F）を選んでコピーし、ここに貼り付けてください。</p>
+        <textarea id="xlPaste" rows="4" placeholder="ここに貼り付け"></textarea>
+        <button id="xlPasteGo" type="button">貼り付けた内容を読み込む</button>
+      </details>
+      <label class="field wide"><span>最後の行の年</span><input id="xlYear" type="text" inputmode="numeric"><i>年</i></label>
+      <p class="sub">日付に年が入っていないときは、最後の行をこの年として、さかのぼって年を決めます（12月→1月で年が変わる）。</p>
+      <div id="xlPreview" hidden></div>
+    </section>
     <section class="card">
       <h2>書き出し・引っ越し</h2>
       <button id="exportCsv" type="button">CSVで書き出す（Excel用）</button>
@@ -127,6 +141,6 @@
     </button>
   </nav>
 
-  <script src="app.js?v=1"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

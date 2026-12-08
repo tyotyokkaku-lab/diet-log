@@ -171,3 +171,19 @@ button.danger { color: var(--minus); }
 }
 .tabbar svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tabbar button.on { color: var(--accent); }
+
+/* ---- Excelの取り込み ---- */
+.fileBtn { display: block; text-align: center; padding: 12px; border-radius: 10px; border: 1px solid var(--accent); color: var(--accent); background: var(--box); font-weight: 700; margin: 8px 0; }
+.fileBtn input { display: none; }
+.card details { margin: 8px 0; }
+.card summary { font-size: 14px; color: var(--accent); padding: 6px 0; }
+.card textarea { width: 100%; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); }
+.field.wide { grid-template-columns: 7em 1fr auto; }
+.preview { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; font-size: 14px; }
+.preview dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0 0 8px; }
+.preview dt { color: var(--muted); }
+.preview dd { margin: 0; text-align: right; }
+.preview .warn { color: var(--minus); font-size: 13px; margin: 6px 0; }
+.preview .samples { font-size: 12px; width: 100%; border-collapse: collapse; margin: 6px 0; }
+.preview .samples td { padding: 3px 2px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.preview .samples td:nth-child(n+3) { text-align: right; }
