@@ -289,3 +289,13 @@ body { position: fixed; inset: 0; }
 .pOk { color: var(--in); font-weight: 600; }
 .pWarn { color: #e8710a; font-weight: 600; }
 .pNg { color: #d93025; font-weight: 600; }
+
+/* 一覧：年月と見出しは上に固定（下にスクロールしても出ている） */
+#view-list { padding-top: 0; }
+.listHead {
+  position: sticky; top: 0; z-index: 5; background: var(--bg);
+  margin: 0 -10px; padding: calc(8px + env(safe-area-inset-top)) 10px 0;
+}
+.scroller.listOn { padding-top: 0; }
+#view-list .sheet thead th { position: sticky; top: var(--headH, 0px); z-index: 4; background: var(--bg); }
+#setup:not([hidden]) { margin-top: calc(8px + env(safe-area-inset-top)); }
