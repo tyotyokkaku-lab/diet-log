@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09u';
+  const APP_VERSION = '2026-12-09v';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -340,7 +340,45 @@
     // 一度でも外したら、そのときの候補で固定する（外しても次の項目を足さない）
     const fixed = db.fixed && db.fixed[kind];
     if (fixed) freq = fixed.filter((x) => count.has(x));
-    return [...custom.filter((c) => !hidden.has(c)), ...freq].slice(0, 20);
+    const list = [...custom.filter((c) => !hidden.has(c)), ...freq].slice(0, 20);
+    // 長押しで並べかえた順（新しく足したものは先頭）
+    const order = db.order && db.order[kind];
+    if (!order) return list;
+    return [...list.filter((x) => !order.includes(x)), ...order.filter((x) => list.includes(x))];
+  }
+  // 候補の順番を保存する（そのときの候補で固定して、ほかの項目が入ってこないようにする）
+  function saveOrder(kind, names) {
+    db.fixed = db.fixed || {};
+    ['out', 'in'].forEach((k) => {
+      if (db.fixed[k]) return;
+      const cu = (db.custom && db.custom[k]) || [];
+      db.fixed[k] = candidates(k).filter((x) => !cu.includes(x));
+    });
+    db.order = db.order || {};
+    db.order[kind] = names;
+    persist();
+  }
+  // 候補を長押しして離したときの小さいメニュー
+  function chipMenu(btn, kind, after) {
+    document.querySelectorAll('.chipMenu').forEach((m) => m.remove());
+    const name = btn.textContent, r = btn.getBoundingClientRect();
+    const m = document.createElement('div');
+    m.className = 'chipMenu';
+    m.innerHTML = '<button type="button" data-a="front">いちばん前にする</button><button type="button" data-a="hide">候補から外す</button><button type="button" data-a="x">やめる</button>';
+    document.body.appendChild(m);
+    const w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+    m.style.top = Math.max(6, r.top - h - 8) + 'px';
+    const close = () => { m.remove(); document.removeEventListener('pointerdown', outside, true); };
+    const outside = (e) => { if (!m.contains(e.target)) close(); };
+    setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
+    m.addEventListener('pointerdown', (e) => e.preventDefault());
+    m.addEventListener('click', (e) => {
+      const a = e.target.closest('button'); if (!a) return;
+      close();
+      if (a.dataset.a === 'front') { saveOrder(kind, [name, ...candidates(kind).filter((x) => x !== name)]); after(); toast(`「${name}」をいちばん前にしました`); }
+      if (a.dataset.a === 'hide') hideItem(name);
+    });
   }
   function makeForm(els, opts = {}) {
     const st = { kind: 'out', wallet: 'bank', keihi: false, pend: false };
@@ -396,21 +434,60 @@
       if (!fromChip) return;
       fromChip = false; els.item.value = ''; renderChips();
     });
-    // 候補を長押し → 候補に出さないようにする（記録は消えない）
-    let pressT = null, pressXY = null, longPressed = false;
+    // 候補を長押し → そのまま指を動かすと並べかえ。動かさずに離すとメニュー（いちばん前にする／候補から外す）
+    let pressT = null, pressXY = null, longPressed = false, dragBtn = null, moved = false;
     const cancelPress = () => { clearTimeout(pressT); pressT = null; };
-    els.chips.addEventListener('pointerdown', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      longPressed = false; pressXY = [e.clientX, e.clientY]; cancelPress();
+    const startPress = (b, x, y) => {
+      longPressed = false; moved = false; dragBtn = null; pressXY = [x, y]; cancelPress();
       pressT = setTimeout(() => {
-        pressT = null; longPressed = true;
-        hideItem(b.textContent);
-      }, 600);
-    });
-    els.chips.addEventListener('pointermove', (e) => {
-      if (pressT && pressXY && Math.hypot(e.clientX - pressXY[0], e.clientY - pressXY[1]) > 10) cancelPress();
-    });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => els.chips.addEventListener(n, cancelPress));
+        pressT = null; longPressed = true; dragBtn = b;
+        b.classList.add('drag'); els.chips.classList.add('dragging');
+        if (navigator.vibrate) navigator.vibrate(10);
+      }, 450);
+    };
+    const movePress = (x, y) => {
+      if (pressT && pressXY && Math.hypot(x - pressXY[0], y - pressXY[1]) > 10) cancelPress();
+      if (!dragBtn) return false;
+      // 横に並ぶ候補は、端に来たら少し送る
+      const cr = els.chips.getBoundingClientRect();
+      if (els.chips.scrollWidth > els.chips.clientWidth) {
+        if (x < cr.left + 30) els.chips.scrollLeft -= 10; else if (x > cr.right - 30) els.chips.scrollLeft += 10;
+      }
+      const over = [...els.chips.querySelectorAll('button')].find((o) => {
+        if (o === dragBtn) return false;
+        const r = o.getBoundingClientRect();
+        return x >= r.left && x <= r.right && y >= r.top - 4 && y <= r.bottom + 4;
+      });
+      if (over) {
+        const r = over.getBoundingClientRect();
+        const before = x < r.left + r.width / 2;
+        if (before && over.previousElementSibling !== dragBtn) { els.chips.insertBefore(dragBtn, over); moved = true; }
+        else if (!before && over.nextElementSibling !== dragBtn) { els.chips.insertBefore(dragBtn, over.nextElementSibling); moved = true; }
+      }
+      return true;
+    };
+    const endPress = () => {
+      cancelPress();
+      if (!dragBtn) return;
+      const b = dragBtn; dragBtn = null;
+      b.classList.remove('drag'); els.chips.classList.remove('dragging');
+      if (moved) { saveOrder(st.kind, [...els.chips.querySelectorAll('button')].map((x) => x.textContent)); toast('並べかえました'); renderChips(); }
+      else chipMenu(b, st.kind, renderChips);
+    };
+    els.chips.addEventListener('touchstart', (e) => {
+      const b = e.target.closest('button'); if (!b || e.touches.length !== 1) return;
+      startPress(b, e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    els.chips.addEventListener('touchmove', (e) => {
+      if (movePress(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    els.chips.addEventListener('touchend', endPress);
+    els.chips.addEventListener('touchcancel', endPress);
+    // マウス（パソコン）のとき
+    els.chips.addEventListener('mousedown', (e) => { const b = e.target.closest('button'); if (b && !('ontouchstart' in window)) startPress(b, e.clientX, e.clientY); });
+    document.addEventListener('mousemove', (e) => { if (!('ontouchstart' in window)) movePress(e.clientX, e.clientY); });
+    document.addEventListener('mouseup', () => { if (!('ontouchstart' in window)) endPress(); });
+    els.chips.addEventListener('contextmenu', (e) => e.preventDefault());
     els.chips.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (longPressed) { longPressed = false; return; }
