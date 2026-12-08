@@ -299,3 +299,17 @@ body { position: fixed; inset: 0; }
 .scroller.listOn { padding-top: 0; }
 #view-list .sheet thead th { position: sticky; top: var(--headH, 0px); z-index: 4; background: var(--bg); }
 #setup:not([hidden]) { margin-top: calc(8px + env(safe-area-inset-top)); }
+
+/* 記録を分ける */
+.splitBtn { display: block; width: 100%; margin: 8px 0 0; padding: 10px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; color: var(--accent); font-size: 14px; }
+.splitBtn[hidden], .splitBox[hidden] { display: none; }
+.splitBox { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.splitRow { display: flex; gap: 6px; margin: 6px 0; align-items: center; }
+.splitRow input { min-width: 0; height: 38px; padding: 4px 8px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); }
+.splitRow input.it { flex: 1 1 auto; }
+.splitRow input.am { flex: 0 0 6.5em; width: 6.5em; text-align: right; }
+.splitRow input[readonly] { background: transparent; color: var(--muted); }
+.splitRow button { flex: 0 0 auto; width: 32px; height: 32px; border: 0; background: transparent; color: var(--muted); font-size: 18px; }
+.splitAdd { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--box); font-size: 14px; }
+.splitBtns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 8px; }
+.splitBtns button { padding: 12px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--box); }

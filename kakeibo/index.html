@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -187,6 +187,17 @@
       <input id="fFee" type="text" inputmode="numeric" placeholder="その他">
     </div>
     <p class="hint">返金などはマイナス（-）で入れられます</p>
+    <button type="button" class="splitBtn" id="fSplit">この記録をいくつかに分ける</button>
+    <div class="splitBox" id="splitBox" hidden>
+      <p class="hint">合計 <b id="splitTotal"></b>円を分けます。2行目からの項目と金額を入れると、1行目は残りの金額になります。</p>
+      <div id="splitRows"></div>
+      <button type="button" class="splitAdd" id="splitAdd">＋ 行を足す</button>
+      <p class="hint" id="splitMsg"></p>
+      <div class="splitBtns">
+        <button type="button" id="splitCancel">やめる</button>
+        <button type="button" class="primary" id="splitSave">分けて保存</button>
+      </div>
+    </div>
     <div class="actions">
       <button type="button" id="fCancel">閉じる</button>
       <button type="button" id="fDelete" class="danger">削除</button>
@@ -247,6 +258,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=23"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
