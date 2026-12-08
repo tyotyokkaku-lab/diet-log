@@ -1,6 +1,6 @@
 // おくすりチェック：処方された薬を「朝・夕・寝る前」ごとにチェックしていく
 (() => {
-  const APP_VERSION = '2026-12-06a';
+  const APP_VERSION = '2026-12-08a';
   const $ = (id) => document.getElementById(id);
 
   // ---------- 薬（お薬手帳の No.1〜8） ----------
@@ -417,8 +417,41 @@
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   // ---------- 操作 ----------
-  $('prev').onclick = () => { if (cur > state.start) { cur = addDays(cur, -1); render(); } };
-  $('next').onclick = () => { cur = addDays(cur, 1); render(); };
+  // dir: -1 前の日 / +1 次の日。ずらした方向から入ってくるように少し動かす
+  const go = (dir) => {
+    if (dir < 0 && cur <= state.start) return false;
+    cur = addDays(cur, dir);
+    render();
+    const main = document.querySelector('main');
+    main.classList.remove('slide-l', 'slide-r');
+    void main.offsetWidth;
+    main.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
+    return true;
+  };
+  $('prev').onclick = () => go(-1);
+  $('next').onclick = () => go(1);
+
+  // ---------- 左右のスワイプで日付を移動 ----------
+  // 左へスワイプ → 次の日、右へスワイプ → 前の日。縦のスクロールや時刻の入力とは区別する
+  let sw = null;
+  document.addEventListener('touchstart', (e) => {
+    sw = null;
+    if (e.touches.length !== 1 || $('info').open) return;
+    if (e.target.closest('input, select, dialog')) return;
+    const t = e.touches[0];
+    if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // 画面の端はSafariの戻る操作に任せる
+    sw = { x: t.clientX, y: t.clientY, at: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!sw) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    const quick = Date.now() - sw.at < 700;
+    sw = null;
+    if (!quick || Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    go(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { sw = null; }, { passive: true });
   $('today').onclick = () => { cur = todayKey(); if (cur < state.start) cur = state.start; render(); };
   const start = $('start');
   start.value = state.start;
