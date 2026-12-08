@@ -61,6 +61,11 @@ h2 { font-size: 16px; margin: 20px 0 8px; }
   border: 0; background: none; font-size: 30px; width: 48px; height: 44px; color: var(--accent);
 }
 .month h1 { margin: 0; }
+/* 月の表示をタップすると、年・月をスクロールで選べる（iPhoneの月の選択画面） */
+.monthPick { position: relative; display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 10px; }
+.monthPick:active { background: var(--out); }
+.monthPick .caret { color: var(--accent); font-size: 14px; }
+.monthInput { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; border: 0; padding: 0; margin: 0; -webkit-appearance: none; appearance: none; }
 .monthSum { text-align: center; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
 
 /* ---- 一覧（スプレッドシートと同じ並び） ---- */
@@ -76,7 +81,7 @@ h2 { font-size: 16px; margin: 20px 0 8px; }
 .sheet th:nth-child(3) { width: 5.5em; }
 .sheet th:nth-child(4) { width: 5.3em; }
 .sheet th:nth-child(5) { width: 4.6em; }
-.sheet th:nth-child(6) { width: 5.3em; }
+.sheet th:nth-child(6) { width: 5.9em; }
 .sheet td:nth-child(6) { font-weight: 600; background: var(--day); }
 .sheet tr.dayStart td { border-top: 1px solid var(--muted); }
 .sheet tr { cursor: pointer; }
@@ -187,3 +192,4 @@ button.danger { color: var(--minus); }
 .preview .samples { font-size: 12px; width: 100%; border-collapse: collapse; margin: 6px 0; }
 .preview .samples td { padding: 3px 2px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .preview .samples td:nth-child(n+3) { text-align: right; }
+.sheet .sm { font-size: 10px; }
