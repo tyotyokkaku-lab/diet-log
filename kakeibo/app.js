@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09p';
+  const APP_VERSION = '2026-12-09q';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -195,7 +195,8 @@
 
     const inMonth = rows.filter((r) => r.date.startsWith(ymKey()));
     let out = 0, inc = 0;
-    inMonth.forEach((r) => { if (r.kind === 'out') out += r.amount; if (r.kind === 'in') inc += r.amount; out += r.fee || 0; });
+    const done = inMonth.filter((r) => !r.pend); // 未は集計に入れない
+    done.forEach((r) => { if (r.kind === 'out') out += r.amount; if (r.kind === 'in') inc += r.amount; out += r.fee || 0; });
 
     if (view === 'list') {
       $('monthSum').textContent = inMonth.length ? `支出 ${fmt(out)}円 ／ 収入 ${fmt(inc)}円` : '';
@@ -218,17 +219,17 @@
       setNum($('sumOut'), out); setNum($('sumIn'), inc); setNum($('sumNet'), inc - out);
       const endRow = inMonth[inMonth.length - 1];
       $('sumEnd').textContent = endRow ? `この月の終わり：口座 ${fmt(endRow.bank)} ／ 手持 ${fmt(endRow.cash)} ／ 合計 ${fmt(endRow.bank + endRow.cash)}` : '';
-      const salM = inMonth.filter(isSalary).reduce((x, r) => x + r.amount, 0);
-      const keiM = inMonth.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + r.amount, 0);
-      const cardM = inMonth.filter((r) => r.kind === 'out' && r.wallet === 'card').reduce((x, r) => x + r.amount, 0);
+      const salM = done.filter(isSalary).reduce((x, r) => x + r.amount, 0);
+      const keiM = done.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + r.amount, 0);
+      const cardM = done.filter((r) => r.kind === 'out' && r.wallet === 'card').reduce((x, r) => x + r.amount, 0);
       $('sumMore').textContent = `この月の給料 ${fmt(salM)}円 ／ 経費 ${fmt(keiM)}円` + (cardM ? ` ／ カード払い ${fmt(cardM)}円` : '');
       const group = (kind) => {
         const g = new Map();
-        inMonth.filter((r) => r.kind === kind).forEach((r) => {
+        done.filter((r) => r.kind === kind).forEach((r) => {
           const k = lbl(r) || KIND_LABEL[kind]; g.set(k, (g.get(k) || 0) + r.amount);
         });
         if (kind === 'out') {
-          const fees = inMonth.reduce((s, r) => s + (r.fee || 0), 0);
+          const fees = done.reduce((s, r) => s + (r.fee || 0), 0);
           if (fees) g.set('ATM手数料', (g.get('ATM手数料') || 0) + fees);
         }
         return [...g].sort((a, b) => b[1] - a[1]);
@@ -245,7 +246,7 @@
 
     if (view === 'tax') {
       $('yearLabel').textContent = `${year}年`;
-      const inYear = rows.filter((r) => r.date.startsWith(year + '-'));
+      const inYear = rows.filter((r) => !r.pend && r.date.startsWith(year + '-'));
       const kRows = inYear.filter((r) => r.kind === 'out' && r.keihi);
       const mK = Array(13).fill(0), mS = Array(13).fill(0);
       kRows.forEach((r) => { mK[+r.date.slice(5, 7)] += r.amount; });
@@ -299,7 +300,7 @@
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
       renderCatFix();
-      renderPay(rows);
+      renderPay(rows.filter((r) => !r.pend));
     }
 
     if (view === 'set') {
@@ -525,16 +526,7 @@
     if (data.keihi === undefined) delete data.keihi;
     if (data.pend === undefined) delete data.pend;
     if (data.cat === undefined) delete data.cat;
-    // 同じ日・同じ項目・同じ口座／手持（経費かどうかも同じ）がもうあれば、前の行を消して今回の行に足す
-    const same = (data.kind === 'out' || data.kind === 'in') && data.item
-      ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi && !!e.pend === !!data.pend)
-      : [];
-    if (same.length) {
-      data.amount += same.reduce((a, e) => a + e.amount, 0);
-      if (!data.cat) { const c = same.find((e) => e.cat); if (c) data.cat = c.cat; }
-      db.entries = db.entries.filter((e) => !same.includes(e));
-    }
-    db.entries.push({ id: ++db.seq, ...data });
+    const same = addEntry(data);
     const [y, m] = data.date.split('-').map(Number); ym = { y, m };
     persist();
     $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0); quick.setKeihi(false); quick.setPend(false);
@@ -543,6 +535,20 @@
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
     toast(same.length ? `前の「${data.item}」と合わせて ${fmt(data.amount)}円にしました` : '記録しました');
   });
+  // 新しく記録する（下の入力欄から入れたとき・未を外したとき）
+  function addEntry(data) {
+    // 同じ日・同じ項目・同じ口座／手持（経費・未も同じ）がもうあれば、前の行を消して今回の行に足す（カードは別の支払いなのでそのまま）
+    const same = (data.kind === 'out' || data.kind === 'in') && data.item && data.wallet !== 'card'
+      ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi && !!e.pend === !!data.pend)
+      : [];
+    if (same.length) {
+      data.amount += same.reduce((a, e) => a + e.amount, 0);
+      if (!data.cat) { const c = same.find((e) => e.cat); if (c) data.cat = c.cat; }
+      db.entries = db.entries.filter((e) => !same.includes(e));
+    }
+    db.entries.push({ id: ++db.seq, ...data });
+    return same;
+  }
   // 日付が変わったら（日をまたいで開きっぱなしのとき）今日に合わせる
   let qToday = today();
   document.addEventListener('visibilitychange', () => {
@@ -653,6 +659,16 @@
   $('sheetBg').addEventListener('click', closeEditor);
   const rowTap = (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    // 「未」を押したら外して、ふつうに記録したのと同じにする（残高・集計に入る）
+    if (e.target.closest('.pbadge')) {
+      const ent = db.entries.find((x) => x.id === Number(tr.dataset.id)); if (!ent) return;
+      const { id, pend, ...data } = ent;
+      db.entries = db.entries.filter((x) => x !== ent);
+      const same = addEntry(data);
+      persist(); render();
+      toast(same.length ? `「未」を外して、前の「${data.item}」と合わせました` : `「${lbl(data)}」の「未」を外しました`);
+      return;
+    }
     openEditor(db.entries.find((x) => x.id === Number(tr.dataset.id)));
   };
   $('rows').addEventListener('click', rowTap);
@@ -943,7 +959,7 @@
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
     const lines = [['日付', '勘定科目', '項目', '口座/手持', '金額'].join(',')];
     let tot = 0;
-    ledger().filter((r) => r.kind === 'out' && r.keihi && r.date.startsWith(year + '-')).forEach((r) => {
+    ledger().filter((r) => !r.pend && r.kind === 'out' && r.keihi && r.date.startsWith(year + '-')).forEach((r) => {
       tot += r.amount;
       lines.push([r.date, q(lbl(r)), q(r.item), wl(r.wallet), r.amount].join(','));
     });
