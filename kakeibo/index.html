@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -117,6 +117,14 @@
     <label class="field"><span>項目</span><input id="fItem" type="text" placeholder="食費など"></label>
     <div class="chips" id="itemChips"></div>
     <label class="field"><span>金額</span><input id="fAmount" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
+    <div class="feeBox wide" id="fFeeBox" hidden>
+      <span>手数料</span>
+      <button type="button" data-fee="0">なし</button>
+      <button type="button" data-fee="110">110</button>
+      <button type="button" data-fee="220">220</button>
+      <button type="button" data-fee="330">330</button>
+      <input id="fFee" type="text" inputmode="numeric" placeholder="その他">
+    </div>
     <p class="hint">返金などはマイナス（-）で入れられます</p>
     <div class="actions">
       <button type="button" id="fCancel">閉じる</button>
@@ -145,6 +153,14 @@
         </div>
       </div>
       <div class="chips line" id="qChips"></div>
+      <div class="feeBox" id="qFeeBox" hidden>
+        <span>手数料</span>
+        <button type="button" data-fee="0">なし</button>
+        <button type="button" data-fee="110">110</button>
+        <button type="button" data-fee="220">220</button>
+        <button type="button" data-fee="330">330</button>
+        <input id="qFee" type="text" inputmode="numeric" placeholder="その他">
+      </div>
       <div class="qrow inputs">
         <label class="qDate"><span id="qDateLabel">今日</span><input id="qDate" type="date" aria-label="日付"></label>
         <input id="qItem" type="text" placeholder="項目">
