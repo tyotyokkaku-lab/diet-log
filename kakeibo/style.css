@@ -313,3 +313,9 @@ body { position: fixed; inset: 0; }
 .splitAdd { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--box); font-size: 14px; }
 .splitBtns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 8px; }
 .splitBtns button { padding: 12px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--box); }
+
+/* 日付：…で切らない。土曜は青、日曜・祝日は赤 */
+.sheet td:nth-child(1) { text-overflow: clip; }
+.sheet.latest td:nth-child(1) { width: 36px; font-size: 11px; letter-spacing: -.4px; }
+.sheet td.dSat, .klist td.dSat { color: #1a73e8; }
+.sheet td.dSun, .klist td.dSun { color: #d93025; }
