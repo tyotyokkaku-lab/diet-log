@@ -195,7 +195,7 @@ button.danger { color: var(--minus); }
 .qrow { display: flex; gap: 6px; align-items: center; }
 .seg.mini { margin: 0; flex: 1; }
 .seg.mini + .seg.mini { flex: 0 0 auto; }
-.seg.mini button { padding: 7px 6px; font-size: 13px; }
+.seg.mini button { padding: 7px 2px; font-size: clamp(11px, 3.4vw, 13px); white-space: nowrap; }
 .seg.off { opacity: .35; }
 .chips.line { margin: 6px 0; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; min-height: 30px; }
 .chips.line::-webkit-scrollbar { display: none; }

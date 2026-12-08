@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08i';
+  const APP_VERSION = '2026-12-08j';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -25,7 +25,7 @@
   const pad = (n) => String(n).padStart(2, '0');
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ymd(new Date());
-  const KIND_LABEL = { out: '支出', in: '収入', atm: 'ATM', dep: '預入' };
+  const KIND_LABEL = { out: '支出', in: '収入', atm: '引出', dep: '預入' };
 
   // 口座・手持の増減
   const delta = (e) => {
@@ -197,9 +197,9 @@
         walletBtn('cash').textContent = k === 'in' ? '手持に' : '手持から';
       }
       if (els.hint) els.hint.textContent = KIND_HINT[k];
-      const auto = { atm: 'ATM', dep: '預け入れ' };
-      if (move && (!els.item.value || Object.values(auto).includes(els.item.value))) els.item.value = auto[k];
-      if (!move && Object.values(auto).includes(els.item.value)) els.item.value = '';
+      const auto = { atm: '引き出し', dep: '預け入れ' }, autoNames = ['引き出し', '預け入れ', 'ATM'];
+      if (move && (!els.item.value || autoNames.includes(els.item.value))) els.item.value = auto[k];
+      if (!move && autoNames.includes(els.item.value)) els.item.value = '';
       renderChips();
     }
     function setWallet(w) {
@@ -385,7 +385,7 @@
 
   // ---------- Excelの取り込み ----------
   // 表（行の配列）から記録を作る。種類・口座/手持は、前の行からの口座・手持の増え方で決める
-  //   口座−X・手持＋X → ATM、口座＋X・手持−X → 預け入れ、片方だけ減る → 支出、増える → 収入
+  //   口座−X・手持＋X → 引き出し、口座＋X・手持−X → 預け入れ、片方だけ減る → 支出、増える → 収入
   //   （金額欄がマイナスで残高が増えていれば、返金としてマイナスの支出にする）
   const cellText = (v) => (v == null ? '' : String(v).trim());
   const cellNum = (v) => {
@@ -506,7 +506,7 @@
       <dl>
         <dt>記録</dt><dd>${fmt(res.entries.length)}件</dd>
         <dt>期間</dt><dd>${res.from} 〜 ${res.to}</dd>
-        <dt>内訳</dt><dd>支出 ${fmt(kinds.out)}・収入 ${fmt(kinds.in)}・ATM ${fmt(kinds.atm)}・預入 ${fmt(kinds.dep)}</dd>
+        <dt>内訳</dt><dd>支出 ${fmt(kinds.out)}・収入 ${fmt(kinds.in)}・引出 ${fmt(kinds.atm)}・預入 ${fmt(kinds.dep)}</dd>
         <dt>最初の残高</dt><dd>口座 ${fmt(res.start.bank)}・手持 ${fmt(res.start.cash)}</dd>
         <dt>最後の残高</dt><dd>口座 ${fmt(res.end.bank)}・手持 ${fmt(res.end.cash)}</dd>
       </dl>
