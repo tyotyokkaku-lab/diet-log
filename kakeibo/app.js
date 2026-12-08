@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08g';
+  const APP_VERSION = '2026-12-08h';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 

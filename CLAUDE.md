@@ -1,8 +1,8 @@
 # プロジェクトのルール
 
-## 全アプリ共通：ダブルタップ・ピンチでの拡大と、長押しでのコピーを無効にする
+## 全アプリ共通：ダブルタップ・ピンチでの拡大、長押しでのコピー、引っぱって伸びる動きを無効にする
 
-新しいアプリ（ページ）を作るとき、既存ページを直すときは必ず次の4つを入れる。
+新しいアプリ（ページ）を作るとき、既存ページを直すときは必ず次の5つを入れる。
 
 1. viewport メタタグ
 
@@ -28,6 +28,12 @@ html, body, button, input, select, textarea, label, a { touch-action: manipulati
 ```html
 <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
 <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+```
+
+5. 画面を上下に引っぱっても伸びない（ゴムのように戻る動きをしない）ようにする。4. の直後に入れる。スクロールできる中身の一番上・一番下で、それ以上引っぱる指の動きを止める
+
+```html
+<style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0))return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
 ```
 
 - iOS は入力欄のフォントが 16px 未満だとフォーカス時に自動ズームするので、`input, select, textarea` の `font-size` は 16px 以上にする。
