@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <!-- いまの残高（どのタブでも上に出す） -->
@@ -34,6 +34,7 @@
     <nav class="month">
       <button type="button" class="prev" aria-label="前の月">‹</button>
       <label class="monthPick"><h1 class="monthLabel"></h1><span class="caret">▾</span><input type="month" class="monthInput" aria-label="年と月を選ぶ"></label>
+      <button type="button" class="thisMonth" hidden>今月</button>
       <button type="button" class="next" aria-label="次の月">›</button>
     </nav>
     <p class="monthSum" id="monthSum"></p>
@@ -50,6 +51,7 @@
     <nav class="month">
       <button type="button" class="prev" aria-label="前の月">‹</button>
       <label class="monthPick"><h1 class="monthLabel"></h1><span class="caret">▾</span><input type="month" class="monthInput" aria-label="年と月を選ぶ"></label>
+      <button type="button" class="thisMonth" hidden>今月</button>
       <button type="button" class="next" aria-label="次の月">›</button>
     </nav>
     <div class="kpis">
@@ -141,6 +143,6 @@
     </button>
   </nav>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
