@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08w';
+  const APP_VERSION = '2026-12-08x';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -248,6 +248,7 @@
     }
 
     if (view === 'set') {
+      renderAmz();
       const custom = (db.custom && db.custom[candKind]) || [];
       document.querySelectorAll('#candKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === candKind));
       $('candList').innerHTML = candidates(candKind).map((c) =>
@@ -625,6 +626,46 @@
   const headObs = () => $('view-list').style.setProperty('--headH', $('listHead').offsetHeight + 'px');
   if (window.ResizeObserver) new ResizeObserver(headObs).observe($('listHead'));
   headObs();
+
+  // ---------- Amazonの入金（報酬画面の16件）を「Amazon 給料」にする（1回だけ） ----------
+  const AMZ = [['2026-12-02', 142658], ['2026-11-25', 74434], ['2026-11-18', 124858], ['2026-11-11', 100247],
+    ['2026-11-04', 49923], ['2026-10-28', 153147], ['2026-10-21', 142658], ['2026-10-14', 100247], ['2026-10-07', 49222],
+    ['2026-09-30', 124858], ['2026-09-16', 75035], ['2026-09-09', 100247], ['2026-09-02', 100247], ['2026-08-26', 124258],
+    ['2026-08-19', 49823], ['2026-08-12', 100247]];
+  const AMZ_NAME = 'Amazon 給料';
+  const dayNo = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8)) / 864e5;
+  function amzMatch() {
+    const used = new Set();
+    return AMZ.slice().sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([date, amount]) => {
+      let best = null, bd = 99;
+      db.entries.forEach((e) => {
+        if (used.has(e.id) || e.kind !== 'in' || e.amount !== amount) return;
+        const d = dayNo(e.date) - dayNo(date);
+        if (d < -1 || d > 5) return;
+        if (Math.abs(d) < bd) { bd = Math.abs(d); best = e; }
+      });
+      if (best) used.add(best.id);
+      return { date, amount, e: best };
+    });
+  }
+  function renderAmz() {
+    const card = $('amzCard');
+    if (db.amzDone) { card.hidden = true; return; }
+    const m = amzMatch(), found = m.filter((x) => x.e), todo = found.filter((x) => x.e.item !== AMZ_NAME);
+    card.hidden = false;
+    $('amzList').innerHTML = m.map((x) => `<tr><td>${+x.date.slice(5, 7)}/${+x.date.slice(8)}</td>`
+      + `<td>${x.e ? `${+x.e.date.slice(5, 7)}/${+x.e.date.slice(8)} ${esc(x.e.item)}${x.e.item === AMZ_NAME ? '' : ` → ${AMZ_NAME}`}` : '<span class="pNg">見つからない</span>'}</td>`
+      + `<td></td><td>${fmt(x.amount)}</td></tr>`).join('');
+    $('amzInfo').textContent = `${m.length}件のうち ${found.length}件見つかりました` + (found.length < m.length ? `（${m.length - found.length}件は見つかりません。まだ記録していないか、金額か日付が違うかもしれません）` : '') + '。';
+    $('amzApply').disabled = !todo.length;
+    $('amzApply').textContent = todo.length ? `見つかった${todo.length}件を「${AMZ_NAME}」にする` : 'もう全部「Amazon 給料」になっています';
+  }
+  $('amzApply').addEventListener('click', () => {
+    const todo = amzMatch().filter((x) => x.e && x.e.item !== AMZ_NAME);
+    todo.forEach((x) => { x.e.item = AMZ_NAME; });
+    db.amzDone = true; persist(); render(); toast(`${todo.length}件を「${AMZ_NAME}」にしました`);
+  });
+  $('amzSkip').addEventListener('click', () => { db.amzDone = true; persist(); render(); });
 
   // ---------- 申告タブ ----------
   document.querySelector('.yprev').addEventListener('click', () => { year--; render(); });
