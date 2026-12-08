@@ -221,3 +221,14 @@ body { position: fixed; inset: 0; }
   padding: env(safe-area-inset-top) 10px 12px;
 }
 .editor { overscroll-behavior: contain; }
+
+/* ---- 手数料（引出・預入のとき） ---- */
+.feeBox { display: flex; align-items: center; gap: 5px; margin: 6px 0; min-height: 30px; }
+.feeBox[hidden] { display: none; }
+.feeBox span { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.feeBox button { flex: 0 0 auto; padding: 4px 9px; font-size: 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--box); }
+.feeBox button.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.feeBox input { flex: 1 1 auto; min-width: 0; width: 4em; height: 32px; padding: 4px 8px; font-size: 16px; text-align: right;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); }
+.feeBox.wide { margin: 8px 0 8px 3.5em; }
+.chips[hidden] { display: none; }

@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08k';
+  const APP_VERSION = '2026-12-08l';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -29,9 +29,10 @@
 
   // 口座・手持の増減
   const delta = (e) => {
-    const a = e.amount;
-    if (e.kind === 'atm') return [-a, a];
-    if (e.kind === 'dep') return [a, -a];
+    // 引出・預入の手数料（fee）は口座から引かれる
+    const a = e.amount, fee = e.fee || 0;
+    if (e.kind === 'atm') return [-a - fee, a];
+    if (e.kind === 'dep') return [a - fee, -a];
     const s = e.kind === 'in' ? a : -a;
     return e.wallet === 'cash' ? [0, s] : [s, 0];
   };
@@ -108,7 +109,8 @@
     if (r.kind === 'in') cls = 'amtIn';
     else if (r.kind === 'out') cls = r.amount < 0 ? 'amtIn' : '';
     else cls = 'amtMove';
-    const tag = r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : '';
+    // 引出・預入は向き（口座→手持など）。手数料があるときは手数料を出す
+    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : '';
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
@@ -126,7 +128,7 @@
 
     const inMonth = rows.filter((r) => r.date.startsWith(ymKey()));
     let out = 0, inc = 0;
-    inMonth.forEach((r) => { if (r.kind === 'out') out += r.amount; if (r.kind === 'in') inc += r.amount; });
+    inMonth.forEach((r) => { if (r.kind === 'out') out += r.amount; if (r.kind === 'in') inc += r.amount; out += r.fee || 0; });
 
     if (view === 'list') {
       $('monthSum').textContent = inMonth.length ? `支出 ${fmt(out)}円 ／ 収入 ${fmt(inc)}円` : '';
@@ -154,6 +156,10 @@
         inMonth.filter((r) => r.kind === kind).forEach((r) => {
           const k = r.item || KIND_LABEL[kind]; g.set(k, (g.get(k) || 0) + r.amount);
         });
+        if (kind === 'out') {
+          const fees = inMonth.reduce((s, r) => s + (r.fee || 0), 0);
+          if (fees) g.set('ATM手数料', (g.get('ATM手数料') || 0) + fees);
+        }
         return [...g].sort((a, b) => b[1] - a[1]);
       };
       const bars = (list, el) => {
@@ -197,6 +203,8 @@
         walletBtn('cash').textContent = k === 'in' ? '手持に' : '手持から';
       }
       if (els.hint) els.hint.textContent = KIND_HINT[k];
+      if (els.feeBox) { els.feeBox.hidden = !move; if (opts.chipsHideOnMove) els.chips.hidden = move; }
+      if (els.fee && !move) setFee(0);
       const auto = { atm: '引出', dep: '預入' }, autoNames = ['引出', '預入', '引き出し', '預け入れ', 'ATM'];
       if (move && (!els.item.value || autoNames.includes(els.item.value))) els.item.value = auto[k];
       if (!move && autoNames.includes(els.item.value)) els.item.value = '';
@@ -241,18 +249,39 @@
       const date = els.date.value;
       if (!date) { toast('日付を入れてください'); return null; }
       if (!Number.isFinite(amount) || amount === 0) { toast('金額を入れてください'); els.amount.focus(); return null; }
-      return { date, item: els.item.value.trim(), amount, kind: st.kind, wallet: st.wallet };
+      const data = { date, item: els.item.value.trim(), amount, kind: st.kind, wallet: st.wallet };
+      if ((st.kind === 'atm' || st.kind === 'dep') && els.fee) {
+        const fee = toNum(els.fee.value || '0');
+        if (!Number.isFinite(fee) || fee < 0) { toast('手数料を数字で入れてください'); els.fee.focus(); return null; }
+        data.fee = fee || undefined;
+      } else data.fee = undefined;
+      return data;
     }
-    return { st, setKind, setWallet, renderChips, read };
+    // 手数料（引出・預入のときだけ）。なし／110／220／330 のボタンか、その他の金額を入れる
+    function setFee(v) {
+      if (!els.fee) return;
+      els.fee.value = v ? String(v) : '';
+      markFee();
+    }
+    function markFee() {
+      if (!els.feeBox) return;
+      const v = toNum(els.fee.value || '0');
+      els.feeBox.querySelectorAll('[data-fee]').forEach((b) => b.classList.toggle('on', Number(b.dataset.fee) === (Number.isFinite(v) ? v : -1)));
+    }
+    if (els.feeBox) {
+      els.feeBox.addEventListener('click', (e) => { const b = e.target.closest('[data-fee]'); if (b) setFee(Number(b.dataset.fee)); });
+      els.fee.addEventListener('input', markFee);
+    }
+    return { st, setKind, setWallet, renderChips, read, setFee };
   }
   const KIND_HINT = {
     out: '', in: '',
-    atm: '口座から手持にお金を移します（合計は変わりません）',
-    dep: '手持から口座にお金を移します（合計は変わりません）',
+    atm: '口座から手持にお金を移します。手数料は口座から引かれます',
+    dep: '手持から口座にお金を移します。手数料は口座から引かれます',
   };
 
   // 下の入力欄（すぐ入れられるように、いつも出しておく）
-  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount') });
+  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount'), fee: $('qFee'), feeBox: $('qFeeBox') }, { chipsHideOnMove: true });
   const showQDate = () => {
     const v = $('qDate').value;
     const [, m, d] = v.split('-').map(Number);
@@ -265,10 +294,11 @@
   $('quick').addEventListener('submit', (e) => {
     e.preventDefault();
     const data = quick.read(); if (!data) return;
+    if (data.fee === undefined) delete data.fee;
     db.entries.push({ id: ++db.seq, ...data });
     const [y, m] = data.date.split('-').map(Number); ym = { y, m };
     persist();
-    $('qItem').value = ''; $('qAmount').value = '';
+    $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0);
     if (data.kind === 'atm' || data.kind === 'dep') quick.setKind('out'); else quick.renderChips();
     document.activeElement && document.activeElement.blur();
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
@@ -283,7 +313,7 @@
   });
 
   // 行をタップしたときの修正シート
-  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint') }, { long: true });
+  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox') }, { long: true });
   let editId = null;
   function openEditor(entry) {
     if (!entry) return;
@@ -293,6 +323,7 @@
     $('fAmount').value = String(entry.amount);
     editor.setWallet(entry.wallet || 'bank');
     editor.setKind(entry.kind);
+    editor.setFee(entry.fee || 0);
     $('sheetBg').hidden = false; $('editor').hidden = false;
   }
   function closeEditor() { $('sheetBg').hidden = true; $('editor').hidden = true; }
@@ -355,10 +386,10 @@
   // ---------- 書き出し・引っ越し ----------
   $('exportCsv').addEventListener('click', async () => {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['日付', '種類', '口座/手持', '項目', '金額', '口座', '手持', '合計'].join(',')];
+    const lines = [['日付', '種類', '口座/手持', '項目', '金額', '手数料', '口座', '手持', '合計'].join(',')];
     ledger().forEach((r) => lines.push([
       r.date, KIND_LABEL[r.kind], r.kind === 'atm' || r.kind === 'dep' ? '' : r.wallet === 'cash' ? '手持' : '口座',
-      q(r.item), r.amount, r.bank, r.cash, r.bank + r.cash].join(',')));
+      q(r.item), r.amount, r.fee || '', r.bank, r.cash, r.bank + r.cash].join(',')));
     const file = new File(['﻿' + lines.join('\r\n')], `家計簿_${today()}.csv`, { type: 'text/csv' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch {}
@@ -454,8 +485,8 @@
 
     // 2回目：残高の差から記録を作る
     const entries = [];
-    const add = (r, kind, wallet, amount) => entries.push({
-      date: iso(r.date || firstDate), item: r.item, amount, kind, wallet,
+    const add = (r, kind, wallet, amount, fee) => entries.push({
+      date: iso(r.date || firstDate), item: r.item, amount, kind, wallet, ...(fee ? { fee } : {}),
     });
     const single = (r, wallet, d) => {
       if (d < 0) add(r, 'out', wallet, -d);
@@ -466,8 +497,9 @@
       const r = rows[i], p = rows[i - 1];
       const dB = r.bank - p.bank, dC = r.cash - p.cash;
       if (!dB && !dC) continue;
-      if (dB < 0 && dC > 0 && dB === -dC) add(r, 'atm', 'bank', dC);
-      else if (dB > 0 && dC < 0 && dB === -dC) add(r, 'dep', 'bank', dB);
+      // 口座の減りが手持の増えより少しだけ多い（1,100円まで）→ 手数料つきの引出。預入も同じ
+      if (dB < 0 && dC > 0 && -dB - dC >= 0 && -dB - dC <= 1100) add(r, 'atm', 'bank', dC, -dB - dC);
+      else if (dC < 0 && dB > 0 && -dC - dB >= 0 && -dC - dB <= 1100) add(r, 'dep', 'bank', -dC, -dC - dB);
       else { if (dB) single(r, 'bank', dB); if (dC) single(r, 'cash', dC); }
     }
     const last = rows[rows.length - 1];
