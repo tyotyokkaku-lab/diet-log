@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09t';
+  const APP_VERSION = '2026-12-09u';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -699,8 +699,40 @@
       toast(same.length ? `「未」を外して、前の「${data.item}」と合わせました` : `「${lbl(data)}」の「未」を外しました`);
       return;
     }
+    // 項目・金額のところを押したら、その場で書きかえる（ほかのところは修正シート）
+    const td = e.target.closest('td');
+    if (td && !tr.querySelector('input.inl') && (td.cellIndex === 1 || td.cellIndex === 2)) { inlineEdit(tr, td, td.cellIndex === 1 ? 'item' : 'amount'); return; }
+    if (e.target.closest('input.inl')) return;
     openEditor(db.entries.find((x) => x.id === Number(tr.dataset.id)));
   };
+  function inlineEdit(tr, td, field) {
+    const ent = db.entries.find((x) => x.id === Number(tr.dataset.id)); if (!ent) return;
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.className = 'inl';
+    if (field === 'amount') { inp.inputMode = 'numeric'; inp.value = String(ent.amount); } else { inp.value = ent.item || ''; inp.placeholder = '項目'; }
+    td.textContent = ''; td.appendChild(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    const finish = (save) => {
+      if (done) return; done = true;
+      if (save) {
+        if (field === 'amount') {
+          const n = toNum(inp.value);
+          if (!Number.isFinite(n) || n === 0) { toast('金額を数字で入れてください'); render(); return; }
+          if (n !== ent.amount) { ent.amount = n; persist(); toast('金額を直しました'); }
+        } else {
+          const v = inp.value.trim();
+          if (v !== (ent.item || '')) { ent.item = v; persist(); toast('項目を直しました'); }
+        }
+      }
+      render();
+    };
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); inp.blur(); }
+      if (e.key === 'Escape') { finish(false); }
+    });
+    inp.addEventListener('blur', () => finish(true));
+  }
   $('rows').addEventListener('click', rowTap);
   $('latest').addEventListener('click', rowTap);
 
