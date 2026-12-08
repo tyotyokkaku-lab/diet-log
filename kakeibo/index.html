@@ -11,16 +11,9 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-  <!-- いまの残高（どのタブでも上に出す） -->
-  <header class="balance">
-    <div><span>口座</span><b id="balBank">0</b></div>
-    <div><span>手持</span><b id="balCash">0</b></div>
-    <div class="total"><span>合計</span><b id="balTotal">0</b></div>
-  </header>
-
   <!-- 家計簿（一覧） -->
   <main id="view-list" class="view">
     <section id="setup" class="card" hidden>
@@ -100,8 +93,6 @@
     <p class="sub center">バージョン <span id="appVersion"></span></p>
   </main>
 
-  <button id="addBtn" class="fab" type="button">＋ 記録する</button>
-
   <!-- 入力シート -->
   <div id="sheetBg" class="sheetBg" hidden></div>
   <form id="editor" class="editor" hidden autocomplete="off">
@@ -122,27 +113,52 @@
     <label class="field"><span>金額</span><input id="fAmount" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
     <p class="hint">返金などはマイナス（-）で入れられます</p>
     <div class="actions">
-      <button type="button" id="fDelete" class="danger">削除</button>
       <button type="button" id="fCancel">閉じる</button>
-      <button type="button" id="fNext">記録して次へ</button>
-      <button type="submit" class="primary" id="fSave">記録する</button>
+      <button type="button" id="fDelete" class="danger">削除</button>
+      <button type="submit" class="primary" id="fSave">保存する</button>
     </div>
   </form>
 
   <div id="toast" class="toast" hidden></div>
 
-  <nav class="tabbar">
-    <button type="button" data-view="list">
-      <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>家計簿
-    </button>
-    <button type="button" data-view="sum">
-      <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>集計
-    </button>
-    <button type="button" data-view="set">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>設定
-    </button>
-  </nav>
 
-  <script src="app.js?v=4"></script>
+  <!-- 下にいつも出す：最新の行・入力欄・タブ -->
+  <div id="dock" class="dock">
+    <div class="latestWrap"><table class="sheet latest"><tbody id="latest"></tbody></table></div>
+    <form id="quick" class="quick" autocomplete="off">
+      <div class="qrow">
+        <div class="seg mini" id="qKind">
+          <button type="button" data-kind="out">支出</button>
+          <button type="button" data-kind="in">収入</button>
+          <button type="button" data-kind="atm">ATM</button>
+          <button type="button" data-kind="dep">預入</button>
+        </div>
+        <div class="seg mini" id="qWallet">
+          <button type="button" data-wallet="bank">口座</button>
+          <button type="button" data-wallet="cash">手持</button>
+        </div>
+      </div>
+      <div class="chips line" id="qChips"></div>
+      <div class="qrow inputs">
+        <label class="qDate"><span id="qDateLabel">今日</span><input id="qDate" type="date" aria-label="日付"></label>
+        <input id="qItem" type="text" placeholder="項目">
+        <input id="qAmount" type="text" inputmode="numeric" placeholder="金額">
+        <button type="submit" class="primary">記録</button>
+      </div>
+    </form>
+    <nav class="tabbar">
+      <button type="button" data-view="list">
+        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>家計簿
+      </button>
+      <button type="button" data-view="sum">
+        <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>集計
+      </button>
+      <button type="button" data-view="set">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>設定
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js?v=5"></script>
 </body>
 </html>

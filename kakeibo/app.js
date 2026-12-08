@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08d';
+  const APP_VERSION = '2026-12-08e';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -55,27 +55,27 @@
   const moveMonth = (d) => {
     let m = ym.m + d, y = ym.y;
     if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
-    ym = { y, m }; render();
+    ym = { y, m }; render(); if (view === 'list') scrollEnd();
   };
   document.querySelectorAll('.month .prev').forEach((b) => b.addEventListener('click', () => moveMonth(-1)));
   document.querySelectorAll('.month .next').forEach((b) => b.addEventListener('click', () => moveMonth(1)));
   // 「今月」ボタン（今月以外を見ているときだけ出る）
   document.querySelectorAll('.thisMonth').forEach((b) => b.addEventListener('click', () => {
-    const t = new Date(); ym = { y: t.getFullYear(), m: t.getMonth() + 1 }; render();
+    const t = new Date(); ym = { y: t.getFullYear(), m: t.getMonth() + 1 }; render(); if (view === 'list') scrollEnd();
   }));
   // 月の表示をタップ → 年と月をスクロールで選ぶ
   document.querySelectorAll('.monthInput').forEach((el) => {
     el.addEventListener('click', () => { try { el.showPicker && el.showPicker(); } catch {} });
     el.addEventListener('change', () => {
       const m = el.value.match(/^(\d{4})-(\d{2})$/);
-      if (m) { ym = { y: +m[1], m: +m[2] }; render(); }
+      if (m) { ym = { y: +m[1], m: +m[2] }; render(); if (view === 'list') scrollEnd(); }
     });
   });
 
   // 左右スワイプで月を移動（左へ＝次の月）
   let sx = null, sy = 0;
   document.addEventListener('touchstart', (e) => {
-    if (e.touches.length !== 1 || !$('editor').hidden || view === 'set') { sx = null; return; }
+    if (e.touches.length !== 1 || !$('editor').hidden || view === 'set' || e.target.closest('#dock')) { sx = null; return; }
     sx = e.touches[0].clientX; sy = e.touches[0].clientY;
   }, { passive: true });
   document.addEventListener('touchend', (e) => {
@@ -90,22 +90,34 @@
     view = v;
     document.querySelectorAll('main.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
     tabs.forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-    $('addBtn').hidden = v === 'set';
-    window.scrollTo(0, 0);
+    dock.classList.toggle('noform', v === 'set');
     render();
+    if (v === 'list') scrollEnd(); else window.scrollTo(0, 0);
   }
+  // 一覧はいちばん下（新しい記録）を見せる
+  const scrollEnd = () => requestAnimationFrame(() => { fitDock(); window.scrollTo(0, document.documentElement.scrollHeight); });
   tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
 
   const setNum = (el, n) => { el.textContent = fmt(n); el.classList.toggle('neg', n < 0); };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------- 描画 ----------
+  // 1行（日・項目・金額・口座・手持・合計）
+  function rowHTML(r, dayText, trClass) {
+    let cls = '';
+    if (r.kind === 'in') cls = 'amtIn';
+    else if (r.kind === 'out') cls = r.amount < 0 ? 'amtIn' : '';
+    else cls = 'amtMove';
+    const tag = r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : '';
+    const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
+    const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
+    return `<tr data-id="${r.id}" class="${trClass}">
+      <td>${dayText}</td>
+      <td>${esc(r.item || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
+      <td class="${cls} ${sm(r.amount)}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
+  }
   function render() {
     const rows = ledger();
-    const last = rows[rows.length - 1];
-    const bank = last ? last.bank : db.start?.bank || 0;
-    const cash = last ? last.cash : db.start?.cash || 0;
-    setNum($('balBank'), bank); setNum($('balCash'), cash); setNum($('balTotal'), bank + cash);
     document.querySelectorAll('.monthLabel').forEach((h) => { h.textContent = `${ym.y}年${ym.m}月`; });
     document.querySelectorAll('.monthInput').forEach((el) => { el.value = ymKey(); });
     const t = new Date();
@@ -122,18 +134,15 @@
       let prev = '';
       $('rows').innerHTML = inMonth.map((r) => {
         const first = r.date !== prev; prev = r.date;
-        const [, , d] = r.date.split('-').map(Number);
-        let amt, cls = '';
-        if (r.kind === 'in') { amt = fmt(r.amount); cls = 'amtIn'; }
-        else if (r.kind === 'out') { amt = fmt(r.amount); cls = r.amount < 0 ? 'amtIn' : ''; }
-        else { amt = fmt(r.amount); cls = 'amtMove'; }
-        const tag = r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : '';
-        const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${Math.abs(v) >= 1e6 ? 'sm' : ''}">${fmt(v)}</span>`;
-        return `<tr data-id="${r.id}" class="${first ? 'dayStart' : ''}">
-          <td>${first ? `${d}日` : ''}</td>
-          <td>${esc(r.item || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
-          <td class="${cls} ${Math.abs(r.amount) >= 1e6 ? 'sm' : ''}">${amt}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
+        return rowHTML(r, first ? `${+r.date.slice(8)}日` : '', first ? 'dayStart' : '');
       }).join('');
+    }
+    // 下にいつも出す最新の行（今の口座・手持・合計）
+    const last = rows[rows.length - 1];
+    if (last) $('latest').innerHTML = rowHTML(last, `${+last.date.slice(5, 7)}/${+last.date.slice(8)}`, 'latestRow');
+    else {
+      const b0 = db.start?.bank || 0, c0 = db.start?.cash || 0;
+      $('latest').innerHTML = `<tr class="latestRow"><td></td><td>今の残高</td><td></td><td>${fmt(b0)}</td><td>${fmt(c0)}</td><td>${fmt(b0 + c0)}</td></tr>`;
     }
 
     if (view === 'sum') {
@@ -172,104 +181,150 @@
   $('setupSave').addEventListener('click', () => { if (saveStart($('setupBank'), $('setupCash'))) toast('はじめました'); });
   $('startSave').addEventListener('click', () => { if (saveStart($('startBank'), $('startCash'))) toast('保存しました'); });
 
-  // ---------- 入力シート ----------
-  const ed = { id: null, kind: 'out', wallet: 'bank' };
+  // ---------- 入力欄（下にいつも出ている入力欄と、行をタップしたときの修正シート） ----------
+  // 同じ部品を2か所で使う。els: kind, wallet, date, item, chips, amount, hint
+  function makeForm(els, opts = {}) {
+    const st = { kind: 'out', wallet: 'bank' };
+    const walletBtn = (w) => els.wallet.querySelector(`[data-wallet=${w}]`);
+    function setKind(k) {
+      st.kind = k;
+      els.kind.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.kind === k));
+      const move = k === 'atm' || k === 'dep';
+      els.wallet.classList.toggle('off', move);
+      els.wallet.querySelectorAll('button').forEach((b) => { b.disabled = move; });
+      if (opts.long) {
+        walletBtn('bank').textContent = k === 'in' ? '口座に' : '口座から';
+        walletBtn('cash').textContent = k === 'in' ? '手持に' : '手持から';
+      }
+      if (els.hint) els.hint.textContent = KIND_HINT[k];
+      const auto = { atm: 'ATM', dep: '預け入れ' };
+      if (move && (!els.item.value || Object.values(auto).includes(els.item.value))) els.item.value = auto[k];
+      if (!move && Object.values(auto).includes(els.item.value)) els.item.value = '';
+      renderChips();
+    }
+    function setWallet(w) {
+      st.wallet = w;
+      els.wallet.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.wallet === w));
+    }
+    // よく使う項目（その種類で多い順）。押すと前回と同じ「口座／手持」になる
+    function renderChips() {
+      if (st.kind === 'atm' || st.kind === 'dep') { els.chips.innerHTML = ''; return; }
+      const count = new Map();
+      db.entries.forEach((e) => { if (e.kind === st.kind && e.item) count.set(e.item, (count.get(e.item) || 0) + 1); });
+      const defaults = st.kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ['給料'];
+      defaults.forEach((d) => { if (!count.has(d)) count.set(d, 0); });
+      const list = [...count].sort((a, b) => b[1] - a[1]).slice(0, 20).map((x) => x[0]);
+      const cur = els.item.value;
+      els.chips.innerHTML = list.map((t) => `<button type="button" class="${t === cur ? 'on' : ''}">${esc(t)}</button>`).join('');
+    }
+    els.kind.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setKind(b.dataset.kind); });
+    els.wallet.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) setWallet(b.dataset.wallet); });
+    els.chips.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      els.item.value = b.textContent;
+      let lastSame = null;
+      db.entries.forEach((x) => { if (x.item === b.textContent && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
+      if (lastSame) setWallet(lastSame.wallet);
+      renderChips();
+      els.amount.focus();
+    });
+    els.item.addEventListener('input', renderChips);
+    // 入っている内容を記録の形にする（だめなら null）
+    function read() {
+      const amount = toNum(els.amount.value);
+      const date = els.date.value;
+      if (!date) { toast('日付を入れてください'); return null; }
+      if (!Number.isFinite(amount) || amount === 0) { toast('金額を入れてください'); els.amount.focus(); return null; }
+      return { date, item: els.item.value.trim(), amount, kind: st.kind, wallet: st.wallet };
+    }
+    return { st, setKind, setWallet, renderChips, read };
+  }
   const KIND_HINT = {
     out: '', in: '',
     atm: '口座から手持にお金を移します（合計は変わりません）',
     dep: '手持から口座にお金を移します（合計は変わりません）',
   };
-  function setKind(k) {
-    ed.kind = k;
-    $('kindSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.kind === k));
-    const move = k === 'atm' || k === 'dep';
-    $('walletSeg').hidden = move;
-    $('walletSeg').querySelector('[data-wallet=bank]').textContent = k === 'in' ? '口座に' : '口座から';
-    $('walletSeg').querySelector('[data-wallet=cash]').textContent = k === 'in' ? '手持に' : '手持から';
-    $('kindHint').textContent = KIND_HINT[k];
-    if (move && !$('fItem').value) $('fItem').value = k === 'atm' ? 'ATM' : '預け入れ';
-    renderChips();
-  }
-  function setWallet(w) {
-    ed.wallet = w;
-    $('walletSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.wallet === w));
-  }
-  $('kindSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setKind(b.dataset.kind); });
-  $('walletSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setWallet(b.dataset.wallet); });
 
-  // よく使う項目（その種類で多い順）。押すと前回と同じ「口座／手持」になる
-  function renderChips() {
-    const count = new Map();
-    db.entries.forEach((e) => { if (e.kind === ed.kind && e.item) count.set(e.item, (count.get(e.item) || 0) + 1); });
-    const defaults = ed.kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ed.kind === 'in' ? ['給料'] : [];
-    defaults.forEach((d) => { if (!count.has(d)) count.set(d, 0); });
-    const list = [...count].sort((a, b) => b[1] - a[1]).slice(0, 14).map((x) => x[0]);
-    const cur = $('fItem').value;
-    $('itemChips').innerHTML = list.map((t) => `<button type="button" class="${t === cur ? 'on' : ''}">${esc(t)}</button>`).join('');
-  }
-  $('itemChips').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    $('fItem').value = b.textContent;
-    const lastSame = db.entries.filter((x) => x.item === b.textContent && x.kind === ed.kind).sort((a, b2) => b2.id - a.id)[0];
-    if (lastSame && (ed.kind === 'out' || ed.kind === 'in')) setWallet(lastSame.wallet);
-    renderChips();
-    $('fAmount').focus();
+  // 下の入力欄（すぐ入れられるように、いつも出しておく）
+  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount') });
+  const showQDate = () => {
+    const v = $('qDate').value;
+    const [, m, d] = v.split('-').map(Number);
+    $('qDateLabel').textContent = !v ? '日付' : v === today() ? '今日' : `${m}/${d}`;
+  };
+  $('qDate').value = today(); showQDate();
+  $('qDate').addEventListener('change', showQDate);
+  $('qDate').addEventListener('click', () => { try { $('qDate').showPicker && $('qDate').showPicker(); } catch {} });
+  quick.setWallet('bank'); quick.setKind('out');
+  $('quick').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = quick.read(); if (!data) return;
+    db.entries.push({ id: ++db.seq, ...data });
+    const [y, m] = data.date.split('-').map(Number); ym = { y, m };
+    persist();
+    $('qItem').value = ''; $('qAmount').value = '';
+    if (data.kind === 'atm' || data.kind === 'dep') quick.setKind('out'); else quick.renderChips();
+    document.activeElement && document.activeElement.blur();
+    if (view !== 'list') show('list'); else { render(); scrollEnd(); }
+    toast('記録しました');
   });
-  $('fItem').addEventListener('input', renderChips);
+  // 日付が変わったら（日をまたいで開きっぱなしのとき）今日に合わせる
+  let qToday = today();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || today() === qToday) return;
+    if ($('qDate').value === qToday) { $('qDate').value = today(); showQDate(); }
+    qToday = today();
+  });
 
+  // 行をタップしたときの修正シート
+  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint') }, { long: true });
+  let editId = null;
   function openEditor(entry) {
-    ed.id = entry ? entry.id : null;
-    $('fDate').value = entry ? entry.date : (lastDate || today());
-    $('fItem').value = entry ? entry.item : '';
-    $('fAmount').value = entry ? String(entry.amount) : '';
-    setWallet(entry ? entry.wallet || 'bank' : 'bank');
-    setKind(entry ? entry.kind : 'out');
-    $('fDelete').hidden = !entry;
-    $('fNext').hidden = !!entry;
-    $('fSave').textContent = entry ? '保存する' : '記録する';
+    if (!entry) return;
+    editId = entry.id;
+    $('fDate').value = entry.date;
+    $('fItem').value = entry.item;
+    $('fAmount').value = String(entry.amount);
+    editor.setWallet(entry.wallet || 'bank');
+    editor.setKind(entry.kind);
     $('sheetBg').hidden = false; $('editor').hidden = false;
   }
   function closeEditor() { $('sheetBg').hidden = true; $('editor').hidden = true; }
-  let lastDate = null; // 続けて入れるときは前に入れた日付のまま
-
-  function commit() {
-    const amount = toNum($('fAmount').value);
-    const date = $('fDate').value;
-    if (!date) { toast('日付を入れてください'); return false; }
-    if (!Number.isFinite(amount) || amount === 0) { toast('金額を入れてください'); $('fAmount').focus(); return false; }
-    const data = { date, item: $('fItem').value.trim(), amount, kind: ed.kind, wallet: ed.wallet };
-    if (ed.id != null) {
-      Object.assign(db.entries.find((e) => e.id === ed.id), data);
-    } else {
-      db.entries.push({ id: ++db.seq, ...data });
-    }
-    lastDate = date === today() ? null : date;
-    const [y, m] = date.split('-').map(Number); ym = { y, m };
-    persist(); render();
-    return true;
-  }
   $('editor').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (commit()) { closeEditor(); toast(ed.id != null ? '保存しました' : '記録しました'); }
-  });
-  $('fNext').addEventListener('click', () => {
-    if (!commit()) return;
-    toast('記録しました');
-    $('fItem').value = ''; $('fAmount').value = '';
-    setKind(ed.kind === 'atm' || ed.kind === 'dep' ? 'out' : ed.kind);
+    const data = editor.read(); if (!data) return;
+    Object.assign(db.entries.find((x) => x.id === editId), data);
+    persist(); render(); closeEditor(); toast('保存しました');
   });
   $('fDelete').addEventListener('click', () => {
     if (!confirm('この記録を削除しますか？')) return;
-    db.entries = db.entries.filter((e) => e.id !== ed.id);
+    db.entries = db.entries.filter((e) => e.id !== editId);
     persist(); render(); closeEditor(); toast('削除しました');
   });
   $('fCancel').addEventListener('click', closeEditor);
   $('sheetBg').addEventListener('click', closeEditor);
-  $('addBtn').addEventListener('click', () => openEditor(null));
-  $('rows').addEventListener('click', (e) => {
+  const rowTap = (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
     openEditor(db.entries.find((x) => x.id === Number(tr.dataset.id)));
-  });
+  };
+  $('rows').addEventListener('click', rowTap);
+  $('latest').addEventListener('click', rowTap);
+
+  // 下の欄（最新の行＋入力欄＋タブ）の高さだけ、画面の下をあける。キーボードが出たらその上に出す
+  const dock = $('dock');
+  const fitDock = () => {
+    document.body.style.paddingBottom = dock.offsetHeight + 12 + 'px';
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    dock.classList.toggle('kb', kb > 80);
+    dock.style.transform = kb > 80 ? `translateY(${-kb}px)` : '';
+  };
+  if (window.ResizeObserver) new ResizeObserver(fitDock).observe(dock);
+  if (window.visualViewport) {
+    visualViewport.addEventListener('resize', fitDock);
+    visualViewport.addEventListener('scroll', fitDock);
+  }
+  window.addEventListener('resize', fitDock);
 
   // ---------- 書き出し・引っ越し ----------
   $('exportCsv').addEventListener('click', async () => {
