@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09m';
+  const APP_VERSION = '2026-12-09n';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -516,6 +516,15 @@
     if (data.fee === undefined) delete data.fee;
     if (data.keihi === undefined) delete data.keihi;
     if (data.cat === undefined) delete data.cat;
+    // 同じ日・同じ項目・同じ口座／手持（経費かどうかも同じ）がもうあれば、前の行を消して今回の行に足す
+    const same = (data.kind === 'out' || data.kind === 'in') && data.item
+      ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi)
+      : [];
+    if (same.length) {
+      data.amount += same.reduce((a, e) => a + e.amount, 0);
+      if (!data.cat) { const c = same.find((e) => e.cat); if (c) data.cat = c.cat; }
+      db.entries = db.entries.filter((e) => !same.includes(e));
+    }
     db.entries.push({ id: ++db.seq, ...data });
     const [y, m] = data.date.split('-').map(Number); ym = { y, m };
     persist();
@@ -523,7 +532,7 @@
     if (data.kind === 'atm' || data.kind === 'dep') quick.setKind('out'); else quick.renderChips();
     document.activeElement && document.activeElement.blur();
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
-    toast('記録しました');
+    toast(same.length ? `前の「${data.item}」と合わせて ${fmt(data.amount)}円にしました` : '記録しました');
   });
   // 日付が変わったら（日をまたいで開きっぱなしのとき）今日に合わせる
   let qToday = today();
