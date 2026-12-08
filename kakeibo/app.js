@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08j';
+  const APP_VERSION = '2026-12-08k';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -197,7 +197,7 @@
         walletBtn('cash').textContent = k === 'in' ? '手持に' : '手持から';
       }
       if (els.hint) els.hint.textContent = KIND_HINT[k];
-      const auto = { atm: '引き出し', dep: '預け入れ' }, autoNames = ['引き出し', '預け入れ', 'ATM'];
+      const auto = { atm: '引出', dep: '預入' }, autoNames = ['引出', '預入', '引き出し', '預け入れ', 'ATM'];
       if (move && (!els.item.value || autoNames.includes(els.item.value))) els.item.value = auto[k];
       if (!move && autoNames.includes(els.item.value)) els.item.value = '';
       renderChips();
