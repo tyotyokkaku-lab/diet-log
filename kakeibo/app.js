@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08s';
+  const APP_VERSION = '2026-12-08t';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -205,6 +205,7 @@
       $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
+      renderPay(rows);
     }
 
     if (view === 'set') {
@@ -519,6 +520,8 @@
   document.querySelector('.yprev').addEventListener('click', () => { year--; render(); });
   document.querySelector('.ynext').addEventListener('click', () => { year++; render(); });
   $('keihiList').addEventListener('click', rowTap);
+  $('payRows').addEventListener('click', rowTap);
+  $('payExtra').addEventListener('click', rowTap);
   $('yRows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-m]'); if (!tr) return;
     ym = { y: year, m: Number(tr.dataset.m) }; show('list');
@@ -526,6 +529,61 @@
   // まとめて経費にする：項目を選んで、その項目の支出（この年だけ／全部の年）に経費のマークを付ける・外す
   let bulkScope = 'year', bulkSel = '';
   const bulkTargets = () => db.entries.filter((e) => e.kind === 'out' && e.item === bulkSel && (bulkScope === 'all' || e.date.startsWith(year + '-')));
+  // ---------- 請求書アプリの請求額と、給料の入金を照らし合わせる ----------
+  // 同じサイト（github.io）の請求書アプリのデータ（seikyu.v1）を読むだけ。書き換えない
+  function invoices() {
+    let sk; try { sk = JSON.parse(localStorage.getItem('seikyu.v1')); } catch { return []; }
+    if (!sk || !sk.m) return [];
+    const num = (v) => { const n = Number(String(v ?? '').replace(/[^\d-]/g, '')); return Number.isFinite(n) ? n : 0; };
+    return Object.keys(sk.m).sort().map((ym) => {
+      const mo = sk.m[ym] || {};
+      let total = 0;
+      Object.values(mo.days || {}).forEach((v) => { total += typeof v === 'object' && v ? num(v.p) : num(v); });
+      (mo.extras || []).forEach((e) => { total += num(e.qty) * num(e.price); });
+      return { ym, total, done: !!mo.sent };
+    }).filter((x) => x.total > 0);
+  }
+  const mIdx = (ymd) => +ymd.slice(0, 4) * 12 + +ymd.slice(5, 7) - 1;
+  function matchPay(inv, sal) {
+    const used = new Set(), res = new Map();
+    const pick = (iv, ok) => {
+      const base = mIdx(iv.ym + '-01');
+      let best = null, bs = 1e9;
+      sal.forEach((r) => {
+        if (used.has(r.id)) return;
+        const off = mIdx(r.date) - base;
+        if (off < 0 || off > 3 || !ok(r.amount - iv.total)) return;
+        const sc = Math.abs(off - 1) * 1e6 + Math.abs(r.amount - iv.total);
+        if (sc < bs) { bs = sc; best = r; }
+      });
+      if (best) { used.add(best.id); res.set(iv.ym, best); }
+    };
+    inv.forEach((iv) => pick(iv, (d) => d === 0)); // 同じ金額
+    inv.forEach((iv) => { if (!res.has(iv.ym)) pick(iv, (d) => d < 0 && d >= -1100); }); // 振込手数料が引かれた
+    return { res, used };
+  }
+  function renderPay(rows) {
+    const all = invoices();
+    $('payCard').hidden = !all.length;
+    if (!all.length) return;
+    const sal = rows.filter(isSalary);
+    const { res, used } = matchPay(all, sal);
+    const inv = all.filter((iv) => iv.ym.startsWith(year + '-'));
+    $('payRows').innerHTML = inv.map((iv) => {
+      const m = +iv.ym.slice(5), r = res.get(iv.ym);
+      let st = '<span class="pNg">見つからない</span>';
+      if (r) {
+        const off = mIdx(r.date) - mIdx(iv.ym + '-01'), diff = r.amount - iv.total;
+        const when = off === 1 ? '翌月' : off === 0 ? '同じ月' : `${off}か月後`;
+        st = `<span class="${off === 1 && !diff ? 'pOk' : 'pWarn'}">${off === 1 ? '✓ ' : ''}${when}${diff ? ` 差${fmt(diff)}` : ''}</span>`;
+      }
+      return `<tr${r ? ` data-id="${r.id}"` : ''}><td>${m}月</td><td>${fmt(iv.total)}</td><td>${r ? `${+r.date.slice(5, 7)}/${+r.date.slice(8)}` : '–'}</td><td>${st}</td></tr>`;
+    }).join('') || '<tr><td colspan="4" class="sub">この年の請求書はありません</td></tr>';
+    const extra = sal.filter((r) => r.date.startsWith(year + '-') && !used.has(r.id));
+    $('payExtra').innerHTML = extra.length
+      ? `<p class="sub">請求書と合わなかった給料</p><table class="klist"><tbody>${extra.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td></td><td>${fmt(r.amount)}</td></tr>`).join('')}</tbody></table>` : '';
+  }
+
   function renderBulk() {
     const count = new Map();
     db.entries.forEach((e) => {
