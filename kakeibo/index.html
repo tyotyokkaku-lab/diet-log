@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -147,6 +147,17 @@
       <p class="sub">「戻す」と、また候補に出ます。「消す」と、この一覧からも消えます（候補にはもう出ません）。</p>
       <ul class="hiddenList" id="hiddenList"></ul>
     </section>
+    <section class="card" id="cardPaste">
+      <h2>カードの明細をまとめて追加</h2>
+      <p class="sub">1行に1件、「日付 内容 金額」の順で貼り付けます。経費にするものは行の最後に「経費」を付けます。「カード」の支出として追加し、口座・手持の残高は変わりません。</p>
+      <textarea id="cdText" rows="5" placeholder="2026/3/2 シール 499&#10;2026/3/9 工具 2,700 経費"></textarea>
+      <button id="cdCheck" type="button">内容を確認する</button>
+      <div id="cdPreview" hidden>
+        <table class="klist"><tbody id="cdRows"></tbody></table>
+        <p class="sub" id="cdInfo"></p>
+        <button id="cdAdd" type="button" class="primary">追加する</button>
+      </div>
+    </section>
     <section class="card" id="importCard">
       <h2>Excelの記録を取り込む</h2>
       <p class="sub">「日付・項目・金額・口座・手持・合計」の並びの家計簿を読み込みます。支出か収入か、口座か手持か、引き出し・預け入れかは、口座・手持の残高の増え方から自動で判断します。</p>
@@ -277,6 +288,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=34"></script>
+  <script src="app.js?v=35"></script>
 </body>
 </html>

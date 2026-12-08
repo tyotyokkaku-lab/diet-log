@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09f';
+  const APP_VERSION = '2026-12-09g';
   const KEY = 'kakeibo.v1';
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
@@ -861,6 +861,48 @@
       if (!Array.isArray(d.entries)) throw 0;
       db = Object.assign(blank(), d); persist(); render(); toast('取り込みました');
     } catch { alert('データの形が正しくありません'); }
+  });
+
+  // ---------- カードの明細をまとめて追加（1行に「日付 内容 金額 [経費]」） ----------
+  let cdNew = [];
+  function parseCard(text) {
+    const ok = [], bad = [];
+    const half = (s) => s.replace(/[０-９／]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((line) => {
+      const m = line.match(/^([0-9０-９]{4}[\/／-][0-9０-９]{1,2}[\/／-][0-9０-９]{1,2})\s+(.+?)\s+[¥￥]?([-−]?[0-9０-９,，]+)円?(\s+経費)?$/);
+      if (!m) { bad.push(line); return; }
+      const [y, mo, d] = half(m[1]).split(/[\/-]/).map(Number);
+      const dt = new Date(y, mo - 1, d), amount = toNum(m[3]);
+      if (dt.getMonth() !== mo - 1 || dt.getDate() !== d || !amount) { bad.push(line); return; }
+      ok.push({ date: ymd(dt), item: m[2], amount, kind: 'out', wallet: 'card', ...(m[4] ? { keihi: true } : {}) });
+    });
+    return { ok, bad };
+  }
+  $('cdText').addEventListener('input', () => { $('cdPreview').hidden = true; cdNew = []; });
+  $('cdCheck').addEventListener('click', () => {
+    const { ok, bad } = parseCard($('cdText').value);
+    if (!ok.length && !bad.length) { toast('貼り付けてください'); return; }
+    // 同じ日・同じ金額のカード払いがもうあれば、その件数ぶんは追加しない
+    const have = new Map(), key = (e) => `${e.date}/${e.amount}`;
+    db.entries.filter((e) => e.kind === 'out' && e.wallet === 'card').forEach((e) => have.set(key(e), (have.get(key(e)) || 0) + 1));
+    cdNew = [];
+    $('cdRows').innerHTML = ok.map((e) => {
+      const dup = have.get(key(e)) > 0;
+      if (dup) have.set(key(e), have.get(key(e)) - 1); else cdNew.push(e);
+      return `<tr><td>${+e.date.slice(5, 7)}/${+e.date.slice(8)}</td><td>${esc(e.item)}</td><td>${dup ? '済' : e.keihi ? '経費' : ''}</td><td>${fmt(e.amount)}</td></tr>`;
+    }).join('');
+    $('cdInfo').textContent = `追加するのは ${cdNew.length}件、合計 ${fmt(cdNew.reduce((a, e) => a + e.amount, 0))}円`
+      + (ok.length > cdNew.length ? `。「済」の${ok.length - cdNew.length}件はもう記録があるので追加しません` : '')
+      + (bad.length ? `。読めなかった行：${bad.join(' ／ ')}` : '');
+    $('cdAdd').disabled = !cdNew.length;
+    $('cdPreview').hidden = false;
+  });
+  $('cdAdd').addEventListener('click', () => {
+    if (!cdNew.length) return;
+    const n = cdNew.length;
+    cdNew.forEach((e) => db.entries.push({ id: ++db.seq, ...e }));
+    cdNew = []; $('cdText').value = ''; $('cdPreview').hidden = true;
+    persist(); render(); toast(`${n}件を追加しました`);
   });
 
   // ---------- Excelの取り込み ----------
