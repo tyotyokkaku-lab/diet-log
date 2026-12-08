@@ -1,7 +1,8 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09l';
+  const APP_VERSION = '2026-12-09m';
   const KEY = 'kakeibo.v1';
+  let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
 
@@ -31,6 +32,21 @@
   const wl = (w) => WALLET_LABEL[w] || '口座';
   // 勘定科目（cat）があれば一覧などはそちらで出す。中身の項目は記録をタップすると見える
   const lbl = (r) => r.cat || r.item;
+  const CAT_GUESS = [
+    [/月極|家賃|賃料/, '地代家賃'],
+    [/自動車保険|損害保険|損保|ソンガイ|保険/, '損害保険料'],
+    [/ガソリン|ENEOS|エネオス|出光|コスモ|給油|ＳＳ|SS\b|ガス車|オートバックス|イエローハット|車両|車検|洗車|オイル|タイヤ|整備|修理|ブレーキ|バッテリー/i, '車両費'],
+    [/旅費|交通|ETC|ＥＴＣ|タイムズ|駐車|高速|電車|タクシー|新幹線|バス|JR|宿泊|ホテル/i, '旅費交通費'],
+    [/電気|ガス代|ガス\d|水道|光熱/, '水道光熱費'],
+    [/通信|携帯|スマホ|UQ|ソフトバンク|docomo|ドコモ|au\b|楽天モバイル|Wi-?Fi|ネット|プロバイダ|マカフィー|セキュリティ|Google|APPLE|アプリ|ChatGPT|OpenAI|Claude|ANTHROPIC|Microsoft|サーバ|ドメイン/i, '通信費'],
+    [/交際|接待|会食|焼肉|やきにく|カルビ|料理|居酒屋|手土産|お祝/, '交際費'],
+    [/手数料|振込/, '支払手数料'],
+    [/書籍|新聞|雑誌|書店|^本$|本代/, '新聞図書費'],
+    [/広告|宣伝|名刺|チラシ/, '広告宣伝費'],
+    [/研修|セミナー|講座/, '研修費'],
+    [/消耗|文具|工具|事務用品|日用品|生活用品|シール|ダイソー|ホームセンター|コーナン|インク|用紙|電池|ケーブル|安全靴|作業着|軍手|手袋/i, '消耗品費'],
+  ];
+  const guessCat = (item) => { const g = CAT_GUESS.find(([re]) => re.test(item || '')); return g ? g[1] : ''; };
   const CATS = ['旅費交通費', '通信費', '水道光熱費', '交際費', '車両費', '消耗品費', '損害保険料', '地代家賃', '広告宣伝費', '支払手数料', '新聞図書費', '研修費', '雑費'];
 
   // 口座・手持の増減
@@ -263,13 +279,21 @@
           salCtx = { rows: inYear.filter(isSalary), cols, col };
         }
       }
-      const g = new Map();
-      kRows.forEach((r) => { const k = lbl(r) || '支出'; g.set(k, (g.get(k) || 0) + r.amount); });
+      // 経費は勘定科目ごと。勘定科目がない記録は項目の名前から科目を決める。タップすると中の項目が見える
+      const g = new Map(), gi = new Map();
+      kRows.forEach((r) => {
+        const k = r.cat || guessCat(r.item) || '勘定科目なし';
+        g.set(k, (g.get(k) || 0) + r.amount);
+        if (!gi.has(k)) gi.set(k, new Map());
+        const it = r.item || '（項目なし）', m = gi.get(k); m.set(it, (m.get(it) || 0) + r.amount);
+      });
       const list = [...g].sort((a, b) => b[1] - a[1]);
       const max = Math.max(1, ...list.map((x) => x[1]));
-      $('keihiBars').innerHTML = list.length ? list.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
+      $('keihiBars').innerHTML = list.length ? list.map(([k, v]) => `<li class="tap${keiOpen === k ? ' open' : ''}" data-cat="${esc(k)}"><span class="name">${esc(k)}</span>
         <span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%"></span></span>
-        <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
+        <span class="val">${fmt(v)}</span></li>`
+        + (keiOpen === k ? [...gi.get(k)].sort((a, b) => b[1] - a[1]).map(([it, iv]) => `<li class="kItem"><span class="name">${esc(it)}</span><span></span><span class="val">${fmt(iv)}</span></li>`).join('') : '')).join('')
+        : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
       $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(lbl(r))}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
@@ -748,21 +772,6 @@
   $('amzSkip').addEventListener('click', () => { db.amzDone3 = true; persist(); render(); });
 
   // ---------- 経費に勘定科目を付ける（項目の名前から、たぶんこれという科目を選んでおく） ----------
-  const CAT_GUESS = [
-    [/月極|家賃|賃料/, '地代家賃'],
-    [/自動車保険|損害保険|損保|ソンガイ|保険/, '損害保険料'],
-    [/ガソリン|ENEOS|エネオス|出光|コスモ|給油|ＳＳ|SS\b|ガス車|オートバックス|イエローハット|車両|車検|洗車|オイル|タイヤ/i, '車両費'],
-    [/旅費|交通|ETC|ＥＴＣ|タイムズ|駐車|高速|電車|タクシー|新幹線|バス|JR|宿泊|ホテル/i, '旅費交通費'],
-    [/電気|ガス代|ガス\d|水道|光熱/, '水道光熱費'],
-    [/通信|携帯|スマホ|UQ|ソフトバンク|docomo|ドコモ|au\b|楽天モバイル|Wi-?Fi|ネット|プロバイダ|マカフィー|セキュリティ|Google|APPLE|アプリ|ChatGPT|OpenAI|Claude|ANTHROPIC|Microsoft|サーバ|ドメイン/i, '通信費'],
-    [/交際|接待|会食|焼肉|やきにく|カルビ|料理|居酒屋|手土産|お祝/, '交際費'],
-    [/手数料|振込/, '支払手数料'],
-    [/書籍|新聞|雑誌|書店|^本$|本代/, '新聞図書費'],
-    [/広告|宣伝|名刺|チラシ/, '広告宣伝費'],
-    [/研修|セミナー|講座/, '研修費'],
-    [/消耗|文具|工具|事務用品|日用品|生活用品|シール|ダイソー|ホームセンター|コーナン|インク|用紙|電池|ケーブル/i, '消耗品費'],
-  ];
-  const guessCat = (item) => { const g = CAT_GUESS.find(([re]) => re.test(item || '')); return g ? g[1] : ''; };
   const catFixRows = () => db.entries.filter((e) => e.kind === 'out' && e.keihi && !e.cat);
   function renderCatFix() {
     const rows = catFixRows(), card = $('catFixCard');
@@ -785,6 +794,10 @@
     $('catFixApply').textContent = n ? `選んだ勘定科目を付ける（${n}件）` : '勘定科目を選んでください';
   }
   $('catFixList').addEventListener('change', catFixCount);
+  $('keihiBars').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-cat]'); if (!li) return;
+    keiOpen = keiOpen === li.dataset.cat ? null : li.dataset.cat; render();
+  });
   $('catFixApply').addEventListener('click', () => {
     const map = new Map([...$('catFixList').querySelectorAll('select')].filter((x) => x.value).map((x) => [x.dataset.item, x.value]));
     let n = 0;
