@@ -351,3 +351,13 @@ body { position: fixed; inset: 0; }
 .bars li.tap .name::after { content: ' ›'; color: var(--muted); }
 .bars li.tap.open .name::after { content: ' ⌄'; }
 .bars li.kItem { font-size: 13px; color: var(--muted); padding: 2px 0 2px 1em; }
+
+/* 未（まだ入っていない・出ていない） */
+.pendBtn { flex: 0 0 auto; padding: 7px 8px; font-size: 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--box); color: var(--muted); }
+.pendBtn.on { background: #7b61c9; border-color: #7b61c9; color: #fff; font-weight: 700; }
+.pendBtn.wide { display: block; width: 100%; margin: 0 0 8px; padding: 10px; font-size: 14px; }
+.pbadge { display: inline-block; font-size: 10px; line-height: 1; padding: 2px 3px; margin-left: 4px; border-radius: 4px; background: #7b61c9; color: #fff; vertical-align: 2px; }
+td.pendAmt { opacity: .4; }
+.sheet .itc { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+.sheet .itc .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.sheet .itc > span:not(.nm) { flex: 0 0 auto; }

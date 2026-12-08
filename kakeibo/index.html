@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=43">
+  <link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -211,6 +211,7 @@
       <button type="button" data-wallet="card">カードで</button>
     </div>
     <button type="button" class="keihiBtn wide" id="fKeihi">経費（確定申告で使う支出）</button>
+    <button type="button" class="pendBtn wide" id="fPend">未（まだ入っていない・出ていない。残高に入れない）</button>
     <p class="hint" id="kindHint"></p>
     <label class="field"><span>日付</span><input id="fDate" type="date" required></label>
     <div class="field catRow"><span>項目</span><input id="fItem" type="text" placeholder="食費など"><select id="fCat" aria-label="勘定科目"></select></div>
@@ -263,6 +264,7 @@
           <button type="button" data-wallet="card">カード</button>
         </div>
         <button type="button" class="keihiBtn" id="qKeihi">経費</button>
+        <button type="button" class="pendBtn" id="qPend">未</button>
       </div>
       <div class="chips line" id="qChips"></div>
       <div class="feeBox" id="qFeeBox" hidden>
@@ -296,6 +298,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=43"></script>
+  <script src="app.js?v=44"></script>
 </body>
 </html>

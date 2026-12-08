@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09o';
+  const APP_VERSION = '2026-12-09p';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -52,6 +52,7 @@
   // 口座・手持の増減
   const delta = (e) => {
     // 引出・預入の手数料（fee）は口座から引かれる
+    if (e.pend) return [0, 0]; // 未（まだ入っていない・出ていない）は残高に入れない
     const a = e.amount, fee = e.fee || 0;
     if (e.kind === 'atm') return [-a - fee, a];
     if (e.kind === 'dep') return [a - fee, -a];
@@ -181,8 +182,8 @@
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
       <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
-      <td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(lbl(r) || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
-      <td class="${cls} ${sm(r.amount)}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
+      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(lbl(r) || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}</div></td>
+      <td class="${cls} ${sm(r.amount)}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
   }
   function render() {
     const rows = ledger();
@@ -344,7 +345,13 @@
     return [...custom.filter((c) => !hidden.has(c)), ...freq].slice(0, 20);
   }
   function makeForm(els, opts = {}) {
-    const st = { kind: 'out', wallet: 'bank', keihi: false };
+    const st = { kind: 'out', wallet: 'bank', keihi: false, pend: false };
+    // 未のマーク（まだ入っていない・出ていない。残高に入れない）
+    function setPend(v) {
+      st.pend = !!v;
+      if (els.pend) { els.pend.classList.toggle('on', st.pend); els.pend.setAttribute('aria-pressed', st.pend); }
+    }
+    if (els.pend) els.pend.addEventListener('click', () => setPend(!st.pend));
     // 経費のマーク（支出のときだけ）
     function setKeihi(v) {
       st.keihi = !!v;
@@ -432,6 +439,7 @@
         data.fee = fee || undefined;
       } else data.fee = undefined;
       data.keihi = st.kind === 'out' && st.keihi ? true : undefined;
+      data.pend = st.pend ? true : undefined;
       const cat = els.cat ? (els.cat.value === '__new' ? '' : els.cat.value.trim()) : lastCat(data.item);
       data.cat = cat && (st.kind === 'out' || st.kind === 'in') ? cat : undefined;
       return data;
@@ -451,7 +459,7 @@
       els.feeBox.addEventListener('click', (e) => { const b = e.target.closest('[data-fee]'); if (b) setFee(Number(b.dataset.fee)); });
       els.fee.addEventListener('input', markFee);
     }
-    return { st, setKind, setWallet, renderChips, read, setFee, setKeihi };
+    return { st, setKind, setWallet, renderChips, read, setFee, setKeihi, setPend };
   }
   function lastCat(item) {
     let c = '';
@@ -500,7 +508,7 @@
   };
 
   // 下の入力欄（すぐ入れられるように、いつも出しておく）
-  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount'), fee: $('qFee'), feeBox: $('qFeeBox'), keihi: $('qKeihi') }, { chipsHideOnMove: true });
+  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount'), fee: $('qFee'), feeBox: $('qFeeBox'), keihi: $('qKeihi'), pend: $('qPend') }, { chipsHideOnMove: true });
   const showQDate = () => {
     const v = $('qDate').value;
     const [, m, d] = v.split('-').map(Number);
@@ -515,10 +523,11 @@
     const data = quick.read(); if (!data) return;
     if (data.fee === undefined) delete data.fee;
     if (data.keihi === undefined) delete data.keihi;
+    if (data.pend === undefined) delete data.pend;
     if (data.cat === undefined) delete data.cat;
     // 同じ日・同じ項目・同じ口座／手持（経費かどうかも同じ）がもうあれば、前の行を消して今回の行に足す
     const same = (data.kind === 'out' || data.kind === 'in') && data.item
-      ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi)
+      ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi && !!e.pend === !!data.pend)
       : [];
     if (same.length) {
       data.amount += same.reduce((a, e) => a + e.amount, 0);
@@ -528,7 +537,7 @@
     db.entries.push({ id: ++db.seq, ...data });
     const [y, m] = data.date.split('-').map(Number); ym = { y, m };
     persist();
-    $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0); quick.setKeihi(false);
+    $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0); quick.setKeihi(false); quick.setPend(false);
     if (data.kind === 'atm' || data.kind === 'dep') quick.setKind('out'); else quick.renderChips();
     document.activeElement && document.activeElement.blur();
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
@@ -543,7 +552,7 @@
   });
 
   // 行をタップしたときの修正シート
-  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox'), keihi: $('fKeihi'), cat: $('fCat') }, { long: true });
+  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox'), keihi: $('fKeihi'), pend: $('fPend'), cat: $('fCat') }, { long: true });
   let editId = null;
   function openEditor(entry) {
     if (!entry) return;
@@ -556,6 +565,7 @@
     editor.setKind(entry.kind);
     editor.setFee(entry.fee || 0);
     editor.setKeihi(entry.keihi);
+    editor.setPend(entry.pend);
     closeSplit();
     $('sheetBg').hidden = false; $('editor').hidden = false;
   }
@@ -631,6 +641,7 @@
     const ent = db.entries.find((x) => x.id === editId);
     Object.assign(ent, data);
     if (ent.cat === undefined) delete ent.cat;
+    if (!ent.pend) delete ent.pend;
     persist(); render(); closeEditor(); toast('保存しました');
   });
   $('fDelete').addEventListener('click', () => {
