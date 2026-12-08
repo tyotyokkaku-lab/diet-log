@@ -345,3 +345,9 @@ body { position: fixed; inset: 0; }
 .catFix .name { font-size: 14px; word-break: break-all; }
 .catFix .name small { display: block; color: var(--muted); font-size: 12px; }
 .catFix select { width: 100%; min-height: 40px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); padding: 4px 6px; }
+
+/* 経費の勘定科目ごと：タップで中の項目 */
+.bars li.tap { cursor: pointer; }
+.bars li.tap .name::after { content: ' ›'; color: var(--muted); }
+.bars li.tap.open .name::after { content: ' ⌄'; }
+.bars li.kItem { font-size: 13px; color: var(--muted); padding: 2px 0 2px 1em; }
