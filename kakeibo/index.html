@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -104,6 +104,12 @@
         <tbody id="payRows"></tbody>
       </table>
       <div id="payExtra"></div>
+    </section>
+    <section class="card catFix" id="catFixCard" hidden>
+      <h2>経費に勘定科目を付ける</h2>
+      <p class="sub">勘定科目がまだない経費を、項目ごとにまとめました。項目の名前から、たぶんこれという勘定科目を選んであります。違うものは変えてから押してください（全部の年が対象です）。</p>
+      <ul id="catFixList"></ul>
+      <button type="button" id="catFixApply" class="primary">選んだ勘定科目を付ける</button>
     </section>
     <section class="card bulk">
       <h2>まとめて経費にする</h2>
@@ -289,6 +295,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=38"></script>
+  <script src="app.js?v=39"></script>
 </body>
 </html>
