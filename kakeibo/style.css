@@ -237,3 +237,27 @@ body { position: fixed; inset: 0; }
 .hiddenList { list-style: none; padding: 0; margin: 0; }
 .hiddenList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .card .hiddenList button { display: inline-block; width: auto; margin: 0; padding: 6px 14px; }
+
+/* ---- 経費 ---- */
+.keihiBtn { flex: 0 0 auto; padding: 7px 8px; font-size: 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--box); color: var(--muted); }
+.keihiBtn.on { background: #e8710a; border-color: #e8710a; color: #fff; font-weight: 700; }
+.keihiBtn[hidden] { display: none; }
+.keihiBtn.wide { display: block; width: 100%; margin: 0 0 8px; padding: 10px; font-size: 14px; }
+.kbadge { display: inline-block; font-size: 10px; line-height: 1; padding: 2px 3px; margin-right: 3px; border-radius: 4px; background: #e8710a; color: #fff; vertical-align: 2px; }
+
+/* ---- 申告 ---- */
+#view-tax h1 { margin: 0; }
+.kpis.two { grid-template-columns: 1fr 1fr; }
+.ytable, .klist { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ytable th { font-size: 12px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); padding: 4px; text-align: right; }
+.ytable td { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+.ytable th:first-child, .ytable td:first-child { text-align: left; width: 3.5em; }
+.ytable tfoot td { font-weight: 700; border-top: 2px solid var(--fg); border-bottom: 0; }
+.ytable tbody tr { cursor: pointer; }
+.klist td { padding: 6px 3px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.klist td:nth-child(1) { width: 3.2em; color: var(--muted); font-size: 12px; }
+.klist td:nth-child(2) { white-space: normal; }
+.klist td:nth-child(3) { width: 2.6em; font-size: 11px; color: var(--muted); }
+.klist td:nth-child(4) { text-align: right; width: 5.5em; }
+.wideBtn { display: block; width: 100%; margin: 12px 0 6px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--box); }
+.wideBtn[hidden] { display: none; }
