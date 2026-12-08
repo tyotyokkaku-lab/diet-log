@@ -282,3 +282,10 @@ body { position: fixed; inset: 0; }
 
 .liBtns { display: flex; gap: 6px; flex: 0 0 auto; }
 .card .liBtns button.danger { color: var(--minus); }
+
+/* 請求書と入金 */
+.ptable td:nth-child(3) { color: var(--muted); }
+.ptable td:nth-child(4) { font-size: 13px; white-space: nowrap; }
+.pOk { color: var(--in); font-weight: 600; }
+.pWarn { color: #e8710a; font-weight: 600; }
+.pNg { color: #d93025; font-weight: 600; }
