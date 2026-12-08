@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -29,6 +29,7 @@
       <button id="setupSave" class="primary" type="button">はじめる</button>
     </section>
 
+    <div class="listHead" id="listHead">
     <nav class="month">
       <button type="button" class="prev" aria-label="前の月">‹</button>
       <label class="monthPick"><h1 class="monthLabel"></h1><span class="caret">▾</span><input type="month" class="monthInput" aria-label="年と月を選ぶ"></label>
@@ -36,6 +37,7 @@
       <button type="button" class="next" aria-label="次の月">›</button>
     </nav>
     <p class="monthSum" id="monthSum"></p>
+    </div>
 
     <table class="sheet">
       <thead><tr><th>日</th><th>項目</th><th>金額</th><th>口座</th><th>手持</th><th>合計</th></tr></thead>
@@ -245,6 +247,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08t';
+  const APP_VERSION = '2026-12-08u';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -97,6 +97,7 @@
   function show(v) {
     view = v;
     document.querySelectorAll('main.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
+    $('scroller').classList.toggle('listOn', v === 'list');
     tabs.forEach((b) => b.classList.toggle('on', b.dataset.view === v));
     dock.classList.toggle('noform', v === 'set' || v === 'tax');
     render();
@@ -515,6 +516,11 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
   }
+
+  // 一覧の見出し（表の日・項目…）を、固定した年月のすぐ下に止める
+  const headObs = () => $('view-list').style.setProperty('--headH', $('listHead').offsetHeight + 'px');
+  if (window.ResizeObserver) new ResizeObserver(headObs).observe($('listHead'));
+  headObs();
 
   // ---------- 申告タブ ----------
   document.querySelector('.yprev').addEventListener('click', () => { year--; render(); });
