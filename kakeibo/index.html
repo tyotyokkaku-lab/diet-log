@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -159,6 +159,7 @@
     <div class="seg" id="walletSeg">
       <button type="button" data-wallet="bank">口座から</button>
       <button type="button" data-wallet="cash">手持から</button>
+      <button type="button" data-wallet="card">カードで</button>
     </div>
     <button type="button" class="keihiBtn wide" id="fKeihi">経費（確定申告で使う支出）</button>
     <p class="hint" id="kindHint"></p>
@@ -199,6 +200,7 @@
         <div class="seg mini" id="qWallet">
           <button type="button" data-wallet="bank">口座</button>
           <button type="button" data-wallet="cash">手持</button>
+          <button type="button" data-wallet="card">カード</button>
         </div>
         <button type="button" class="keihiBtn" id="qKeihi">経費</button>
       </div>
@@ -234,6 +236,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

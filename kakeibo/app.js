@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08r';
+  const APP_VERSION = '2026-12-08s';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -26,6 +26,8 @@
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ymd(new Date());
   const KIND_LABEL = { out: '支出', in: '収入', atm: '引出', dep: '預入' };
+  const WALLET_LABEL = { bank: '口座', cash: '手持', card: 'カード' };
+  const wl = (w) => WALLET_LABEL[w] || '口座';
 
   // 口座・手持の増減
   const delta = (e) => {
@@ -34,6 +36,7 @@
     if (e.kind === 'atm') return [-a - fee, a];
     if (e.kind === 'dep') return [a - fee, -a];
     const s = e.kind === 'in' ? a : -a;
+    if (e.wallet === 'card') return [0, 0]; // カード払いは残高から引かない
     return e.wallet === 'cash' ? [0, s] : [s, 0];
   };
 
@@ -114,7 +117,7 @@
     else if (r.kind === 'out') cls = r.amount < 0 ? 'amtIn' : '';
     else cls = 'amtMove';
     // 引出・預入は向き（口座→手持など）。手数料があるときは手数料を出す
-    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : '';
+    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : r.wallet === 'card' ? 'カード' : '';
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
@@ -157,7 +160,8 @@
       $('sumEnd').textContent = endRow ? `この月の終わり：口座 ${fmt(endRow.bank)} ／ 手持 ${fmt(endRow.cash)} ／ 合計 ${fmt(endRow.bank + endRow.cash)}` : '';
       const salM = inMonth.filter(isSalary).reduce((x, r) => x + r.amount, 0);
       const keiM = inMonth.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + r.amount, 0);
-      $('sumMore').textContent = `この月の給料 ${fmt(salM)}円 ／ 経費 ${fmt(keiM)}円`;
+      const cardM = inMonth.filter((r) => r.kind === 'out' && r.wallet === 'card').reduce((x, r) => x + r.amount, 0);
+      $('sumMore').textContent = `この月の給料 ${fmt(salM)}円 ／ 経費 ${fmt(keiM)}円` + (cardM ? ` ／ カード払い ${fmt(cardM)}円` : '');
       const group = (kind) => {
         const g = new Map();
         inMonth.filter((r) => r.kind === kind).forEach((r) => {
@@ -198,7 +202,7 @@
       $('keihiBars').innerHTML = list.length ? list.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
         <span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%"></span></span>
         <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
-      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${r.wallet === 'cash' ? '手持' : '口座'}</td><td>${fmt(r.amount)}</td></tr>`).join('');
+      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
     }
@@ -259,6 +263,7 @@
       if (opts.long) {
         walletBtn('bank').textContent = k === 'in' ? '口座に' : '口座から';
         walletBtn('cash').textContent = k === 'in' ? '手持に' : '手持から';
+        walletBtn('card').textContent = k === 'in' ? 'カードに' : 'カードで';
       }
       if (els.hint) els.hint.textContent = KIND_HINT[k];
       if (els.keihi) { els.keihi.hidden = k !== 'out'; if (k !== 'out') setKeihi(false); }
@@ -555,7 +560,7 @@
     let tot = 0;
     ledger().filter((r) => r.kind === 'out' && r.keihi && r.date.startsWith(year + '-')).forEach((r) => {
       tot += r.amount;
-      lines.push([r.date, q(r.item), r.wallet === 'cash' ? '手持' : '口座', r.amount].join(','));
+      lines.push([r.date, q(r.item), wl(r.wallet), r.amount].join(','));
     });
     lines.push(['合計', '', '', tot].join(','));
     shareCsv(lines, `経費_${year}年.csv`);
@@ -566,7 +571,7 @@
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
     const lines = [['日付', '種類', '口座/手持', '項目', '金額', '手数料', '経費', '口座', '手持', '合計'].join(',')];
     ledger().forEach((r) => lines.push([
-      r.date, KIND_LABEL[r.kind], r.kind === 'atm' || r.kind === 'dep' ? '' : r.wallet === 'cash' ? '手持' : '口座',
+      r.date, KIND_LABEL[r.kind], r.kind === 'atm' || r.kind === 'dep' ? '' : wl(r.wallet),
       q(r.item), r.amount, r.fee || '', r.keihi ? '経費' : '', r.bank, r.cash, r.bank + r.cash].join(',')));
     shareCsv(lines, `家計簿_${today()}.csv`);
   });
