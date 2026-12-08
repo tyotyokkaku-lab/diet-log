@@ -232,3 +232,8 @@ body { position: fixed; inset: 0; }
   border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); }
 .feeBox.wide { margin: 8px 0 8px 3.5em; }
 .chips[hidden] { display: none; }
+
+/* ---- 候補に出さない項目 ---- */
+.hiddenList { list-style: none; padding: 0; margin: 0; }
+.hiddenList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.card .hiddenList button { display: inline-block; width: auto; margin: 0; padding: 6px 14px; }

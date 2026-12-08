@@ -1,13 +1,13 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08l';
+  const APP_VERSION = '2026-12-08m';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
   // ---------- データ ----------
   // entries: { id, date:'YYYY-MM-DD', item, amount, kind:'out'|'in'|'atm'|'dep', wallet:'bank'|'cash' }
   //   out=支出 in=収入 atm=口座→手持 dep=手持→口座。並びは日付、同じ日は入れた順
-  const blank = () => ({ start: null, entries: [], seq: 0 });
+  const blank = () => ({ start: null, entries: [], seq: 0, hidden: [] });
   let db;
   try { db = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = blank(); }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
@@ -173,6 +173,10 @@
     }
 
     if (view === 'set') {
+      const hid = db.hidden || [];
+      $('hiddenList').innerHTML = hid.length
+        ? hid.map((h, i) => `<li><span>${esc(h)}</span><button type="button" data-i="${i}">戻す</button></li>`).join('')
+        : '<li class="sub">なし</li>';
       $('startBank').value = db.start ? db.start.bank : '';
       $('startCash').value = db.start ? db.start.cash : '';
     }
@@ -221,6 +225,7 @@
       db.entries.forEach((e) => { if (e.kind === st.kind && e.item) count.set(e.item, (count.get(e.item) || 0) + 1); });
       const defaults = st.kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ['給料'];
       defaults.forEach((d) => { if (!count.has(d)) count.set(d, 0); });
+      (db.hidden || []).forEach((h) => count.delete(h)); // 候補に出さない項目
       const list = [...count].sort((a, b) => b[1] - a[1]).slice(0, 20).map((x) => x[0]);
       const cur = els.item.value;
       els.chips.innerHTML = list.map((t) => `<button type="button" class="${t === cur ? 'on' : ''}">${esc(t)}</button>`).join('');
@@ -233,8 +238,24 @@
       if (!fromChip) return;
       fromChip = false; els.item.value = ''; renderChips();
     });
+    // 候補を長押し → 候補に出さないようにする（記録は消えない）
+    let pressT = null, pressXY = null, longPressed = false;
+    const cancelPress = () => { clearTimeout(pressT); pressT = null; };
+    els.chips.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      longPressed = false; pressXY = [e.clientX, e.clientY]; cancelPress();
+      pressT = setTimeout(() => {
+        pressT = null; longPressed = true;
+        hideItem(b.textContent);
+      }, 600);
+    });
+    els.chips.addEventListener('pointermove', (e) => {
+      if (pressT && pressXY && Math.hypot(e.clientX - pressXY[0], e.clientY - pressXY[1]) > 10) cancelPress();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((n) => els.chips.addEventListener(n, cancelPress));
     els.chips.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
+      if (longPressed) { longPressed = false; return; }
       els.item.value = b.textContent; fromChip = true;
       let lastSame = null;
       db.entries.forEach((x) => { if (x.item === b.textContent && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
@@ -273,6 +294,12 @@
       els.fee.addEventListener('input', markFee);
     }
     return { st, setKind, setWallet, renderChips, read, setFee };
+  }
+  function hideItem(name) {
+    if (!confirm(`「${name}」を候補に出さないようにしますか？\n（これまでの記録は消えません。設定から戻せます）`)) return;
+    db.hidden = [...new Set([...(db.hidden || []), name])];
+    persist(); quick.renderChips(); editor.renderChips(); render();
+    toast('候補から外しました');
   }
   const KIND_HINT = {
     out: '', in: '',
@@ -382,6 +409,12 @@
       if (!e.target.closest('#scroller, #qChips, #editor')) e.preventDefault();
     }, { passive: false });
   }
+
+  $('hiddenList').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    db.hidden.splice(Number(b.dataset.i), 1);
+    persist(); quick.renderChips(); render(); toast('候補に戻しました');
+  });
 
   // ---------- 書き出し・引っ越し ----------
   $('exportCsv').addEventListener('click', async () => {
