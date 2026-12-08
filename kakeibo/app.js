@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08v';
+  const APP_VERSION = '2026-12-08w';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -112,6 +112,44 @@
 
   // ---------- 描画 ----------
   // 1行（日・項目・金額・口座・手持・合計）
+  // ---------- 祝日（日本）：土曜は青、日曜・祝日は赤 ----------
+  const holCache = {};
+  function holidays(y) {
+    if (holCache[y]) return holCache[y];
+    const set = new Set(), k = (m, d) => `${m}-${d}`;
+    const nthMon = (m, n) => { const w = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - w) % 7) + (n - 1) * 7; };
+    const fixed = [[1, 1], [2, 11], [4, 29], [5, 3], [5, 4], [5, 5], [8, 11], [11, 3], [11, 23]];
+    if (y >= 2020) fixed.push([2, 23]); else if (y >= 1989 && y <= 2018) fixed.push([12, 23]);
+    fixed.forEach(([m, d]) => set.add(k(m, d)));
+    if (y === 2019) { set.add(k(5, 1)); set.add(k(10, 22)); }
+    set.add(k(1, nthMon(1, 2)));   // 成人の日
+    set.add(k(9, nthMon(9, 3)));   // 敬老の日
+    if (y === 2020) { set.add(k(7, 23)); set.add(k(7, 24)); set.delete(k(10, nthMon(10, 2))); set.delete(k(8, 11)); set.add(k(8, 10)); }
+    else if (y === 2021) { set.add(k(7, 22)); set.add(k(7, 23)); set.delete(k(8, 11)); set.add(k(8, 8)); }
+    else { set.add(k(7, nthMon(7, 3))); set.add(k(10, nthMon(10, 2))); } // 海の日・スポーツの日
+    if (y === 2021) set.delete(k(7, nthMon(7, 3)));
+    const sp = Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+    const au = Math.floor(23.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+    set.add(k(3, sp)); set.add(k(9, au));
+    // 国民の休日（祝日にはさまれた平日）
+    for (let d = new Date(y, 0, 2); d.getFullYear() === y; d.setDate(d.getDate() + 1)) {
+      const p = new Date(d), n = new Date(d); p.setDate(p.getDate() - 1); n.setDate(n.getDate() + 1);
+      if (d.getDay() !== 0 && !set.has(k(d.getMonth() + 1, d.getDate())) && set.has(k(p.getMonth() + 1, p.getDate())) && set.has(k(n.getMonth() + 1, n.getDate()))) set.add(k(d.getMonth() + 1, d.getDate()));
+    }
+    // 振替休日（日曜の祝日の次の、祝日でない日）
+    [...set].forEach((t) => {
+      const [m, d] = t.split('-').map(Number), dt = new Date(y, m - 1, d);
+      if (dt.getDay() !== 0) return;
+      do dt.setDate(dt.getDate() + 1); while (set.has(k(dt.getMonth() + 1, dt.getDate())));
+      if (dt.getFullYear() === y) set.add(k(dt.getMonth() + 1, dt.getDate()));
+    });
+    return (holCache[y] = set);
+  }
+  const dayClass = (date) => {
+    const y = +date.slice(0, 4), m = +date.slice(5, 7), d = +date.slice(8), w = new Date(y, m - 1, d).getDay();
+    return w === 0 || holidays(y).has(`${m}-${d}`) ? 'dSun' : w === 6 ? 'dSat' : '';
+  };
+
   function rowHTML(r, dayText, trClass) {
     let cls = '';
     if (r.kind === 'in') cls = 'amtIn';
@@ -122,7 +160,7 @@
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
-      <td>${dayText}</td>
+      <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
       <td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(r.item || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
       <td class="${cls} ${sm(r.amount)}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
   }
@@ -203,7 +241,7 @@
       $('keihiBars').innerHTML = list.length ? list.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
         <span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%"></span></span>
         <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
-      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
+      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
       renderPay(rows);
