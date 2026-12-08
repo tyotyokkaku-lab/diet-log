@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08u';
+  const APP_VERSION = '2026-12-08v';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -417,9 +417,75 @@
     editor.setKind(entry.kind);
     editor.setFee(entry.fee || 0);
     editor.setKeihi(entry.keihi);
+    closeSplit();
     $('sheetBg').hidden = false; $('editor').hidden = false;
   }
   function closeEditor() { $('sheetBg').hidden = true; $('editor').hidden = true; }
+
+  // ---------- 1つの記録をいくつかに分ける（例：給料 61,400 → 給料 12,000／井上商事 給料 40,000／ガス車 9,400） ----------
+  let splitTotal = 0;
+  const splitInputs = () => [...$('splitRows').querySelectorAll('.splitRow')];
+  function closeSplit() { $('splitBox').hidden = true; $('fSplit').hidden = false; }
+  function splitRowHTML(item, amount, first) {
+    return `<div class="splitRow"><input class="it" type="text" placeholder="項目" value="${esc(item)}">`
+      + `<input class="am" type="text" inputmode="numeric" placeholder="金額" value="${amount === '' ? '' : esc(String(amount))}"${first ? ' readonly' : ''}>`
+      + (first ? '<button type="button" disabled></button>' : '<button type="button" class="del" aria-label="この行を消す">×</button>') + '</div>';
+  }
+  function splitCalc() {
+    const rows = splitInputs();
+    let rest = splitTotal, bad = false;
+    rows.slice(1).forEach((row) => {
+      const v = row.querySelector('.am').value.trim();
+      const n = toNum(v);
+      if (v && !Number.isFinite(n)) bad = true; else if (v) rest -= n;
+    });
+    rows[0].querySelector('.am').value = fmt(rest);
+    const filled = rows.slice(1).filter((row) => row.querySelector('.am').value.trim()).length;
+    $('splitMsg').textContent = bad ? '金額は数字で入れてください' : !filled ? '2行目に分けたい項目と金額を入れてください' : `${filled + 1}つに分けます`;
+    $('splitSave').disabled = bad || !filled;
+  }
+  $('fSplit').addEventListener('click', () => {
+    const kind = db.entries.find((x) => x.id === editId)?.kind;
+    if (kind === 'atm' || kind === 'dep') { toast('引出・預入は分けられません'); return; }
+    splitTotal = toNum($('fAmount').value);
+    if (!Number.isFinite(splitTotal)) { toast('金額を入れてください'); return; }
+    $('splitTotal').textContent = fmt(splitTotal);
+    $('splitRows').innerHTML = splitRowHTML($('fItem').value.trim(), splitTotal, true) + splitRowHTML('', '', false);
+    $('splitBox').hidden = false; $('fSplit').hidden = true;
+    splitCalc();
+    splitInputs()[1].querySelector('.it').focus();
+  });
+  $('splitAdd').addEventListener('click', () => {
+    $('splitRows').insertAdjacentHTML('beforeend', splitRowHTML('', '', false));
+    splitCalc();
+    splitInputs().at(-1).querySelector('.it').focus();
+  });
+  $('splitRows').addEventListener('input', splitCalc);
+  $('splitRows').addEventListener('click', (e) => {
+    const b = e.target.closest('button.del'); if (!b) return;
+    b.closest('.splitRow').remove(); splitCalc();
+  });
+  $('splitCancel').addEventListener('click', closeSplit);
+  $('splitSave').addEventListener('click', () => {
+    const data = editor.read(); if (!data) return;
+    const parts = splitInputs().map((row, i) => ({
+      item: row.querySelector('.it').value.trim(),
+      amount: toNum(row.querySelector('.am').value),
+    })).filter((x, i) => i === 0 || Number.isFinite(x.amount));
+    if (parts.some((x) => !Number.isFinite(x.amount))) { toast('金額を確かめてください'); return; }
+    const orig = db.entries.find((x) => x.id === editId);
+    // 1つ目は元の記録をそのまま直す。2つ目からは元のすぐ後ろに並ぶように、少しだけ大きい番号にする
+    Object.assign(orig, data, { item: parts[0].item, amount: parts[0].amount });
+    const used = new Set(db.entries.map((x) => x.id));
+    let step = 0;
+    parts.slice(1).forEach((p) => {
+      let id; do { step += 1; id = Math.round((editId + step / 1000) * 1000) / 1000; } while (used.has(id));
+      used.add(id);
+      const { keihi, ...rest } = data;
+      db.entries.push({ ...rest, ...(orig.src ? { src: orig.src } : {}), id, item: p.item, amount: p.amount });
+    });
+    persist(); render(); closeEditor(); toast(`${parts.length}つに分けました`);
+  });
   $('editor').addEventListener('submit', (e) => {
     e.preventDefault();
     const data = editor.read(); if (!data) return;
