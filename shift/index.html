@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
-  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
   <title>ふたりのシフト</title>
   <meta name="theme-color" content="#d9577f">
   <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +13,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-07d">
+  <link rel="stylesheet" href="style.css?v=2026-12-08a">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -102,7 +103,7 @@
         </div>
         <div id="syncOn" hidden>
           <p><span class="sync-state" id="syncState"></span></p>
-          <p class="hint">合言葉：<code id="syncRoom"></code></p>
+          <p class="hint">合言葉：<code id="syncRoom" data-copy></code></p>
           <div class="stack">
             <button type="button" id="syncInvite">合言葉を相手に送る</button>
             <button type="button" class="danger" id="syncStop">同期をやめる</button>
@@ -204,6 +205,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-07d"></script>
+  <script type="module" src="app.js?v=2026-12-08a"></script>
 </body>
 </html>

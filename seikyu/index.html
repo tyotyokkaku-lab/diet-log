@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+<style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+<script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
 <title>請求書作成</title>
 <meta name="theme-color" content="#f2f2f7">
 <link rel="manifest" href="manifest.webmanifest">
@@ -12,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="請求書作成">
-<link rel="stylesheet" href="style.css?v=1.8.3">
+<link rel="stylesheet" href="style.css?v=1.8.4">
 </head>
 <body>
 
@@ -153,6 +154,6 @@
   <button type="button" class="zclose" id="zclose" aria-label="閉じる">✕</button>
   <p class="zhint">2本指で拡大・ダブルタップで拡大／戻す</p>
 </div>
-<script src="app.js?v=1.8.3"></script>
+<script src="app.js?v=1.8.4"></script>
 </body>
 </html>
