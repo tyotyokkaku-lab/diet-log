@@ -333,4 +333,8 @@ body { position: fixed; inset: 0; }
 
 /* 項目の右に勘定科目 */
 .field.catRow { grid-template-columns: 3em 1fr 8.5em; }
-.field.catRow input { min-width: 0; }
+.field.catRow input, .field.catRow select { min-width: 0; }
+.field.catRow select {
+  width: 100%; min-height: 46px; padding: 8px 6px; font-size: 16px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); -webkit-appearance: none; appearance: none;
+}
