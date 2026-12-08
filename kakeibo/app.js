@@ -1,13 +1,13 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08n';
+  const APP_VERSION = '2026-12-08o';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
   // ---------- データ ----------
   // entries: { id, date:'YYYY-MM-DD', item, amount, kind:'out'|'in'|'atm'|'dep', wallet:'bank'|'cash' }
   //   out=支出 in=収入 atm=口座→手持 dep=手持→口座。並びは日付、同じ日は入れた順
-  const blank = () => ({ start: null, entries: [], seq: 0, hidden: [] });
+  const blank = () => ({ start: null, entries: [], seq: 0, hidden: [], custom: { out: [], in: [] } });
   let db;
   try { db = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = blank(); }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
@@ -203,6 +203,10 @@
     }
 
     if (view === 'set') {
+      const custom = (db.custom && db.custom[candKind]) || [];
+      document.querySelectorAll('#candKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === candKind));
+      $('candList').innerHTML = candidates(candKind).map((c) =>
+        `<li><span>${custom.includes(c) ? '<b class="star">★</b>' : ''}${esc(c)}</span><button type="button" data-hide="${esc(c)}">外す</button></li>`).join('') || '<li class="sub">なし</li>';
       const hid = db.hidden || [];
       $('hiddenList').innerHTML = hid.length
         ? hid.map((h, i) => `<li><span>${esc(h)}</span><button type="button" data-i="${i}">戻す</button></li>`).join('')
@@ -223,6 +227,19 @@
 
   // ---------- 入力欄（下にいつも出ている入力欄と、行をタップしたときの修正シート） ----------
   // 同じ部品を2か所で使う。els: kind, wallet, date, item, chips, amount, hint
+  // 候補の項目：自分で追加したもの（先頭）→ よく使う順。候補に出さないものは除く
+  function candidates(kind) {
+    const custom = (db.custom && db.custom[kind]) || [];
+    const count = new Map();
+    db.entries.forEach((e) => { if (e.kind === kind && e.item) count.set(e.item, (count.get(e.item) || 0) + 1); });
+    const defaults = kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ['給料'];
+    defaults.forEach((d) => { if (!count.has(d)) count.set(d, 0); });
+    const hidden = new Set(db.hidden || []);
+    custom.forEach((c) => count.delete(c));
+    hidden.forEach((h) => count.delete(h));
+    const freq = [...count].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    return [...custom.filter((c) => !hidden.has(c)), ...freq].slice(0, 20);
+  }
   function makeForm(els, opts = {}) {
     const st = { kind: 'out', wallet: 'bank', keihi: false };
     // 経費のマーク（支出のときだけ）
@@ -258,12 +275,7 @@
     // よく使う項目（その種類で多い順）。押すと前回と同じ「口座／手持」になる
     function renderChips() {
       if (st.kind === 'atm' || st.kind === 'dep') { els.chips.innerHTML = ''; return; }
-      const count = new Map();
-      db.entries.forEach((e) => { if (e.kind === st.kind && e.item) count.set(e.item, (count.get(e.item) || 0) + 1); });
-      const defaults = st.kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ['給料'];
-      defaults.forEach((d) => { if (!count.has(d)) count.set(d, 0); });
-      (db.hidden || []).forEach((h) => count.delete(h)); // 候補に出さない項目
-      const list = [...count].sort((a, b) => b[1] - a[1]).slice(0, 20).map((x) => x[0]);
+      const list = candidates(st.kind);
       const cur = els.item.value;
       els.chips.innerHTML = list.map((t) => `<button type="button" class="${t === cur ? 'on' : ''}">${esc(t)}</button>`).join('');
     }
@@ -335,7 +347,13 @@
   }
   function hideItem(name) {
     if (!confirm(`「${name}」を候補に出さないようにしますか？\n（これまでの記録は消えません。設定から戻せます）`)) return;
-    db.hidden = [...new Set([...(db.hidden || []), name])];
+    const custom = db.custom || { out: [], in: [] };
+    const wasCustom = ['out', 'in'].some((k) => (custom[k] || []).includes(name));
+    ['out', 'in'].forEach((k) => { custom[k] = (custom[k] || []).filter((c) => c !== name); });
+    db.custom = custom;
+    // 自分で追加しただけの項目（記録がない）は、外したら消すだけ
+    const used = db.entries.some((e) => e.item === name);
+    if (!wasCustom || used) db.hidden = [...new Set([...(db.hidden || []), name])];
     persist(); quick.renderChips(); editor.renderChips(); render();
     toast('候補から外しました');
   }
@@ -449,6 +467,20 @@
       if (!e.target.closest('#scroller, #qChips, #editor')) e.preventDefault();
     }, { passive: false });
   }
+
+  // 設定：候補の項目（支出／収入）を見る・外す・自分で追加する
+  let candKind = 'out';
+  $('candKind').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) { candKind = b.dataset.k; render(); } });
+  $('candList').addEventListener('click', (e) => { const b = e.target.closest('button[data-hide]'); if (b) hideItem(b.dataset.hide); });
+  $('candAdd').addEventListener('click', () => {
+    const name = $('candName').value.trim();
+    if (!name) { toast('項目の名前を入れてください'); return; }
+    db.custom = db.custom || { out: [], in: [] };
+    db.custom[candKind] = [name, ...(db.custom[candKind] || []).filter((c) => c !== name)];
+    db.hidden = (db.hidden || []).filter((h) => h !== name);
+    persist(); $('candName').value = ''; quick.renderChips(); render();
+    toast(`「${name}」を候補に追加しました`);
+  });
 
   $('hiddenList').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-i]'); if (!b) return;

@@ -261,3 +261,14 @@ body { position: fixed; inset: 0; }
 .klist td:nth-child(4) { text-align: right; width: 5.5em; }
 .wideBtn { display: block; width: 100%; margin: 12px 0 6px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--box); }
 .wideBtn[hidden] { display: none; }
+
+/* ---- 候補の項目 ---- */
+.candAddRow { display: flex; gap: 8px; margin: 8px 0; }
+.candAddRow input { flex: 1; min-width: 0; height: 44px; padding: 6px 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); }
+.card .candAddRow button { display: inline-block; width: auto; margin: 0; padding: 0 18px; }
+.star { color: #e8a10a; margin-right: 4px; font-weight: 400; }
+.card .seg { margin: 8px 0; }
+.card .seg button { flex: 1; width: auto; margin: 0; padding: 9px 4px; border: 0; border-radius: 0; background: var(--box); }
+.card .seg button + button { border-left: 1px solid var(--line); }
+.card .seg button.on { background: var(--accent); color: #fff; font-weight: 700; }
+.card h2 + .sub { margin-top: -4px; }

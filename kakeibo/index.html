@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -100,6 +100,16 @@
       <label class="field"><span>手持</span><input id="startCash" type="text" inputmode="numeric"><i>円</i></label>
       <button id="startSave" class="primary" type="button">保存する</button>
     </section>
+    <section class="card">
+      <h2>候補の項目</h2>
+      <p class="sub">入力欄に出る候補です。よく使うものを追加すると先頭（★）に出ます。「外す」か、入力欄の候補を長押しすると候補に出なくなります（記録は消えません）。</p>
+      <div class="seg" id="candKind"><button type="button" data-k="out">支出</button><button type="button" data-k="in">収入</button></div>
+      <div class="candAddRow"><input id="candName" type="text" placeholder="追加する項目（例：駐車場）"><button id="candAdd" type="button" class="primary">追加</button></div>
+      <ul class="hiddenList" id="candList"></ul>
+      <h2>候補に出さない項目</h2>
+      <p class="sub">「戻す」と、また候補に出ます。</p>
+      <ul class="hiddenList" id="hiddenList"></ul>
+    </section>
     <section class="card" id="importCard">
       <h2>Excelの記録を取り込む</h2>
       <p class="sub">「日付・項目・金額・口座・手持・合計」の並びの家計簿を読み込みます。支出か収入か、口座か手持か、引き出し・預け入れかは、口座・手持の残高の増え方から自動で判断します。</p>
@@ -113,11 +123,6 @@
       <label class="field wide"><span>最後の行の年</span><input id="xlYear" type="text" inputmode="numeric"><i>年</i></label>
       <p class="sub">日付に年が入っていないときは、最後の行をこの年として、さかのぼって年を決めます（12月→1月で年が変わる）。</p>
       <div id="xlPreview" hidden></div>
-    </section>
-    <section class="card">
-      <h2>候補に出さない項目</h2>
-      <p class="sub">入力欄の候補のボタンを長押しすると、候補に出さないようにできます。ここで「戻す」と、また候補に出ます。</p>
-      <ul class="hiddenList" id="hiddenList"></ul>
     </section>
     <section class="card">
       <h2>書き出し・引っ越し</h2>
@@ -217,6 +222,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
