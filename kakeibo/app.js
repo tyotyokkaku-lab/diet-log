@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08z';
+  const APP_VERSION = '2026-12-09a';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -234,6 +234,14 @@
       $('yRows').innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
         `<tr data-m="${m}"><td>${m}月</td><td>${mK[m] ? fmt(mK[m]) : '–'}</td><td>${mS[m] ? fmt(mS[m]) : '–'}</td></tr>`).join('');
       $('yFoot').innerHTML = `<tr><td>合計</td><td>${fmt(totK)}</td><td>${fmt(totS)}</td></tr>`;
+      {
+        const gs = new Map();
+        inYear.filter(isSalary).forEach((r) => { gs.set(r.item, (gs.get(r.item) || 0) + r.amount); });
+        const ls = [...gs].sort((a, b) => b[1] - a[1]), mx = Math.max(1, ...ls.map((x) => x[1]));
+        $('salaryBars').innerHTML = ls.length ? ls.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
+          <span class="track"><span class="fill" style="width:${Math.max(0, v / mx * 100)}%"></span></span>
+          <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">なし</li>';
+      }
       const g = new Map();
       kRows.forEach((r) => { const k = r.item || '支出'; g.set(k, (g.get(k) || 0) + r.amount); });
       const list = [...g].sort((a, b) => b[1] - a[1]);
