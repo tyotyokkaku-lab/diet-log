@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -119,7 +119,7 @@
       <div class="candAddRow"><input id="candName" type="text" placeholder="追加する項目（例：駐車場）"><button id="candAdd" type="button" class="primary">追加</button></div>
       <ul class="hiddenList" id="candList"></ul>
       <h2>候補に出さない項目</h2>
-      <p class="sub">「戻す」と、また候補に出ます。</p>
+      <p class="sub">「戻す」と、また候補に出ます。「消す」と、この一覧からも消えます（候補にはもう出ません）。</p>
       <ul class="hiddenList" id="hiddenList"></ul>
     </section>
     <section class="card" id="importCard">
@@ -234,6 +234,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>
