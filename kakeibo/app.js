@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09a';
+  const APP_VERSION = '2026-12-09b';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -291,7 +291,10 @@
     const hidden = new Set([...(db.hidden || []), ...(db.erased || [])]);
     custom.forEach((c) => count.delete(c));
     hidden.forEach((h) => count.delete(h));
-    const freq = [...count].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    let freq = [...count].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+    // 一度でも外したら、そのときの候補で固定する（外しても次の項目を足さない）
+    const fixed = db.fixed && db.fixed[kind];
+    if (fixed) freq = fixed.filter((x) => count.has(x));
     return [...custom.filter((c) => !hidden.has(c)), ...freq].slice(0, 20);
   }
   function makeForm(els, opts = {}) {
@@ -402,6 +405,12 @@
   }
   function hideItem(name) {
     if (!confirm(`「${name}」を候補に出さないようにしますか？\n（これまでの記録は消えません。設定から戻せます）`)) return;
+    db.fixed = db.fixed || {};
+    ['out', 'in'].forEach((k) => {
+      if (db.fixed[k]) return;
+      const cu = (db.custom && db.custom[k]) || [];
+      db.fixed[k] = candidates(k).filter((x) => !cu.includes(x));
+    });
     const custom = db.custom || { out: [], in: [] };
     const wasCustom = ['out', 'in'].some((k) => (custom[k] || []).includes(name));
     ['out', 'in'].forEach((k) => { custom[k] = (custom[k] || []).filter((c) => c !== name); });
@@ -615,7 +624,11 @@
       return;
     }
     const b = e.target.closest('button[data-i]'); if (!b) return;
-    db.hidden.splice(Number(b.dataset.i), 1);
+    const back = db.hidden.splice(Number(b.dataset.i), 1)[0];
+    // 戻した項目は、固定した候補の最後に足す
+    if (db.fixed) ['out', 'in'].forEach((k) => {
+      if (db.fixed[k] && !db.fixed[k].includes(back) && db.entries.some((x) => x.kind === k && x.item === back)) db.fixed[k].push(back);
+    });
     persist(); quick.renderChips(); render(); toast('候補に戻しました');
   });
 
