@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09g';
+  const APP_VERSION = '2026-12-09h';
   const KEY = 'kakeibo.v1';
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
@@ -889,13 +889,20 @@
     $('cdRows').innerHTML = ok.map((e) => {
       const dup = have.get(key(e)) > 0;
       if (dup) have.set(key(e), have.get(key(e)) - 1); else cdNew.push(e);
-      return `<tr><td>${+e.date.slice(5, 7)}/${+e.date.slice(8)}</td><td>${esc(e.item)}</td><td>${dup ? '済' : e.keihi ? '経費' : ''}</td><td>${fmt(e.amount)}</td></tr>`;
+      return `<tr${dup ? '' : ` data-n="${cdNew.length - 1}"`}><td>${+e.date.slice(5, 7)}/${+e.date.slice(8)}</td><td>${esc(e.item)}</td><td>${dup ? '済' : e.keihi ? '経費' : ''}</td><td>${fmt(e.amount)}</td></tr>`;
     }).join('');
     $('cdInfo').textContent = `追加するのは ${cdNew.length}件、合計 ${fmt(cdNew.reduce((a, e) => a + e.amount, 0))}円`
       + (ok.length > cdNew.length ? `。「済」の${ok.length - cdNew.length}件はもう記録があるので追加しません` : '')
       + (bad.length ? `。読めなかった行：${bad.join(' ／ ')}` : '');
     $('cdAdd').disabled = !cdNew.length;
     $('cdPreview').hidden = false;
+  });
+  // 確認の表の行を押すと「経費」を付ける・外す
+  $('cdRows').addEventListener('click', (ev) => {
+    const tr = ev.target.closest('tr[data-n]'); if (!tr) return;
+    const e = cdNew[Number(tr.dataset.n)]; if (!e) return;
+    if (e.keihi) delete e.keihi; else e.keihi = true;
+    tr.cells[2].textContent = e.keihi ? '経費' : '';
   });
   $('cdAdd').addEventListener('click', () => {
     if (!cdNew.length) return;
