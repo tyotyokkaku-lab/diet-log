@@ -325,3 +325,8 @@ body { position: fixed; inset: 0; }
 .stable th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
 .stable td { font-size: 13px; }
 .stable tbody tr { cursor: pointer; }
+
+.stable td.tap { color: var(--accent); text-decoration: underline dotted; }
+.salDetail { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--out); }
+.salDetail[hidden] { display: none; }
+.salDetail h3 { font-size: 14px; margin: 0 0 4px; }

@@ -1,7 +1,8 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09d';
+  const APP_VERSION = '2026-12-09e';
   const KEY = 'kakeibo.v1';
+  let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
 
   // ---------- データ ----------
@@ -243,6 +244,7 @@
           <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">なし</li>';
         // 月ごと × 項目ごと（多い順に3つまで。4つ以上は3つ目から「その他」）
         const st = $('salaryTable');
+        $('salaryDetail').hidden = true;
         st.hidden = !ls.length;
         if (ls.length) {
           const names = ls.map((x) => x[0]);
@@ -253,8 +255,9 @@
           const label = (c) => esc(c.replace(/\s*給料$/, '') || c);
           st.tHead.innerHTML = `<tr><th>月</th>${cols.map((c) => `<th>${label(c)}</th>`).join('')}</tr>`;
           st.tBodies[0].innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
-            `<tr data-m="${m}"><td>${m}月</td>${cols.map((c) => `<td>${cell[c][m] ? fmt(cell[c][m]) : '–'}</td>`).join('')}</tr>`).join('');
-          st.tFoot.innerHTML = `<tr><td>合計</td>${cols.map((c) => `<td>${fmt(cell[c].reduce((a, b) => a + b, 0))}</td>`).join('')}</tr>`;
+            `<tr data-m="${m}"><td>${m}月</td>${cols.map((c, ci) => `<td${cell[c][m] ? ` class="tap" data-c="${ci}"` : ''}>${cell[c][m] ? fmt(cell[c][m]) : '–'}</td>`).join('')}</tr>`).join('');
+          st.tFoot.innerHTML = `<tr><td>合計</td>${cols.map((c, ci) => `<td class="tap" data-c="${ci}" data-all="1">${fmt(cell[c].reduce((a, b) => a + b, 0))}</td>`).join('')}</tr>`;
+          salCtx = { rows: inYear.filter(isSalary), cols, col };
         }
       }
       const g = new Map();
@@ -716,10 +719,24 @@
   $('keihiList').addEventListener('click', rowTap);
   $('payRows').addEventListener('click', rowTap);
   $('payExtra').addEventListener('click', rowTap);
+  // 給料の月ごと：金額をタップすると、その入金の日付と金額を下に出す。月の名前をタップするとその月の一覧へ
   $('salaryTable').addEventListener('click', (e) => {
+    const td = e.target.closest('td.tap');
+    if (td && salCtx) {
+      const c = salCtx.cols[Number(td.dataset.c)];
+      const all = !!td.dataset.all, tr = td.closest('tr[data-m]'), m = tr ? Number(tr.dataset.m) : 0;
+      const list = salCtx.rows.filter((r) => salCtx.col(r.item) === c && (all || +r.date.slice(5, 7) === m));
+      const box = $('salaryDetail');
+      box.innerHTML = `<h3>${all ? `${year}年` : `${m}月`}の「${esc(c)}」</h3><table class="klist"><tbody>${list.map((r) =>
+        `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('')}</tbody></table>`;
+      box.hidden = false;
+      box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
     const tr = e.target.closest('tr[data-m]'); if (!tr) return;
     ym = { y: year, m: Number(tr.dataset.m) }; show('list');
   });
+  $('salaryDetail').addEventListener('click', rowTap);
   $('yRows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-m]'); if (!tr) return;
     ym = { y: year, m: Number(tr.dataset.m) }; show('list');
