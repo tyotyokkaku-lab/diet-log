@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08m';
+  const APP_VERSION = '2026-12-08n';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -53,6 +53,8 @@
   const now = new Date();
   let ym = { y: now.getFullYear(), m: now.getMonth() + 1 };
   const ymKey = () => `${ym.y}-${pad(ym.m)}`;
+  let year = now.getFullYear(); // 申告タブの年
+  const isSalary = (r) => r.kind === 'in' && /給料|給与|賞与|ボーナス/.test(r.item || '');
   const moveMonth = (d) => {
     let m = ym.m + d, y = ym.y;
     if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
@@ -83,7 +85,9 @@
     if (sx === null) return;
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     sx = null;
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) moveMonth(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (view === 'tax') { year += dx < 0 ? 1 : -1; render(); } else moveMonth(dx < 0 ? 1 : -1);
+    }
   });
 
   const tabs = document.querySelectorAll('.tabbar button');
@@ -91,7 +95,7 @@
     view = v;
     document.querySelectorAll('main.view').forEach((el) => { el.hidden = el.id !== 'view-' + v; });
     tabs.forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-    dock.classList.toggle('noform', v === 'set');
+    dock.classList.toggle('noform', v === 'set' || v === 'tax');
     render();
     if (v === 'list') scrollEnd(); else $('scroller').scrollTop = 0;
   }
@@ -115,7 +119,7 @@
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
       <td>${dayText}</td>
-      <td>${esc(r.item || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
+      <td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(r.item || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
       <td class="${cls} ${sm(r.amount)}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
   }
   function render() {
@@ -151,6 +155,9 @@
       setNum($('sumOut'), out); setNum($('sumIn'), inc); setNum($('sumNet'), inc - out);
       const endRow = inMonth[inMonth.length - 1];
       $('sumEnd').textContent = endRow ? `この月の終わり：口座 ${fmt(endRow.bank)} ／ 手持 ${fmt(endRow.cash)} ／ 合計 ${fmt(endRow.bank + endRow.cash)}` : '';
+      const salM = inMonth.filter(isSalary).reduce((x, r) => x + r.amount, 0);
+      const keiM = inMonth.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + r.amount, 0);
+      $('sumMore').textContent = `この月の給料 ${fmt(salM)}円 ／ 経費 ${fmt(keiM)}円`;
       const group = (kind) => {
         const g = new Map();
         inMonth.filter((r) => r.kind === kind).forEach((r) => {
@@ -170,6 +177,29 @@
       };
       bars(group('out'), $('bars'));
       bars(group('in'), $('barsIn'));
+    }
+
+    if (view === 'tax') {
+      $('yearLabel').textContent = `${year}年`;
+      const inYear = rows.filter((r) => r.date.startsWith(year + '-'));
+      const kRows = inYear.filter((r) => r.kind === 'out' && r.keihi);
+      const mK = Array(13).fill(0), mS = Array(13).fill(0);
+      kRows.forEach((r) => { mK[+r.date.slice(5, 7)] += r.amount; });
+      inYear.filter(isSalary).forEach((r) => { mS[+r.date.slice(5, 7)] += r.amount; });
+      const totK = mK.reduce((a, b) => a + b, 0), totS = mS.reduce((a, b) => a + b, 0);
+      setNum($('taxKeihi'), totK); setNum($('taxSalary'), totS);
+      $('yRows').innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
+        `<tr data-m="${m}"><td>${m}月</td><td>${mK[m] ? fmt(mK[m]) : '–'}</td><td>${mS[m] ? fmt(mS[m]) : '–'}</td></tr>`).join('');
+      $('yFoot').innerHTML = `<tr><td>合計</td><td>${fmt(totK)}</td><td>${fmt(totS)}</td></tr>`;
+      const g = new Map();
+      kRows.forEach((r) => { const k = r.item || '支出'; g.set(k, (g.get(k) || 0) + r.amount); });
+      const list = [...g].sort((a, b) => b[1] - a[1]);
+      const max = Math.max(1, ...list.map((x) => x[1]));
+      $('keihiBars').innerHTML = list.length ? list.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
+        <span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%"></span></span>
+        <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
+      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${r.wallet === 'cash' ? '手持' : '口座'}</td><td>${fmt(r.amount)}</td></tr>`).join('');
+      $('keihiCsv').hidden = !kRows.length;
     }
 
     if (view === 'set') {
@@ -194,7 +224,13 @@
   // ---------- 入力欄（下にいつも出ている入力欄と、行をタップしたときの修正シート） ----------
   // 同じ部品を2か所で使う。els: kind, wallet, date, item, chips, amount, hint
   function makeForm(els, opts = {}) {
-    const st = { kind: 'out', wallet: 'bank' };
+    const st = { kind: 'out', wallet: 'bank', keihi: false };
+    // 経費のマーク（支出のときだけ）
+    function setKeihi(v) {
+      st.keihi = !!v;
+      if (els.keihi) { els.keihi.classList.toggle('on', st.keihi); els.keihi.setAttribute('aria-pressed', st.keihi); }
+    }
+    if (els.keihi) els.keihi.addEventListener('click', () => { if (st.kind === 'out') setKeihi(!st.keihi); });
     const walletBtn = (w) => els.wallet.querySelector(`[data-wallet=${w}]`);
     function setKind(k) {
       st.kind = k;
@@ -207,6 +243,7 @@
         walletBtn('cash').textContent = k === 'in' ? '手持に' : '手持から';
       }
       if (els.hint) els.hint.textContent = KIND_HINT[k];
+      if (els.keihi) { els.keihi.hidden = k !== 'out'; if (k !== 'out') setKeihi(false); }
       if (els.feeBox) { els.feeBox.hidden = !move; if (opts.chipsHideOnMove) els.chips.hidden = move; }
       if (els.fee && !move) setFee(0);
       const auto = { atm: '引出', dep: '預入' }, autoNames = ['引出', '預入', '引き出し', '預け入れ', 'ATM'];
@@ -259,7 +296,7 @@
       els.item.value = b.textContent; fromChip = true;
       let lastSame = null;
       db.entries.forEach((x) => { if (x.item === b.textContent && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
-      if (lastSame) setWallet(lastSame.wallet);
+      if (lastSame) { setWallet(lastSame.wallet); setKeihi(st.kind === 'out' && lastSame.keihi); }
       renderChips();
       els.amount.focus();
     });
@@ -276,6 +313,7 @@
         if (!Number.isFinite(fee) || fee < 0) { toast('手数料を数字で入れてください'); els.fee.focus(); return null; }
         data.fee = fee || undefined;
       } else data.fee = undefined;
+      data.keihi = st.kind === 'out' && st.keihi ? true : undefined;
       return data;
     }
     // 手数料（引出・預入のときだけ）。なし／110／220／330 のボタンか、その他の金額を入れる
@@ -293,7 +331,7 @@
       els.feeBox.addEventListener('click', (e) => { const b = e.target.closest('[data-fee]'); if (b) setFee(Number(b.dataset.fee)); });
       els.fee.addEventListener('input', markFee);
     }
-    return { st, setKind, setWallet, renderChips, read, setFee };
+    return { st, setKind, setWallet, renderChips, read, setFee, setKeihi };
   }
   function hideItem(name) {
     if (!confirm(`「${name}」を候補に出さないようにしますか？\n（これまでの記録は消えません。設定から戻せます）`)) return;
@@ -308,7 +346,7 @@
   };
 
   // 下の入力欄（すぐ入れられるように、いつも出しておく）
-  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount'), fee: $('qFee'), feeBox: $('qFeeBox') }, { chipsHideOnMove: true });
+  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount'), fee: $('qFee'), feeBox: $('qFeeBox'), keihi: $('qKeihi') }, { chipsHideOnMove: true });
   const showQDate = () => {
     const v = $('qDate').value;
     const [, m, d] = v.split('-').map(Number);
@@ -322,10 +360,11 @@
     e.preventDefault();
     const data = quick.read(); if (!data) return;
     if (data.fee === undefined) delete data.fee;
+    if (data.keihi === undefined) delete data.keihi;
     db.entries.push({ id: ++db.seq, ...data });
     const [y, m] = data.date.split('-').map(Number); ym = { y, m };
     persist();
-    $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0);
+    $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0); quick.setKeihi(false);
     if (data.kind === 'atm' || data.kind === 'dep') quick.setKind('out'); else quick.renderChips();
     document.activeElement && document.activeElement.blur();
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
@@ -340,7 +379,7 @@
   });
 
   // 行をタップしたときの修正シート
-  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox') }, { long: true });
+  const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox'), keihi: $('fKeihi') }, { long: true });
   let editId = null;
   function openEditor(entry) {
     if (!entry) return;
@@ -351,6 +390,7 @@
     editor.setWallet(entry.wallet || 'bank');
     editor.setKind(entry.kind);
     editor.setFee(entry.fee || 0);
+    editor.setKeihi(entry.keihi);
     $('sheetBg').hidden = false; $('editor').hidden = false;
   }
   function closeEditor() { $('sheetBg').hidden = true; $('editor').hidden = true; }
@@ -416,14 +456,8 @@
     persist(); quick.renderChips(); render(); toast('候補に戻しました');
   });
 
-  // ---------- 書き出し・引っ越し ----------
-  $('exportCsv').addEventListener('click', async () => {
-    const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['日付', '種類', '口座/手持', '項目', '金額', '手数料', '口座', '手持', '合計'].join(',')];
-    ledger().forEach((r) => lines.push([
-      r.date, KIND_LABEL[r.kind], r.kind === 'atm' || r.kind === 'dep' ? '' : r.wallet === 'cash' ? '手持' : '口座',
-      q(r.item), r.amount, r.fee || '', r.bank, r.cash, r.bank + r.cash].join(',')));
-    const file = new File(['﻿' + lines.join('\r\n')], `家計簿_${today()}.csv`, { type: 'text/csv' });
+  async function shareCsv(lines, name) {
+    const file = new File(['\uFEFF' + lines.join('\r\n')], name, { type: 'text/csv' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); } catch {}
     } else {
@@ -431,6 +465,36 @@
       a.href = URL.createObjectURL(file); a.download = file.name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
+  }
+
+  // ---------- 申告タブ ----------
+  document.querySelector('.yprev').addEventListener('click', () => { year--; render(); });
+  document.querySelector('.ynext').addEventListener('click', () => { year++; render(); });
+  $('keihiList').addEventListener('click', rowTap);
+  $('yRows').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-m]'); if (!tr) return;
+    ym = { y: year, m: Number(tr.dataset.m) }; show('list');
+  });
+  $('keihiCsv').addEventListener('click', async () => {
+    const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+    const lines = [['日付', '項目', '口座/手持', '金額'].join(',')];
+    let tot = 0;
+    ledger().filter((r) => r.kind === 'out' && r.keihi && r.date.startsWith(year + '-')).forEach((r) => {
+      tot += r.amount;
+      lines.push([r.date, q(r.item), r.wallet === 'cash' ? '手持' : '口座', r.amount].join(','));
+    });
+    lines.push(['合計', '', '', tot].join(','));
+    shareCsv(lines, `経費_${year}年.csv`);
+  });
+
+  // ---------- 書き出し・引っ越し ----------
+  $('exportCsv').addEventListener('click', async () => {
+    const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
+    const lines = [['日付', '種類', '口座/手持', '項目', '金額', '手数料', '経費', '口座', '手持', '合計'].join(',')];
+    ledger().forEach((r) => lines.push([
+      r.date, KIND_LABEL[r.kind], r.kind === 'atm' || r.kind === 'dep' ? '' : r.wallet === 'cash' ? '手持' : '口座',
+      q(r.item), r.amount, r.fee || '', r.keihi ? '経費' : '', r.bank, r.cash, r.bank + r.cash].join(',')));
+    shareCsv(lines, `家計簿_${today()}.csv`);
   });
   $('copyData').addEventListener('click', async () => {
     const text = JSON.stringify(db);

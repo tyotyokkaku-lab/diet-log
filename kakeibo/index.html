@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -58,10 +58,36 @@
       <div><span>差し引き</span><b id="sumNet">0</b></div>
     </div>
     <p class="sub" id="sumEnd"></p>
+    <p class="sub" id="sumMore"></p>
     <h2>項目ごとの支出</h2>
     <ul class="bars" id="bars"></ul>
     <h2>収入</h2>
     <ul class="bars in" id="barsIn"></ul>
+  </main>
+
+  <!-- 申告（経費と給料を年ごとに集計。確定申告用） -->
+  <main id="view-tax" class="view" hidden>
+    <nav class="month">
+      <button type="button" class="yprev" aria-label="前の年">‹</button>
+      <h1 id="yearLabel"></h1>
+      <button type="button" class="ynext" aria-label="次の年">›</button>
+    </nav>
+    <div class="kpis two">
+      <div><span>経費（年）</span><b id="taxKeihi">0</b></div>
+      <div><span>給料（年）</span><b id="taxSalary">0</b></div>
+    </div>
+    <h2>月ごと</h2>
+    <table class="ytable">
+      <thead><tr><th>月</th><th>経費</th><th>給料</th></tr></thead>
+      <tbody id="yRows"></tbody>
+      <tfoot id="yFoot"></tfoot>
+    </table>
+    <h2>経費の項目ごと</h2>
+    <ul class="bars" id="keihiBars"></ul>
+    <h2>経費の一覧</h2>
+    <table class="klist"><tbody id="keihiList"></tbody></table>
+    <button id="keihiCsv" class="wideBtn" type="button">この年の経費をCSVで書き出す</button>
+    <p class="sub">経費は、支出に「経費」のマークを付けた記録です。給料は、収入のうち項目に「給料・給与・賞与・ボーナス」が入っている記録です。</p>
   </main>
 
   <!-- 設定 -->
@@ -117,6 +143,7 @@
       <button type="button" data-wallet="bank">口座から</button>
       <button type="button" data-wallet="cash">手持から</button>
     </div>
+    <button type="button" class="keihiBtn wide" id="fKeihi">経費（確定申告で使う支出）</button>
     <p class="hint" id="kindHint"></p>
     <label class="field"><span>日付</span><input id="fDate" type="date" required></label>
     <label class="field"><span>項目</span><input id="fItem" type="text" placeholder="食費など"></label>
@@ -156,6 +183,7 @@
           <button type="button" data-wallet="bank">口座</button>
           <button type="button" data-wallet="cash">手持</button>
         </div>
+        <button type="button" class="keihiBtn" id="qKeihi">経費</button>
       </div>
       <div class="chips line" id="qChips"></div>
       <div class="feeBox" id="qFeeBox" hidden>
@@ -180,12 +208,15 @@
       <button type="button" data-view="sum">
         <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>集計
       </button>
+      <button type="button" data-view="tax">
+        <svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg>申告
+      </button>
       <button type="button" data-view="set">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>設定
       </button>
     </nav>
   </div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
