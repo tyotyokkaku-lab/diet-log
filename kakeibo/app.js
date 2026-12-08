@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09s';
+  const APP_VERSION = '2026-12-09t';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -572,7 +572,40 @@
     closeSplit();
     $('sheetBg').hidden = false; $('editor').hidden = false;
   }
-  function closeEditor() { $('sheetBg').hidden = true; $('editor').hidden = true; }
+  function closeEditor() { $('sheetBg').hidden = true; $('editor').hidden = true; $('editor').style.transform = ''; $('editor').style.transition = ''; }
+  // 修正シートを下にスワイプしても閉じる（中身がいちばん上までスクロールされているとき）
+  {
+    const ed = $('editor');
+    let sy = null, sx = 0, t0 = 0, d = 0, drag = false;
+    ed.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1 || ed.scrollTop > 0) { sy = null; return; }
+      sy = e.touches[0].clientY; sx = e.touches[0].clientX; t0 = Date.now(); d = 0; drag = false;
+    }, { passive: true });
+    ed.addEventListener('touchmove', (e) => {
+      if (sy === null || e.touches.length !== 1) return;
+      const t = e.touches[0]; d = t.clientY - sy;
+      if (!drag) {
+        if (d > 8 && Math.abs(t.clientX - sx) < d && ed.scrollTop <= 0) {
+          drag = true; ed.style.transition = 'none';
+          const a = document.activeElement; if (a && ed.contains(a) && a.blur) a.blur();
+        } else if (d < -8 || Math.abs(t.clientX - sx) > 12) { sy = null; return; } else return;
+      }
+      if (e.cancelable) e.preventDefault();
+      ed.style.transform = `translateY(${Math.max(0, d)}px)`;
+    }, { passive: false });
+    const end = () => {
+      if (sy === null) return;
+      sy = null; if (!drag) return; drag = false;
+      const v = d / Math.max(1, Date.now() - t0);
+      ed.style.transition = 'transform .2s ease';
+      if (d > 120 || (d > 40 && v > 0.5)) {
+        ed.style.transform = 'translateY(100%)';
+        setTimeout(closeEditor, 200);
+      } else ed.style.transform = '';
+    };
+    ed.addEventListener('touchend', end);
+    ed.addEventListener('touchcancel', end);
+  }
 
   // ---------- 1つの記録をいくつかに分ける（例：給料 61,400 → 給料 12,000／井上商事 給料 40,000／ガス車 9,400） ----------
   let splitTotal = 0;
