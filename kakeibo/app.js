@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09e';
+  const APP_VERSION = '2026-12-09f';
   const KEY = 'kakeibo.v1';
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
@@ -242,13 +242,13 @@
         $('salaryBars').innerHTML = ls.length ? ls.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
           <span class="track"><span class="fill" style="width:${Math.max(0, v / mx * 100)}%"></span></span>
           <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">なし</li>';
-        // 月ごと × 項目ごと（多い順に3つまで。4つ以上は3つ目から「その他」）
+        // 月ごと × 項目ごと（多い順に4つまで。5つ以上は4つ目から「その他」）
         const st = $('salaryTable');
         $('salaryDetail').hidden = true;
         st.hidden = !ls.length;
         if (ls.length) {
           const names = ls.map((x) => x[0]);
-          const cols = names.length > 3 ? [...names.slice(0, 2), 'その他'] : names;
+          const cols = names.length > 4 ? [...names.slice(0, 3), 'その他'] : names;
           const col = (item) => (cols.includes(item) ? item : 'その他');
           const cell = {}; cols.forEach((c) => { cell[c] = Array(13).fill(0); });
           inYear.filter(isSalary).forEach((r) => { cell[col(r.item)][+r.date.slice(5, 7)] += r.amount; });
