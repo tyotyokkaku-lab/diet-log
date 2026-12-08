@@ -125,3 +125,7 @@ input[type=datetime-local],input[type=time]{-webkit-appearance:none;appearance:n
 
 /* ダブルタップで拡大しない */
 html, body, button, input, select, textarea, label, a { touch-action: manipulation; }
+
+/* オイル・タイヤの「あと何km」を大きく */
+.st .rem{font-size:16px;color:var(--tx);margin-top:2px}
+.st .rem em{font-style:normal;font-size:24px;font-weight:700}
