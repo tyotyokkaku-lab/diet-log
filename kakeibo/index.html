@@ -13,9 +13,11 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
+  <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
+  <div id="scroller" class="scroller">
   <!-- 家計簿（一覧） -->
   <main id="view-list" class="view">
     <section id="setup" class="card" hidden>
@@ -94,6 +96,7 @@
     </section>
     <p class="sub center">バージョン <span id="appVersion"></span></p>
   </main>
+  </div>
 
   <!-- 入力シート -->
   <div id="sheetBg" class="sheetBg" hidden></div>
@@ -161,6 +164,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
