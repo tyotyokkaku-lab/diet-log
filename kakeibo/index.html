@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -87,7 +87,9 @@
     <h2>給料の項目ごと</h2>
     <ul class="bars" id="salaryBars"></ul>
     <h2>給料の月ごと</h2>
+    <p class="sub">金額をタップすると、何日にいくら入ったかが出ます。</p>
     <table class="ytable stable" id="salaryTable"><thead></thead><tbody></tbody><tfoot></tfoot></table>
+    <div class="salDetail" id="salaryDetail" hidden></div>
     <h2>経費の項目ごと</h2>
     <ul class="bars" id="keihiBars"></ul>
     <h2>経費の一覧</h2>
@@ -275,6 +277,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=32"></script>
+  <script src="app.js?v=33"></script>
 </body>
 </html>
