@@ -23,3 +23,7 @@ html, body, button, input, select, textarea, label, a { touch-action: manipulati
 ```
 
 - iOS は入力欄のフォントが 16px 未満だとフォーカス時に自動ズームするので、`input, select, textarea` の `font-size` は 16px 以上にする。
+
+## 変更は確認せずに main に入れる
+
+アプリを作ったり直したりしたら、ユーザーに聞かずにそのまま main に入れる（作業ブランチに push → プルリクエストを作ってすぐマージ）。終わったら「mainに入れた」と伝える。
