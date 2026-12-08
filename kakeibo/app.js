@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08y';
+  const APP_VERSION = '2026-12-08z';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -635,7 +635,10 @@
     ['2026-08-05', 100247], ['2026-07-29', 50424], ['2026-07-22', 109113], ['2026-07-15', 185373], ['2026-07-08', 100347],
     ['2026-07-01', 100848], ['2026-06-24', 100848], ['2026-06-17', 100548], ['2026-06-10', 100448], ['2026-06-03', 75336],
     ['2026-05-27', 100448], ['2026-05-20', 100448], ['2026-05-13', 100448], ['2026-05-06', 75336], ['2026-04-29', 114655],
-    ['2026-04-22', 100448]];
+    ['2026-04-22', 100448],
+    ['2026-04-15', 111748], ['2026-04-08', 75639], ['2026-04-01', 61432], ['2026-03-25', 100852], ['2026-03-18', 109652],
+    ['2026-03-11', 99650], ['2026-03-04', 100852], ['2026-02-25', 72033], ['2026-02-18', 119602], ['2026-02-11', 121048],
+    ['2026-02-04', 120445], ['2026-01-28', 120445], ['2026-01-21', 119602], ['2026-01-14', 116709], ['2026-01-07', 90786]];
   const AMZ_NAME = 'Amazon 給料';
   const dayNo = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8)) / 864e5;
   function amzMatch() {
@@ -654,7 +657,7 @@
   }
   function renderAmz() {
     const card = $('amzCard');
-    if (db.amzDone2) { card.hidden = true; return; }
+    if (db.amzDone3) { card.hidden = true; return; }
     const m = amzMatch(), found = m.filter((x) => x.e), todo = found.filter((x) => x.e.item !== AMZ_NAME);
     card.hidden = false;
     $('amzList').innerHTML = m.map((x) => `<tr><td>${+x.date.slice(5, 7)}/${+x.date.slice(8)}</td>`
@@ -667,9 +670,9 @@
   $('amzApply').addEventListener('click', () => {
     const todo = amzMatch().filter((x) => x.e && x.e.item !== AMZ_NAME);
     todo.forEach((x) => { x.e.item = AMZ_NAME; });
-    db.amzDone2 = true; persist(); render(); toast(`${todo.length}件を「${AMZ_NAME}」にしました`);
+    db.amzDone3 = true; persist(); render(); toast(`${todo.length}件を「${AMZ_NAME}」にしました`);
   });
-  $('amzSkip').addEventListener('click', () => { db.amzDone2 = true; persist(); render(); });
+  $('amzSkip').addEventListener('click', () => { db.amzDone3 = true; persist(); render(); });
 
   // ---------- 申告タブ ----------
   document.querySelector('.yprev').addEventListener('click', () => { year--; render(); });
