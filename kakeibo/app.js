@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08o';
+  const APP_VERSION = '2026-12-08p';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -200,6 +200,7 @@
         <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
       $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td>${r.wallet === 'cash' ? '手持' : '口座'}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
+      renderBulk();
     }
 
     if (view === 'set') {
@@ -507,6 +508,37 @@
     const tr = e.target.closest('tr[data-m]'); if (!tr) return;
     ym = { y: year, m: Number(tr.dataset.m) }; show('list');
   });
+  // まとめて経費にする：項目を選んで、その項目の支出（この年だけ／全部の年）に経費のマークを付ける・外す
+  let bulkScope = 'year', bulkSel = '';
+  const bulkTargets = () => db.entries.filter((e) => e.kind === 'out' && e.item === bulkSel && (bulkScope === 'all' || e.date.startsWith(year + '-')));
+  function renderBulk() {
+    const count = new Map();
+    db.entries.forEach((e) => {
+      if (e.kind !== 'out' || !e.item || (bulkScope === 'year' && !e.date.startsWith(year + '-'))) return;
+      const c = count.get(e.item) || [0, 0]; c[0]++; if (e.keihi) c[1]++; count.set(e.item, c);
+    });
+    const list = [...count].sort((a, b) => b[1][0] - a[1][0]);
+    if (!list.some(([k]) => k === bulkSel)) bulkSel = list.length ? list[0][0] : '';
+    $('bulkItem').innerHTML = list.length
+      ? list.map(([k, [n, kk]]) => `<option value="${esc(k)}"${k === bulkSel ? ' selected' : ''}>${esc(k)}（${n}件${kk ? `・経費${kk}件` : ''}）</option>`).join('')
+      : '<option value="">支出の記録がありません</option>';
+    document.querySelectorAll('#bulkScope button').forEach((b) => b.classList.toggle('on', b.dataset.s === bulkScope));
+    const t = bulkTargets(), on = t.filter((e) => e.keihi).length;
+    $('bulkInfo').textContent = bulkSel ? `「${bulkSel}」${bulkScope === 'year' ? `（${year}年）` : '（全部の年）'}：${t.length}件、そのうち経費 ${on}件、合計 ${fmt(t.reduce((s, e) => s + e.amount, 0))}円` : '';
+    $('bulkOn').disabled = $('bulkOff').disabled = !t.length;
+  }
+  $('bulkItem').addEventListener('change', () => { bulkSel = $('bulkItem').value; renderBulk(); });
+  $('bulkScope').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b) { bulkScope = b.dataset.s; renderBulk(); } });
+  const bulkSet = (v) => {
+    const t = bulkTargets(); if (!t.length) return;
+    const where = bulkScope === 'year' ? `${year}年の` : '全部の年の';
+    if (!confirm(`${where}「${bulkSel}」${t.length}件を${v ? '経費にします' : '経費から外します'}。よろしいですか？`)) return;
+    t.forEach((e) => { if (v) e.keihi = true; else delete e.keihi; });
+    persist(); render(); toast(v ? `${t.length}件を経費にしました` : `${t.length}件を経費から外しました`);
+  };
+  $('bulkOn').addEventListener('click', () => bulkSet(true));
+  $('bulkOff').addEventListener('click', () => bulkSet(false));
+
   $('keihiCsv').addEventListener('click', async () => {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
     const lines = [['日付', '項目', '口座/手持', '金額'].join(',')];
@@ -686,7 +718,10 @@
     const res = pending;
     // Excelの分は id をマイナスにして、同じ日ならアプリで入れた分より前に並ぶようにする
     const n = res.entries.length;
-    const imported = res.entries.map((e, i) => ({ id: i - n, ...e, src: 'excel' }));
+    // 取り込み直しても、前に付けた経費のマークは（日付・項目・金額が同じ記録に）引き継ぐ
+    const keyOf = (e) => [e.date, e.item, e.amount, e.kind].join('|');
+    const wasKeihi = new Set(db.entries.filter((e) => e.src === 'excel' && e.keihi).map(keyOf));
+    const imported = res.entries.map((e, i) => ({ id: i - n, ...e, src: 'excel', ...(wasKeihi.has(keyOf(e)) ? { keihi: true } : {}) }));
     db.entries = imported.concat(db.entries.filter((e) => e.src !== 'excel'));
     db.start = { ...res.start };
     const [y, m] = res.to.split('-').map(Number);

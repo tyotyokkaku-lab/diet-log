@@ -272,3 +272,10 @@ body { position: fixed; inset: 0; }
 .card .seg button + button { border-left: 1px solid var(--line); }
 .card .seg button.on { background: var(--accent); color: #fff; font-weight: 700; }
 .card h2 + .sub { margin-top: -4px; }
+
+/* ---- まとめて経費にする ---- */
+.bulk { margin-top: 18px; }
+.bulk select { width: 100%; height: 46px; font-size: 16px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); }
+.bulkBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card .bulkBtns button { margin: 0; padding: 12px; }
+.card .bulkBtns button:disabled { opacity: .4; }

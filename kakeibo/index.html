@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -87,6 +87,18 @@
     <h2>経費の一覧</h2>
     <table class="klist"><tbody id="keihiList"></tbody></table>
     <button id="keihiCsv" class="wideBtn" type="button">この年の経費をCSVで書き出す</button>
+
+    <section class="card bulk">
+      <h2>まとめて経費にする</h2>
+      <p class="sub">項目を選ぶと、その項目の支出をまとめて経費にできます（昔の記録やExcelから取り込んだ記録にも）。</p>
+      <select id="bulkItem"></select>
+      <div class="seg" id="bulkScope"><button type="button" data-s="year">この年だけ</button><button type="button" data-s="all">全部の年</button></div>
+      <p class="sub" id="bulkInfo"></p>
+      <div class="bulkBtns">
+        <button id="bulkOn" type="button" class="keihiBtn on">経費にする</button>
+        <button id="bulkOff" type="button">経費から外す</button>
+      </div>
+    </section>
     <p class="sub">経費は、支出に「経費」のマークを付けた記録です。給料は、収入のうち項目に「給料・給与・賞与・ボーナス」が入っている記録です。</p>
   </main>
 
@@ -222,6 +234,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
