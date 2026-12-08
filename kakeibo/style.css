@@ -362,3 +362,6 @@ td.pendAmt { opacity: .4; }
 .sheet .itc .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
 .sheet .itc > span:not(.nm) { flex: 0 0 auto; }
 .pbadge { cursor: pointer; padding: 3px 5px; }
+
+/* 修正シートのつまみ（下にスワイプで閉じる） */
+.editor::before { content: ''; display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: -6px auto 8px; }
