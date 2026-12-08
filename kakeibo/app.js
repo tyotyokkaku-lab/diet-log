@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09c';
+  const APP_VERSION = '2026-12-09d';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -1068,4 +1068,15 @@
     } catch {}
   })();
   $('appVersion').textContent = APP_VERSION;
+  // 設定の「最新版に更新する」：公開中のバージョンを確かめて、古いページを捨てて読み込み直す
+  $('updateBtn').addEventListener('click', async () => {
+    const info = $('updateInfo'), btn = $('updateBtn');
+    btn.disabled = true; info.textContent = '確認しています…';
+    let v = '';
+    try { const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) v = (await r.text()).trim(); } catch {}
+    if (v && v === APP_VERSION) { info.textContent = `最新版です（${APP_VERSION}）。記録は消えません。`; btn.disabled = false; return; }
+    info.textContent = v ? `新しいバージョン（${v}）に更新します…` : '読み込み直します…';
+    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
+    location.replace(location.pathname + '?v=' + Date.now());
+  });
 })();
