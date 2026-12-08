@@ -361,3 +361,4 @@ td.pendAmt { opacity: .4; }
 .sheet .itc { display: flex; align-items: center; min-width: 0; overflow: hidden; }
 .sheet .itc .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
 .sheet .itc > span:not(.nm) { flex: 0 0 auto; }
+.pbadge { cursor: pointer; padding: 3px 5px; }
