@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08h';
+  const APP_VERSION = '2026-12-08i';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -219,16 +219,22 @@
     }
     els.kind.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setKind(b.dataset.kind); });
     els.wallet.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) setWallet(b.dataset.wallet); });
+    // 候補から選んだ項目は、項目の欄をタップしたら消して1文字目から入れ直せるようにする
+    let fromChip = false;
+    els.item.addEventListener('focus', () => {
+      if (!fromChip) return;
+      fromChip = false; els.item.value = ''; renderChips();
+    });
     els.chips.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      els.item.value = b.textContent;
+      els.item.value = b.textContent; fromChip = true;
       let lastSame = null;
       db.entries.forEach((x) => { if (x.item === b.textContent && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
       if (lastSame) setWallet(lastSame.wallet);
       renderChips();
       els.amount.focus();
     });
-    els.item.addEventListener('input', renderChips);
+    els.item.addEventListener('input', () => { fromChip = false; renderChips(); });
     // 入っている内容を記録の形にする（だめなら null）
     function read() {
       const amount = toNum(els.amount.value);
@@ -312,6 +318,9 @@
 
   // 下の欄（最新の行＋入力欄＋タブ）の高さだけ、画面の下をあける。キーボードが出たらその上に出す
   const dock = $('dock');
+  // 入力中はタブを隠して、入力欄を広く見せる
+  dock.addEventListener('focusin', (e) => { if (e.target.matches('input[type=text]')) dock.classList.add('typing'); });
+  dock.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && dock.contains(a) && a.matches('input[type=text]'))) dock.classList.remove('typing'); }, 50));
   const fitDock = () => {
     $('scroller').style.bottom = dock.offsetHeight + 'px';
     // キーボードが出たとき（表示できる高さが大きく減ったとき）だけ持ち上げる。引っぱったときの揺れでは動かさない

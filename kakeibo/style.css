@@ -185,7 +185,7 @@ button.danger { color: var(--minus); }
   background: var(--bg);
   box-shadow: 0 -2px 10px rgba(0,0,0,.08);
 }
-.dock.kb .tabbar { display: none; }
+.dock.kb .tabbar, .dock.typing .tabbar { display: none; }
 .dock.noform .quick { display: none; }
 .latestWrap { max-width: 580px; margin: 0 auto; padding: 0 10px; background: var(--day); border-top: 2px solid var(--accent); }
 .sheet.latest { width: 100%; }
