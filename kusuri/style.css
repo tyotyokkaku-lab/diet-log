@@ -191,3 +191,6 @@ main.slide-l { animation: slideL .2s ease-out; }
 main.slide-r { animation: slideR .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { main.slide-l, main.slide-r { animation: none; } }
 html, body { overflow-x: hidden; }
+
+/* ダブルタップでの拡大を防ぐ */
+html, body, button, input, select, textarea, label, a { touch-action: manipulation; }
