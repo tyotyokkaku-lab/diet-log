@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08x';
+  const APP_VERSION = '2026-12-08y';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -631,7 +631,11 @@
   const AMZ = [['2026-12-02', 142658], ['2026-11-25', 74434], ['2026-11-18', 124858], ['2026-11-11', 100247],
     ['2026-11-04', 49923], ['2026-10-28', 153147], ['2026-10-21', 142658], ['2026-10-14', 100247], ['2026-10-07', 49222],
     ['2026-09-30', 124858], ['2026-09-16', 75035], ['2026-09-09', 100247], ['2026-09-02', 100247], ['2026-08-26', 124258],
-    ['2026-08-19', 49823], ['2026-08-12', 100247]];
+    ['2026-08-19', 49823], ['2026-08-12', 100247],
+    ['2026-08-05', 100247], ['2026-07-29', 50424], ['2026-07-22', 109113], ['2026-07-15', 185373], ['2026-07-08', 100347],
+    ['2026-07-01', 100848], ['2026-06-24', 100848], ['2026-06-17', 100548], ['2026-06-10', 100448], ['2026-06-03', 75336],
+    ['2026-05-27', 100448], ['2026-05-20', 100448], ['2026-05-13', 100448], ['2026-05-06', 75336], ['2026-04-29', 114655],
+    ['2026-04-22', 100448]];
   const AMZ_NAME = 'Amazon 給料';
   const dayNo = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8)) / 864e5;
   function amzMatch() {
@@ -650,7 +654,7 @@
   }
   function renderAmz() {
     const card = $('amzCard');
-    if (db.amzDone) { card.hidden = true; return; }
+    if (db.amzDone2) { card.hidden = true; return; }
     const m = amzMatch(), found = m.filter((x) => x.e), todo = found.filter((x) => x.e.item !== AMZ_NAME);
     card.hidden = false;
     $('amzList').innerHTML = m.map((x) => `<tr><td>${+x.date.slice(5, 7)}/${+x.date.slice(8)}</td>`
@@ -663,9 +667,9 @@
   $('amzApply').addEventListener('click', () => {
     const todo = amzMatch().filter((x) => x.e && x.e.item !== AMZ_NAME);
     todo.forEach((x) => { x.e.item = AMZ_NAME; });
-    db.amzDone = true; persist(); render(); toast(`${todo.length}件を「${AMZ_NAME}」にしました`);
+    db.amzDone2 = true; persist(); render(); toast(`${todo.length}件を「${AMZ_NAME}」にしました`);
   });
-  $('amzSkip').addEventListener('click', () => { db.amzDone = true; persist(); render(); });
+  $('amzSkip').addEventListener('click', () => { db.amzDone2 = true; persist(); render(); });
 
   // ---------- 申告タブ ----------
   document.querySelector('.yprev').addEventListener('click', () => { year--; render(); });
