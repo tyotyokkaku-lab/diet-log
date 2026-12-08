@@ -1,8 +1,8 @@
 # プロジェクトのルール
 
-## 全アプリ共通：ダブルタップ・ピンチでの拡大を無効にする
+## 全アプリ共通：ダブルタップ・ピンチでの拡大と、長押しでのコピーを無効にする
 
-新しいアプリ（ページ）を作るとき、既存ページを直すときは必ず次の3つを入れる。
+新しいアプリ（ページ）を作るとき、既存ページを直すときは必ず次の4つを入れる。
 
 1. viewport メタタグ
 
@@ -20,6 +20,12 @@ html, body, button, input, select, textarea, label, a { touch-action: manipulati
 
 ```html
 <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+```
+
+4. 長押しで文字を選択・コピーできないようにする（入力欄だけは選択・貼り付けできるように残す）。`<head>` の上の JavaScript の直後に入れる
+
+```html
+<style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
 ```
 
 - iOS は入力欄のフォントが 16px 未満だとフォーカス時に自動ズームするので、`input, select, textarea` の `font-size` は 16px 以上にする。
