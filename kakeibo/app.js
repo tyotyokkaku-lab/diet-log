@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09i';
+  const APP_VERSION = '2026-12-09j';
   const KEY = 'kakeibo.v1';
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
@@ -387,13 +387,13 @@
       els.item.value = b.textContent; fromChip = true;
       let lastSame = null;
       db.entries.forEach((x) => { if (x.item === b.textContent && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
-      if (lastSame) { setWallet(lastSame.wallet); setKeihi(st.kind === 'out' && lastSame.keihi); if (els.cat) els.cat.value = lastSame.cat || ''; }
+      if (lastSame) { setWallet(lastSame.wallet); setKeihi(st.kind === 'out' && lastSame.keihi); if (els.cat) fillCats(lastSame.cat || ''); }
       renderChips();
       els.amount.focus();
     });
     els.item.addEventListener('input', () => { fromChip = false; renderChips(); });
     // 項目を入れたら、前に同じ項目で付けた勘定科目を入れておく
-    if (els.cat) els.item.addEventListener('change', () => { if (!els.cat.value) els.cat.value = lastCat(els.item.value.trim()); });
+    if (els.cat) els.item.addEventListener('change', () => { if (!els.cat.value) fillCats(lastCat(els.item.value.trim())); });
     // 入っている内容を記録の形にする（だめなら null）
     function read() {
       const amount = toNum(els.amount.value);
@@ -407,7 +407,7 @@
         data.fee = fee || undefined;
       } else data.fee = undefined;
       data.keihi = st.kind === 'out' && st.keihi ? true : undefined;
-      const cat = els.cat ? els.cat.value.trim() : lastCat(data.item);
+      const cat = els.cat ? (els.cat.value === '__new' ? '' : els.cat.value.trim()) : lastCat(data.item);
       data.cat = cat && cat !== data.item && (st.kind === 'out' || st.kind === 'in') ? cat : undefined;
       return data;
     }
@@ -433,11 +433,23 @@
     if (item) db.entries.forEach((x) => { if (x.item === item && x.cat) c = x.cat; });
     return c;
   }
-  function fillCats() {
+  // 勘定科目はくるくる回して選ぶ（なし／決まった科目／使ったことのある科目／自分で入れる）
+  function fillCats(cur) {
     const used = new Set(CATS);
     db.entries.forEach((x) => { if (x.cat) used.add(x.cat); });
-    $('catList').innerHTML = [...used].map((c) => `<option value="${esc(c)}">`).join('');
+    if (cur) used.add(cur);
+    $('fCat').innerHTML = '<option value="">勘定科目なし</option>'
+      + [...used].map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')
+      + '<option value="__new">その他（入力する）</option>';
+    $('fCat').value = cur || '';
   }
+  let catPrev = '';
+  $('fCat').addEventListener('focus', () => { catPrev = $('fCat').value; });
+  $('fCat').addEventListener('change', () => {
+    if ($('fCat').value !== '__new') { catPrev = $('fCat').value; return; }
+    const name = (prompt('勘定科目を入れてください') || '').trim();
+    fillCats(name || catPrev); catPrev = $('fCat').value;
+  });
   function hideItem(name) {
     if (!confirm(`「${name}」を候補に出さないようにしますか？\n（これまでの記録は消えません。設定から戻せます）`)) return;
     db.fixed = db.fixed || {};
@@ -504,7 +516,7 @@
     editId = entry.id;
     $('fDate').value = entry.date;
     $('fItem').value = entry.item;
-    $('fCat').value = entry.cat || ''; fillCats();
+    fillCats(entry.cat || '');
     $('fAmount').value = String(entry.amount);
     editor.setWallet(entry.wallet || 'bank');
     editor.setKind(entry.kind);
