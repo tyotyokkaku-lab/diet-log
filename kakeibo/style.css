@@ -375,3 +375,4 @@ td.pendAmt { opacity: .4; }
 .chipMenu { position: fixed; z-index: 60; display: flex; gap: 4px; padding: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
 .chipMenu button { padding: 9px 10px; font-size: 14px; border: 0; border-radius: 8px; background: var(--box); color: var(--fg); white-space: nowrap; }
 .chipMenu button[data-a=hide] { color: var(--minus); }
+body.inlOn .dock { display: none; }

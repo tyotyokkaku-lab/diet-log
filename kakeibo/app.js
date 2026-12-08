@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09v';
+  const APP_VERSION = '2026-12-09w';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -778,7 +778,15 @@
     }
     // 項目・金額のところを押したら、その場で書きかえる（ほかのところは修正シート）
     const td = e.target.closest('td');
-    if (td && !tr.querySelector('input.inl') && (td.cellIndex === 1 || td.cellIndex === 2)) { inlineEdit(tr, td, td.cellIndex === 1 ? 'item' : 'amount'); return; }
+    if (td && !tr.querySelector('input.inl') && (td.cellIndex === 1 || td.cellIndex === 2)) {
+      // 下の欄の最新の行を押したときは、一覧の同じ行で書きかえる（下の欄は入力中かくすので）
+      let row = tr, cell = td;
+      if (dock.contains(tr)) {
+        row = $('rows').querySelector(`tr[data-id="${tr.dataset.id}"]`);
+        cell = row && row.cells[td.cellIndex];
+      }
+      if (row && cell) { inlineEdit(row, cell, td.cellIndex === 1 ? 'item' : 'amount'); return; }
+    }
     if (e.target.closest('input.inl')) return;
     openEditor(db.entries.find((x) => x.id === Number(tr.dataset.id)));
   };
@@ -788,10 +796,14 @@
     inp.type = 'text'; inp.className = 'inl';
     if (field === 'amount') { inp.inputMode = 'numeric'; inp.value = String(ent.amount); } else { inp.value = ent.item || ''; inp.placeholder = '項目'; }
     td.textContent = ''; td.appendChild(inp);
+    // 書きかえ中は下の入力欄をかくし、キーボードの上に書きかえる行が見えるようにする
+    document.body.classList.add('inlOn'); fitDock();
     inp.focus(); inp.select();
+    [100, 350, 700].forEach((t) => setTimeout(fitDock, t));
     let done = false;
     const finish = (save) => {
       if (done) return; done = true;
+      document.body.classList.remove('inlOn'); setTimeout(fitDock, 50);
       if (save) {
         if (field === 'amount') {
           const n = toNum(inp.value);
@@ -834,10 +846,24 @@
     keepInput = null;
   });
   const fitDock = () => {
-    $('scroller').style.bottom = dock.offsetHeight + 'px';
     // キーボードが出たとき（表示できる高さが大きく減ったとき）だけ持ち上げる。引っぱったときの揺れでは動かさない
     const vv = window.visualViewport;
     const kb = vv && window.innerHeight - vv.height > 80 ? Math.max(0, window.innerHeight - vv.height - Math.max(0, vv.offsetTop)) : 0;
+    const sc = $('scroller');
+    if (document.body.classList.contains('inlOn')) {
+      // 一覧の行を書きかえ中：一覧をキーボードの上までにして、その行が見えるところまで送る
+      sc.style.bottom = (kb > 80 ? kb : 0) + 'px';
+      const inp = sc.querySelector('input.inl'), tr = inp && inp.closest('tr');
+      if (tr) {
+        const r = tr.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+        const top = Math.max(sr.top, vv ? vv.offsetTop : 0) + 40;
+        const bottom = Math.min(sr.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight) - 12;
+        if (r.bottom > bottom) sc.scrollTop += r.bottom - bottom;
+        else if (r.top < top) sc.scrollTop -= top - r.top;
+      }
+      return;
+    }
+    sc.style.bottom = dock.offsetHeight + 'px';
     dock.classList.toggle('kb', kb > 80);
     dock.style.transform = kb > 80 ? `translateY(${-kb}px)` : '';
   };
