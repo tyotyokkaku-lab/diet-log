@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09b';
+  const APP_VERSION = '2026-12-09c';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -241,6 +241,21 @@
         $('salaryBars').innerHTML = ls.length ? ls.map(([k, v]) => `<li><span class="name">${esc(k)}</span>
           <span class="track"><span class="fill" style="width:${Math.max(0, v / mx * 100)}%"></span></span>
           <span class="val">${fmt(v)}</span></li>`).join('') : '<li class="sub">なし</li>';
+        // 月ごと × 項目ごと（多い順に3つまで。4つ以上は3つ目から「その他」）
+        const st = $('salaryTable');
+        st.hidden = !ls.length;
+        if (ls.length) {
+          const names = ls.map((x) => x[0]);
+          const cols = names.length > 3 ? [...names.slice(0, 2), 'その他'] : names;
+          const col = (item) => (cols.includes(item) ? item : 'その他');
+          const cell = {}; cols.forEach((c) => { cell[c] = Array(13).fill(0); });
+          inYear.filter(isSalary).forEach((r) => { cell[col(r.item)][+r.date.slice(5, 7)] += r.amount; });
+          const label = (c) => esc(c.replace(/\s*給料$/, '') || c);
+          st.tHead.innerHTML = `<tr><th>月</th>${cols.map((c) => `<th>${label(c)}</th>`).join('')}</tr>`;
+          st.tBodies[0].innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
+            `<tr data-m="${m}"><td>${m}月</td>${cols.map((c) => `<td>${cell[c][m] ? fmt(cell[c][m]) : '–'}</td>`).join('')}</tr>`).join('');
+          st.tFoot.innerHTML = `<tr><td>合計</td>${cols.map((c) => `<td>${fmt(cell[c].reduce((a, b) => a + b, 0))}</td>`).join('')}</tr>`;
+        }
       }
       const g = new Map();
       kRows.forEach((r) => { const k = r.item || '支出'; g.set(k, (g.get(k) || 0) + r.amount); });
@@ -701,6 +716,10 @@
   $('keihiList').addEventListener('click', rowTap);
   $('payRows').addEventListener('click', rowTap);
   $('payExtra').addEventListener('click', rowTap);
+  $('salaryTable').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-m]'); if (!tr) return;
+    ym = { y: year, m: Number(tr.dataset.m) }; show('list');
+  });
   $('yRows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-m]'); if (!tr) return;
     ym = { y: year, m: Number(tr.dataset.m) }; show('list');
