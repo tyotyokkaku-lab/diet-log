@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08b';
+  const APP_VERSION = '2026-12-08c';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -59,6 +59,14 @@
   };
   document.querySelectorAll('.month .prev').forEach((b) => b.addEventListener('click', () => moveMonth(-1)));
   document.querySelectorAll('.month .next').forEach((b) => b.addEventListener('click', () => moveMonth(1)));
+  // 月の表示をタップ → 年と月をスクロールで選ぶ
+  document.querySelectorAll('.monthInput').forEach((el) => {
+    el.addEventListener('click', () => { try { el.showPicker && el.showPicker(); } catch {} });
+    el.addEventListener('change', () => {
+      const m = el.value.match(/^(\d{4})-(\d{2})$/);
+      if (m) { ym = { y: +m[1], m: +m[2] }; render(); }
+    });
+  });
 
   // 左右スワイプで月を移動（左へ＝次の月）
   let sx = null, sy = 0;
@@ -95,6 +103,7 @@
     const cash = last ? last.cash : db.start?.cash || 0;
     setNum($('balBank'), bank); setNum($('balCash'), cash); setNum($('balTotal'), bank + cash);
     document.querySelectorAll('.monthLabel').forEach((h) => { h.textContent = `${ym.y}年${ym.m}月`; });
+    document.querySelectorAll('.monthInput').forEach((el) => { el.value = ymKey(); });
     $('setup').hidden = !!db.start;
 
     const inMonth = rows.filter((r) => r.date.startsWith(ymKey()));
@@ -113,11 +122,11 @@
         else if (r.kind === 'out') { amt = fmt(r.amount); cls = r.amount < 0 ? 'amtIn' : ''; }
         else { amt = fmt(r.amount); cls = 'amtMove'; }
         const tag = r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : '';
-        const n = (v) => `<span class="${v < 0 ? 'neg' : ''}">${fmt(v)}</span>`;
+        const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${Math.abs(v) >= 1e6 ? 'sm' : ''}">${fmt(v)}</span>`;
         return `<tr data-id="${r.id}" class="${first ? 'dayStart' : ''}">
           <td>${first ? `${d}日` : ''}</td>
           <td>${esc(r.item || KIND_LABEL[r.kind])}${tag ? `<span class="tag">${tag}</span>` : ''}</td>
-          <td class="${cls}">${amt}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
+          <td class="${cls} ${Math.abs(r.amount) >= 1e6 ? 'sm' : ''}">${amt}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
       }).join('');
     }
 
