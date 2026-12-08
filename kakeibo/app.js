@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09w';
+  const APP_VERSION = '2026-12-09x';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -503,10 +503,12 @@
     if (els.cat) els.item.addEventListener('change', () => { if (!els.cat.value) fillCats(lastCat(els.item.value.trim())); });
     // 入っている内容を記録の形にする（だめなら null）
     function read() {
-      const amount = toNum(els.amount.value);
+      // 下の入力欄は、金額が空なら0円でいったん記録する（あとで金額を直す）
+      const blankOk = opts.zeroOk && !els.amount.value.trim() && els.item.value.trim();
+      const amount = blankOk ? 0 : toNum(els.amount.value);
       const date = els.date.value;
       if (!date) { toast('日付を入れてください'); return null; }
-      if (!Number.isFinite(amount) || amount === 0) { toast('金額を入れてください'); els.amount.focus(); return null; }
+      if (!Number.isFinite(amount) || (amount === 0 && !blankOk)) { toast('金額を入れてください'); els.amount.focus(); return null; }
       const data = { date, item: els.item.value.trim(), amount, kind: st.kind, wallet: st.wallet };
       if ((st.kind === 'atm' || st.kind === 'dep') && els.fee) {
         const fee = toNum(els.fee.value || '0');
@@ -583,7 +585,7 @@
   };
 
   // 下の入力欄（すぐ入れられるように、いつも出しておく）
-  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount'), fee: $('qFee'), feeBox: $('qFeeBox'), keihi: $('qKeihi'), pend: $('qPend') }, { chipsHideOnMove: true });
+  const quick = makeForm({ kind: $('qKind'), wallet: $('qWallet'), date: $('qDate'), item: $('qItem'), chips: $('qChips'), amount: $('qAmount'), fee: $('qFee'), feeBox: $('qFeeBox'), keihi: $('qKeihi'), pend: $('qPend') }, { chipsHideOnMove: true, zeroOk: true });
   const showQDate = () => {
     const v = $('qDate').value;
     const [, m, d] = v.split('-').map(Number);
@@ -807,8 +809,9 @@
       if (save) {
         if (field === 'amount') {
           const n = toNum(inp.value);
-          if (!Number.isFinite(n) || n === 0) { toast('金額を数字で入れてください'); render(); return; }
-          if (n !== ent.amount) { ent.amount = n; persist(); toast('金額を直しました'); }
+          const n0 = inp.value.trim() ? n : 0;
+          if (!Number.isFinite(n0)) { toast('金額を数字で入れてください'); render(); return; }
+          if (n0 !== ent.amount) { ent.amount = n0; persist(); toast('金額を直しました'); }
         } else {
           const v = inp.value.trim();
           if (v !== (ent.item || '')) { ent.item = v; persist(); toast('項目を直しました'); }
