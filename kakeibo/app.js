@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09j';
+  const APP_VERSION = '2026-12-09k';
   const KEY = 'kakeibo.v1';
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
@@ -273,6 +273,7 @@
       $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(lbl(r))}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
+      renderCatFix();
       renderPay(rows);
     }
 
@@ -408,7 +409,7 @@
       } else data.fee = undefined;
       data.keihi = st.kind === 'out' && st.keihi ? true : undefined;
       const cat = els.cat ? (els.cat.value === '__new' ? '' : els.cat.value.trim()) : lastCat(data.item);
-      data.cat = cat && cat !== data.item && (st.kind === 'out' || st.kind === 'in') ? cat : undefined;
+      data.cat = cat && (st.kind === 'out' || st.kind === 'in') ? cat : undefined;
       return data;
     }
     // 手数料（引出・預入のときだけ）。なし／110／220／330 のボタンか、その他の金額を入れる
@@ -745,6 +746,51 @@
     db.amzDone3 = true; persist(); render(); toast(`${todo.length}件を「${AMZ_NAME}」にしました`);
   });
   $('amzSkip').addEventListener('click', () => { db.amzDone3 = true; persist(); render(); });
+
+  // ---------- 経費に勘定科目を付ける（項目の名前から、たぶんこれという科目を選んでおく） ----------
+  const CAT_GUESS = [
+    [/月極|家賃|賃料/, '地代家賃'],
+    [/自動車保険|損害保険|損保|ソンガイ|保険/, '損害保険料'],
+    [/ガソリン|ENEOS|エネオス|出光|コスモ|給油|ＳＳ|SS\b|ガス車|オートバックス|イエローハット|車両|車検|洗車|オイル|タイヤ/i, '車両費'],
+    [/旅費|交通|ETC|ＥＴＣ|タイムズ|駐車|高速|電車|タクシー|新幹線|バス|JR|宿泊|ホテル/i, '旅費交通費'],
+    [/電気|ガス代|ガス\d|水道|光熱/, '水道光熱費'],
+    [/通信|携帯|スマホ|UQ|ソフトバンク|docomo|ドコモ|au\b|楽天モバイル|Wi-?Fi|ネット|プロバイダ|マカフィー|セキュリティ|Google|APPLE|アプリ|ChatGPT|OpenAI|Claude|ANTHROPIC|Microsoft|サーバ|ドメイン/i, '通信費'],
+    [/交際|接待|会食|焼肉|やきにく|カルビ|料理|居酒屋|手土産|お祝/, '交際費'],
+    [/手数料|振込/, '支払手数料'],
+    [/書籍|新聞|雑誌|書店|^本$|本代/, '新聞図書費'],
+    [/広告|宣伝|名刺|チラシ/, '広告宣伝費'],
+    [/研修|セミナー|講座/, '研修費'],
+    [/消耗|文具|工具|事務用品|日用品|生活用品|シール|Amazon|ダイソー|ホームセンター|コーナン|インク|用紙|電池|ケーブル/i, '消耗品費'],
+  ];
+  const guessCat = (item) => { const g = CAT_GUESS.find(([re]) => re.test(item || '')); return g ? g[1] : ''; };
+  const catFixRows = () => db.entries.filter((e) => e.kind === 'out' && e.keihi && !e.cat);
+  function renderCatFix() {
+    const rows = catFixRows(), card = $('catFixCard');
+    card.hidden = !rows.length;
+    if (!rows.length) return;
+    const g = new Map();
+    rows.forEach((e) => { const k = e.item || ''; const v = g.get(k) || [0, 0]; v[0]++; v[1] += e.amount; g.set(k, v); });
+    const opts = [...new Set([...CATS, ...db.entries.filter((x) => x.cat).map((x) => x.cat)])];
+    $('catFixList').innerHTML = [...g].sort((a, b) => b[1][1] - a[1][1]).map(([item, [n, sum]]) => {
+      const guess = guessCat(item);
+      return `<li><span class="name">${esc(item || '（項目なし）')}<small>${n}件・${fmt(sum)}円</small></span>`
+        + `<select data-item="${esc(item)}"><option value="">付けない</option>${opts.map((c) => `<option${c === guess ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></li>`;
+    }).join('');
+    catFixCount();
+  }
+  function catFixCount() {
+    const sel = [...$('catFixList').querySelectorAll('select')].filter((x) => x.value);
+    const n = catFixRows().filter((e) => sel.some((x) => x.dataset.item === (e.item || ''))).length;
+    $('catFixApply').disabled = !n;
+    $('catFixApply').textContent = n ? `選んだ勘定科目を付ける（${n}件）` : '勘定科目を選んでください';
+  }
+  $('catFixList').addEventListener('change', catFixCount);
+  $('catFixApply').addEventListener('click', () => {
+    const map = new Map([...$('catFixList').querySelectorAll('select')].filter((x) => x.value).map((x) => [x.dataset.item, x.value]));
+    let n = 0;
+    catFixRows().forEach((e) => { const c = map.get(e.item || ''); if (c) { e.cat = c; n++; } });
+    persist(); render(); toast(`${n}件に勘定科目を付けました`);
+  });
 
   // ---------- 申告タブ ----------
   document.querySelector('.yprev').addEventListener('click', () => { year--; render(); });

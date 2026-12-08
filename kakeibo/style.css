@@ -338,3 +338,10 @@ body { position: fixed; inset: 0; }
   width: 100%; min-height: 46px; padding: 8px 6px; font-size: 16px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); -webkit-appearance: none; appearance: none;
 }
+
+/* 経費に勘定科目を付ける */
+.catFix ul { list-style: none; margin: 0; padding: 0; }
+.catFix li { display: grid; grid-template-columns: 1fr 9em; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.catFix .name { font-size: 14px; word-break: break-all; }
+.catFix .name small { display: block; color: var(--muted); font-size: 12px; }
+.catFix select { width: 100%; min-height: 40px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--fg); padding: 4px 6px; }
