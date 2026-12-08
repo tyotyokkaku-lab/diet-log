@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-08f';
+  const APP_VERSION = '2026-12-08g';
   const KEY = 'kakeibo.v1';
   const $ = (id) => document.getElementById(id);
 
@@ -92,10 +92,10 @@
     tabs.forEach((b) => b.classList.toggle('on', b.dataset.view === v));
     dock.classList.toggle('noform', v === 'set');
     render();
-    if (v === 'list') scrollEnd(); else window.scrollTo(0, 0);
+    if (v === 'list') scrollEnd(); else $('scroller').scrollTop = 0;
   }
   // 一覧はいちばん下（新しい記録）を見せる
-  const scrollEnd = () => requestAnimationFrame(() => { fitDock(); window.scrollTo(0, document.documentElement.scrollHeight); });
+  const scrollEnd = () => requestAnimationFrame(() => { fitDock(); const sc = $('scroller'); sc.scrollTop = sc.scrollHeight; });
   tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
 
   const setNum = (el, n) => { el.textContent = fmt(n); el.classList.toggle('neg', n < 0); };
@@ -313,9 +313,10 @@
   // 下の欄（最新の行＋入力欄＋タブ）の高さだけ、画面の下をあける。キーボードが出たらその上に出す
   const dock = $('dock');
   const fitDock = () => {
-    document.body.style.paddingBottom = dock.offsetHeight + 12 + 'px';
+    $('scroller').style.bottom = dock.offsetHeight + 'px';
+    // キーボードが出たとき（表示できる高さが大きく減ったとき）だけ持ち上げる。引っぱったときの揺れでは動かさない
     const vv = window.visualViewport;
-    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    const kb = vv && window.innerHeight - vv.height > 80 ? Math.max(0, window.innerHeight - vv.height - Math.max(0, vv.offsetTop)) : 0;
     dock.classList.toggle('kb', kb > 80);
     dock.style.transform = kb > 80 ? `translateY(${-kb}px)` : '';
   };
@@ -325,6 +326,22 @@
     visualViewport.addEventListener('scroll', fitDock);
   }
   window.addEventListener('resize', fitDock);
+
+  // 画面を上下に引っぱっても伸びないように（中身の一番上・一番下でそれ以上動かさない）
+  {
+    const sc = $('scroller'); let y0 = 0;
+    sc.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+    sc.addEventListener('touchmove', (e) => {
+      if (e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - y0;
+      const atTop = sc.scrollTop <= 0, atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+      if ((atTop && dy > 0) || (atBottom && dy < 0)) e.preventDefault();
+    }, { passive: false });
+    // 中身・項目ボタンの横スクロール・修正シート以外は、指で動かしても画面を動かさない
+    document.addEventListener('touchmove', (e) => {
+      if (!e.target.closest('#scroller, #qChips, #editor')) e.preventDefault();
+    }, { passive: false });
+  }
 
   // ---------- 書き出し・引っ越し ----------
   $('exportCsv').addEventListener('click', async () => {
