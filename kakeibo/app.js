@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09k';
+  const APP_VERSION = '2026-12-09l';
   const KEY = 'kakeibo.v1';
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
@@ -760,7 +760,7 @@
     [/書籍|新聞|雑誌|書店|^本$|本代/, '新聞図書費'],
     [/広告|宣伝|名刺|チラシ/, '広告宣伝費'],
     [/研修|セミナー|講座/, '研修費'],
-    [/消耗|文具|工具|事務用品|日用品|生活用品|シール|Amazon|ダイソー|ホームセンター|コーナン|インク|用紙|電池|ケーブル/i, '消耗品費'],
+    [/消耗|文具|工具|事務用品|日用品|生活用品|シール|ダイソー|ホームセンター|コーナン|インク|用紙|電池|ケーブル/i, '消耗品費'],
   ];
   const guessCat = (item) => { const g = CAT_GUESS.find(([re]) => re.test(item || '')); return g ? g[1] : ''; };
   const catFixRows = () => db.entries.filter((e) => e.kind === 'out' && e.keihi && !e.cat);
