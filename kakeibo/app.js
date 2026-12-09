@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zl';
+  const APP_VERSION = '2026-12-09zm';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1192,7 +1192,7 @@
     const cashSum = c.rows.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + r.rem, 0);
     $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}">
       <td>${esc(r.when)}</td>
-      <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
+      <td>${r.extra ? `<span class="pName">${esc(r.name)}</span>` : esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
       <td>${r.pendEntry || r.daily ? '' : (r.done || r.count !== undefined ? '' : '<button type="button" class="pPay" aria-label="払う">払</button>') + `<button type="button" class="pDone${r.done ? ' back' : ''}" aria-label="${r.done ? '戻す' : '済'}">${r.done ? '戻' : '済'}</button>`}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`;
@@ -1233,6 +1233,13 @@
       const x = m.extra.find((y) => 'x' + y.id === k);
       if (x && confirm(`「${x.name}」を消しますか？`)) { m.extra = m.extra.filter((y) => y !== x); persist(); render(); }
       return;
+    }
+    // 今月だけの支払いは、名前を押すと名前を変えられる
+    if (e.target.closest('.pName') && k[0] === 'x') {
+      const it = m.extra.find((y) => 'x' + y.id === k); if (!it) return;
+      const v = prompt('名前を変える', it.name);
+      if (v === null || !v.trim() || v.trim() === it.name) return;
+      it.name = v.trim(); persist(); render(); return;
     }
     if (e.target.closest('td.amt') && k[0] !== 'e' && k[0] !== 'c') {
       const it = k[0] === 'i' ? db.plan.items.find((y) => 'i' + y.id === k) : m.extra.find((y) => 'x' + y.id === k);
