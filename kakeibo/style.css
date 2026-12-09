@@ -408,3 +408,6 @@ body.inlOn .dock { display: none; }
 .planT .und { display: inline-block; padding: 2px 6px; border-radius: 6px; border: 1px dashed var(--muted); color: var(--muted); font-size: 12px; }
 .planT button.pPay { color: #fff; background: var(--accent); border-color: var(--accent); }
 .planT .pCnt { display: inline-flex; gap: 4px; } .planT .pCnt button { min-width: 2.2em; padding: 4px 0; font-size: 16px; font-weight: 700; }
+.planT td .pCnt { display: flex; gap: 6px; margin-top: 4px; }
+.planT td .pDel { display: inline-block; margin: 4px 0 0; padding: 2px 8px; font-size: 12px; }
+.planT td:nth-child(2) .pDel { display: block; }
