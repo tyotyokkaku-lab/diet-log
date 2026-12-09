@@ -441,3 +441,7 @@ body.inlOn .dock { display: none; }
 .planT td:last-child button.pPay { color: #1a73e8; background: var(--box); border-color: var(--line); }
 .planT td:last-child button.pDone { color: #d93025; }
 .planT td:last-child button.pDone.back { color: var(--muted); }
+
+/* 予算の表：1行の行は行間をつめる */
+.planT td { padding-top: 4px; padding-bottom: 4px; }
+.planT td:last-child button { padding: 3px 0; }
