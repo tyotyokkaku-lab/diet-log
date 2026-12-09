@@ -409,8 +409,7 @@ body.inlOn .dock { display: none; }
 .planT button.pPay { color: #fff; background: var(--accent); border-color: var(--accent); }
 .planT .pCnt { display: inline-flex; gap: 4px; } .planT .pCnt button { min-width: 2.2em; padding: 4px 0; font-size: 16px; font-weight: 700; }
 .planT td .pCnt { display: flex; gap: 6px; margin-top: 4px; }
-.planT td .pDel { display: inline-block; margin: 4px 0 0; padding: 2px 8px; font-size: 12px; }
-.planT td:nth-child(2) .pDel { display: block; }
+.planT td .pDel { display: inline-block; vertical-align: middle; margin: -6px 0 -6px 2px; padding: 6px 8px; border: 0; background: none; font-size: 17px; font-weight: 700; line-height: 1; min-height: 0; }
 .kpis .tapBox { cursor: pointer; border-color: var(--accent); }
 .kpis .tapBox small { display: block; font-size: 10px; color: var(--accent); }
 .planT .pCnt { align-items: center; }
