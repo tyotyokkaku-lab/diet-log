@@ -321,3 +321,8 @@ body.picking .day { scroll-margin-bottom: 270px; scroll-margin-top: 70px; }
 .day.picked { border: 2.5px solid var(--accent) !important; background: var(--accent-soft); }
 body.picking .toast { display: none; }
 .pk-btns .type-btn { justify-content: center; }
+
+.pk-extra { min-height: 40px; padding: 4px 12px; border-style: dashed; color: var(--accent); font-weight: 700; font-size: .88rem; }
+.pk-extra[aria-pressed="true"] { border-style: solid; background: var(--accent-soft); }
+.picker.extra-mode { box-shadow: 0 -6px 18px rgba(0,0,0,.12), inset 0 3px 0 var(--accent); }
+.picker.extra-mode #pkMsg { color: var(--accent); font-weight: 700; }

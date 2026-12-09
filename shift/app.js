@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-07d";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-09a";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-07d";
+const APP_VERSION = "2026-12-09a";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -484,13 +484,13 @@ document.querySelector("main").addEventListener("click", (ev) => {
 });
 
 // ---------- 連続入力（画面下の欄。押すと入って次の日へ進む） ----------
-let pick = null; // { who, date }
+let pick = null; // { who, date, extra: 2つ目を入れるモードか }
 function addDays(date, n) {
   const d = parseDate(date); d.setDate(d.getDate() + n);
   return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
 }
 function openPicker(date) {
-  pick = { who: view, date };
+  pick = { who: view, date, extra: false };
   showPickDate();
 }
 function closePicker() {
@@ -515,17 +515,34 @@ function renderPicker() {
   $("pkDate").textContent = dateLabel(date);
   $("pkNow").textContent = getShift(who, date) ? describe(getShift(who, date)) : "未設定";
   const work = typeList(who, "work"), plan = typeList(who, "plan");
+  const main = getShift(who, date);
+  const ex = !!pick.extra;
+  $("picker").classList.toggle("extra-mode", ex);
+  $("pkMsg").textContent = ex ? "2つ目に入れる予定を押してください" : "押すと入って次の日へ進みます";
   $("pkBtns").innerHTML =
-    `<button type="button" class="pk-off" data-pk="off">休み</button>` +
-    work.map((t) => typeBtnHtml(t, `data-pk="t" data-l="${esc(t.label)}"`)).join("") +
-    plan.map((t) => typeBtnHtml(t, `data-pk="t" data-l="${esc(t.label)}"`)).join("") +
-    `<button type="button" class="pk-none" data-pk="none">消す</button>`;
+    (ex ? "" : `<button type="button" class="pk-off" data-pk="off">休み</button>`) +
+    (ex ? plan.concat(work) : work.concat(plan)).map((t) => typeBtnHtml(t, `data-pk="t" data-l="${esc(t.label)}"`)).join("") +
+    (ex ? (main?.extra ? `<button type="button" class="pk-none" data-pk="none">2つ目を消す</button>` : "")
+        : `<button type="button" class="pk-none" data-pk="none">消す</button>`) +
+    // メインが入っている日だけ「＋2つ目」を出す（2つ目はメインの予定に付けて入れるため）
+    (main ? `<button type="button" class="pk-extra" data-pk="extra" aria-pressed="${ex}">${ex ? "やめる" : "＋2つ目"}</button>` : "");
 }
 $("pkBtns").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-pk]");
   if (!b || !pick) return;
   const { who, date } = pick;
   const old = state.shifts[who][date];
+  if (b.dataset.pk === "extra") { pick.extra = !pick.extra; renderPicker(); return; }
+  if (pick.extra) {
+    // 2つ目の予定として入れる（メインはそのまま。日にちは進めない）
+    const t = state.types[who][b.dataset.l];
+    const extra = b.dataset.pk === "none" ? null : { type: typeKind(t), label: b.dataset.l, start: t?.start || "", end: t?.end || "" };
+    setShift(who, date, { ...old, extra });
+    save();
+    pick.extra = false;
+    render(); renderPicker();
+    return;
+  }
   const keep = { note: old?.note || "", extra: old?.extra || null }; // メモと2つ目の予定は残す
   if (b.dataset.pk === "off") setShift(who, date, { type: "off", ...keep });
   else if (b.dataset.pk === "none") setShift(who, date, { type: "none" });
@@ -537,8 +554,8 @@ $("pkBtns").addEventListener("click", (ev) => {
   pick.date = addDays(date, 1); // 次の日へ
   showPickDate();
 });
-$("pkPrev").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, -1); showPickDate(); } });
-$("pkNext").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, 1); showPickDate(); } });
+$("pkPrev").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, -1); pick.extra = false; showPickDate(); } });
+$("pkNext").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, 1); pick.extra = false; showPickDate(); } });
 $("pkClose").addEventListener("click", closePicker);
 $("pkDetail").addEventListener("click", () => { if (pick) { const d = pick.date; closePicker(); openDay(d, view); } });
 
