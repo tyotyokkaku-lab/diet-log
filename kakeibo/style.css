@@ -411,3 +411,8 @@ body.inlOn .dock { display: none; }
 .planT td .pCnt { display: flex; gap: 6px; margin-top: 4px; }
 .planT td .pDel { display: inline-block; margin: 4px 0 0; padding: 2px 8px; font-size: 12px; }
 .planT td:nth-child(2) .pDel { display: block; }
+.kpis .tapBox { cursor: pointer; border-color: var(--accent); }
+.kpis .tapBox small { display: block; font-size: 10px; color: var(--accent); }
+.planT .pCnt { align-items: center; }
+.planT .pCnt small { display: inline; font-size: 13px; color: var(--muted); }
+.planT .pDays { width: 3em; font-size: 16px; padding: 4px; text-align: center; border: 1px solid var(--line); border-radius: 6px; background: var(--box); color: var(--fg); }
