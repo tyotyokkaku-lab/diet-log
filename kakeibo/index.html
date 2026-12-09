@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=70">
+  <link rel="stylesheet" href="style.css?v=71">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -241,6 +241,7 @@
     <div class="field catRow"><span>項目</span><input id="fItem" type="text" placeholder="食費など"><select id="fCat" aria-label="勘定科目"></select></div>
     <div class="chips" id="itemChips"></div>
     <label class="field"><span>金額</span><input id="fAmount" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
+    <p class="sub" id="fParts" hidden></p>
     <div class="feeBox wide" id="fFeeBox" hidden>
       <span>手数料</span>
       <button type="button" data-fee="0">なし</button>
@@ -325,6 +326,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=70"></script>
+  <script src="app.js?v=71"></script>
 </body>
 </html>
