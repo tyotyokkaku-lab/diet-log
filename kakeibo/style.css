@@ -434,3 +434,11 @@ body.inlOn .dock { display: none; }
 .planT .pCnt button { min-width: 2em; }
 .planT th:first-child, .planT td:first-child { width: auto; }
 #scroller { overflow-x: hidden; }
+
+/* 払・済は1文字ボタン（払は青、済は赤） */
+.planT col.cB { width: 4.4em; }
+.planT td:last-child { white-space: nowrap; }
+.planT td:last-child button { display: inline-block; width: 2em; margin: 0 1px; padding: 5px 0; font-size: 14px; font-weight: 700; background: var(--box); border-color: var(--line); }
+.planT td:last-child button.pPay { color: #1a73e8; background: var(--box); border-color: var(--line); }
+.planT td:last-child button.pDone { color: #d93025; }
+.planT td:last-child button.pDone.back { color: var(--muted); }
