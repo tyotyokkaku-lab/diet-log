@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zd';
+  const APP_VERSION = '2026-12-09ze';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1104,7 +1104,7 @@
       // 時期が「日数」：1日あたり×自分で決める日数（＋−で増減）
       if (it.when === '日数') {
         const n = m.cnt[it.id] || 0, dn = !!m.done[it.id];
-        rows.push({ key: 'i' + it.id, when: '', name: it.name, wallet: it.wallet, rem: dn ? 0 : Math.max(0, amt * n - paid(it.name)), amt, count: n, id: it.id, done: dn, paidSoFar: paid(it.name) });
+        rows.push({ key: 'i' + it.id, when: '', name: it.name, wallet: it.wallet, rem: dn ? 0 : amt * n, amt, count: n, id: it.id, done: dn });
         return;
       }
       let undecided = false, fromPend = false;
@@ -1121,7 +1121,7 @@
     });
     // 家計簿で「未」にしてある支出（予算にない項目のもの）も、これから出るお金に入れる
     const names = new Set(rows.map((r) => r.name));
-    mine.filter((e) => e.pend && e.kind === 'out' && e.wallet !== 'card' && !names.has(e.item)).forEach((e) => {
+    mine.filter((e) => e.pend && e.kind === 'out' && e.wallet !== 'card' && e.amount && !names.has(e.item)).forEach((e) => {
       rows.push({ key: 'e' + e.id, when: `${+e.date.slice(8)}`, name: e.item, wallet: e.wallet, rem: e.amount, pendEntry: true });
     });
     const inc = [
@@ -1133,9 +1133,11 @@
     db.entries.forEach((e) => { if (e.date <= td) { const [b, c] = delta(e); bank += b; cash += c; } });
     const other = db.plan.other || 0;
     const have = bank + cash + other;
-    const incSum = inc.reduce((a, x) => a + x.amt, 0);
+    // 収入見込は上の枠を押して入れた金額。入れていなければ家計簿の「未」の収入の合計
+    const incAuto = inc.reduce((a, x) => a + x.amt, 0);
+    const incSum = m.incTotal ?? incAuto;
     const paySum = rows.reduce((a, r) => a + r.rem, 0);
-    return { m, rows, inc, bank, cash, other, have, incSum, paySum, rest: have + incSum - paySum, left };
+    return { m, rows, inc, incAuto, bank, cash, other, have, incSum, paySum, rest: have + incSum - paySum, left };
   }
   function renderPlan() {
     const c = planCalc();
@@ -1145,6 +1147,7 @@
     $('planHave').textContent = fmt(c.have);
     $('planHaveSub').textContent = `口座 ${fmt(c.bank)} ／ 手持 ${fmt(c.cash)}` + (c.other ? ` ／ ほか ${fmt(c.other)}` : '');
     $('planInc').textContent = fmt(c.incSum);
+    $('planIncSub').textContent = c.m.incTotal != null ? '押して変える' : c.incAuto ? '「未」の収入・押して入れる' : '押して入れる';
     $('planPay').textContent = fmt(c.paySum);
     setNum($('planRest'), c.rest);
     const und = c.rows.filter((r) => r.undecided).map((r) => r.name);
@@ -1154,12 +1157,10 @@
     const cashSum = c.rows.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + r.rem, 0);
     $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}">
       <td>${esc(r.when)}</td>
-      <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<small>${fmt(r.amt)}×${r.count}日</small><span class="pCnt"><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">× 消す</button>' : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
+      <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">× 消す</button>' : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
-      <td>${r.pendEntry || r.daily ? '' : (r.done ? '' : '<button type="button" class="pPay">払う</button>') + `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}</td></tr>`).join('')
+      <td>${r.pendEntry || r.daily ? '' : (r.done || r.count !== undefined ? '' : '<button type="button" class="pPay">払う</button>') + `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`;
-    $('planInRows').innerHTML = c.inc.map((x) => `<tr data-k="${x.key}"><td>${esc(x.name)}${x.pendEntry ? '<span class="pbadge">未</span>' : ''}</td><td class="amt">${fmt(x.amt)}</td><td>${x.pendEntry ? '' : '<button type="button" class="pDel" aria-label="消す">×</button>'}</td></tr>`).join('')
-      || '<tr><td colspan="3" class="sub">なし（家計簿で「未」にした収入もここに入ります）</td></tr>';
     $('planOther').value = c.other ? String(c.other) : '';
     $('planItems').innerHTML = db.plan.items.map((it) => `<li data-id="${it.id}">
       <input class="pw" value="${esc(it.when)}" placeholder="時期">
@@ -1210,9 +1211,21 @@
       persist(); render();
     }
   });
-  $('planInRows').addEventListener('click', (e) => {
-    const tr = e.target.closest('tr[data-k]'); if (!tr || !e.target.closest('.pDel')) return;
-    const m = planMonth(); m.inc = m.inc.filter((x) => 'n' + x.id !== tr.dataset.k); persist(); render();
+  // 日数を直接入れる
+  $('planRows').addEventListener('change', (e) => {
+    const inp = e.target.closest('.pDays'); if (!inp) return;
+    const tr = inp.closest('tr[data-k]'), n = toNum(inp.value || '0');
+    if (!Number.isFinite(n) || n < 0) { toast('日数を数字で入れてください'); render(); return; }
+    planMonth().cnt[Number(tr.dataset.k.slice(1))] = n; persist(); render();
+  });
+  // 収入見込は上の枠を押して入れる（空にすると家計簿の「未」の収入の合計に戻る）
+  $('planIncBox').addEventListener('click', () => {
+    const m = planMonth(), c = planCalc();
+    const v = prompt('今月の収入見込（空にすると家計簿の「未」の収入の合計）', m.incTotal != null ? String(m.incTotal) : c.incAuto ? String(c.incAuto) : '');
+    if (v === null) return;
+    if (!v.trim()) delete m.incTotal;
+    else { const n = toNum(v); if (!Number.isFinite(n)) { toast('数字で入れてください'); return; } m.incTotal = n; }
+    persist(); render();
   });
   const planAdd = (nameEl, amtEl, walletEl, list) => {
     const name = nameEl.value.trim(), amt = toNum(amtEl.value);
@@ -1222,7 +1235,6 @@
     nameEl.value = ''; amtEl.value = ''; persist(); render();
   };
   $('planAddX').addEventListener('click', () => planAdd($('planXName'), $('planXAmt'), $('planXWallet'), planMonth().extra));
-  $('planAddInc').addEventListener('click', () => planAdd($('planIName'), $('planIAmt'), null, planMonth().inc));
   $('planOther').addEventListener('change', () => {
     const v = $('planOther').value.trim(), n = v ? toNum(v) : 0;
     if (!Number.isFinite(n)) { toast('数字で入れてください'); return; }

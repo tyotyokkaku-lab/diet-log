@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=58">
+  <link rel="stylesheet" href="style.css?v=59">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -73,7 +73,7 @@
     <p class="sub" id="planLeft"></p>
     <div class="kpis">
       <div><span>所持金</span><b id="planHave">0</b></div>
-      <div><span>収入見込</span><b id="planInc">0</b></div>
+      <div id="planIncBox" class="tapBox"><span>収入見込</span><b id="planInc">0</b><small id="planIncSub"></small></div>
       <div><span>支払い</span><b id="planPay">0</b></div>
     </div>
     <p class="sub" id="planHaveSub"></p>
@@ -87,14 +87,6 @@
       <select id="planXWallet"><option value="bank">口座</option><option value="cash" selected>現金</option></select>
       <input id="planXAmt" type="text" inputmode="numeric" placeholder="金額">
       <button type="button" id="planAddX">追加</button>
-    </div>
-
-    <h2>収入見込</h2>
-    <table class="ytable planT"><tbody id="planInRows"></tbody></table>
-    <div class="planAdd">
-      <input id="planIName" type="text" placeholder="入る予定のお金">
-      <input id="planIAmt" type="text" inputmode="numeric" placeholder="金額">
-      <button type="button" id="planAddInc">追加</button>
     </div>
 
     <h2>所持金に足すお金</h2>
@@ -336,6 +328,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=58"></script>
+  <script src="app.js?v=59"></script>
 </body>
 </html>
