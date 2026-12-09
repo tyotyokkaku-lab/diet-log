@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zq';
+  const APP_VERSION = '2026-12-09zr';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -810,9 +810,13 @@
     inp.type = 'text'; inp.className = 'inl';
     if (field === 'amount') { inp.inputMode = 'numeric'; inp.value = String(ent.amount); } else { inp.value = ent.item || ''; inp.placeholder = '項目'; }
     td.textContent = ''; td.appendChild(inp);
+    // 金額は列がせまいので、左の項目の上まで広げて全部の桁が見えるようにする
+    if (field === 'amount') td.classList.add('inlAmt');
     // 書きかえ中は下の入力欄をかくし、キーボードの上に書きかえる行が見えるようにする
     document.body.classList.add('inlOn'); fitDock();
-    inp.focus(); inp.select();
+    inp.focus();
+    // 全部選んだ状態にはせず、カーソルを最後に置く
+    try { const n = inp.value.length; inp.setSelectionRange(n, n); } catch {}
     [100, 350, 700].forEach((t) => setTimeout(fitDock, t));
     let done = false;
     const finish = (save) => {
