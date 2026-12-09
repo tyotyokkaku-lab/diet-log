@@ -416,3 +416,21 @@ body.inlOn .dock { display: none; }
 .planT .pCnt { align-items: center; }
 .planT .pCnt small { display: inline; font-size: 13px; color: var(--muted); }
 .planT .pDays { width: 3em; font-size: 16px; padding: 4px; text-align: center; border: 1px solid var(--line); border-radius: 6px; background: var(--box); color: var(--fg); }
+
+/* 予算の表は画面の幅におさめる（左右に動かない） */
+#view-plan { overflow-x: hidden; }
+.planT { table-layout: fixed; width: 100%; }
+.planT col.cW { width: 2.4em; }
+.planT col.cA { width: 4.9em; }
+.planT col.cB { width: 3.1em; }
+.planT th, .planT td { padding-left: 2px; padding-right: 2px; }
+.planT td { font-size: 13px; overflow: hidden; }
+.planT td:nth-child(1) { white-space: nowrap; font-size: 11px; width: auto; }
+.planT td:nth-child(2) { word-break: break-all; font-size: 14px; }
+.planT td.amt { white-space: nowrap; }
+.planT td:last-child { width: auto; white-space: normal; text-align: center; }
+.planT td:last-child button { display: block; width: 100%; margin: 2px 0; padding: 4px 0; font-size: 12px; }
+.planT .pCnt { flex-wrap: wrap; }
+.planT .pCnt button { min-width: 2em; }
+.planT th:first-child, .planT td:first-child { width: auto; }
+#scroller { overflow-x: hidden; }
