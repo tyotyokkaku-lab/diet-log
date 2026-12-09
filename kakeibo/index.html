@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=60">
+  <link rel="stylesheet" href="style.css?v=61">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -81,7 +81,7 @@
 
     <h2>これからの支払い</h2>
     <p class="sub">金額を押すと今月だけ変えられます。「払う」は払った分を家計簿に記録して残りを減らします（何回かに分けてもOK）。全部終わったら「済」。家計簿に同じ項目で記録した分も自動で引きます。「月通し」は1日あたり×残りの日数です。</p>
-    <table class="ytable planT"><thead><tr><th>時期</th><th>項目</th><th>口座</th><th>現金</th><th></th></tr></thead><tbody id="planRows"></tbody></table>
+    <table class="ytable planT"><colgroup><col class="cW"><col><col class="cA"><col class="cA"><col class="cB"></colgroup><thead><tr><th>時期</th><th>項目</th><th>口座</th><th>現金</th><th></th></tr></thead><tbody id="planRows"></tbody></table>
     <div class="planAdd">
       <input id="planXName" type="text" placeholder="今月だけの支払い">
       <select id="planXWallet"><option value="bank">口座</option><option value="cash" selected>現金</option></select>
@@ -325,6 +325,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=60"></script>
+  <script src="app.js?v=61"></script>
 </body>
 </html>
