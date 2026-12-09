@@ -445,3 +445,7 @@ body.inlOn .dock { display: none; }
 /* 予算の表：1行の行は行間をつめる */
 .planT td { padding-top: 4px; padding-bottom: 4px; }
 .planT td:last-child button { padding: 3px 0; }
+
+/* 一覧で金額をその場で直すとき：左の項目の上まで広げて全部の桁を見せる */
+.sheet td.inlAmt { position: relative; overflow: visible; }
+.sheet td.inlAmt input.inl { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 8.5em; z-index: 2; text-align: right; }
