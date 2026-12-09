@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zi';
+  const APP_VERSION = '2026-12-09zj';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -833,7 +833,11 @@
   // 下の欄（最新の行＋入力欄＋タブ）の高さだけ、画面の下をあける。キーボードが出たらその上に出す
   const dock = $('dock');
   // 入力中はタブを隠して、入力欄を広く見せる
-  dock.addEventListener('focusin', (e) => { if (e.target.matches('input[type=text]')) dock.classList.add('typing'); });
+  dock.addEventListener('focusin', (e) => {
+    if (e.target.matches('input[type=text]')) dock.classList.add('typing');
+    // キーボードが出きるまで何回か位置を合わせ直す（候補を押してすぐ金額に移ったときもずれないように）
+    [0, 100, 250, 450, 700, 1000].forEach((t) => setTimeout(fitDock, t));
+  });
   dock.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && dock.contains(a) && a.matches('input[type=text]'))) dock.classList.remove('typing'); }, 50));
   // 入力中に下の欄のボタン（支出・口座・経費・未・候補など）を押しても、キーボードを閉じない
   let keepInput = null;
@@ -850,6 +854,7 @@
     if (keepInput && !typingInput()) keepInput.focus();
     keepInput = null;
   });
+  const KB_BAR = 'GestureEvent' in window ? 58 : 0;
   const fitDock = () => {
     // キーボードが出たとき（表示できる高さが大きく減ったとき）だけ持ち上げる。引っぱったときの揺れでは動かさない
     const vv = window.visualViewport;
@@ -870,7 +875,8 @@
     }
     sc.style.bottom = dock.offsetHeight + 'px';
     dock.classList.toggle('kb', kb > 80);
-    dock.style.transform = kb > 80 ? `translateY(${-kb}px)` : '';
+    // iPhone はキーボードの上に「∧ ∨ ✓」の帯がかぶさるので、その分も上げる
+    dock.style.transform = kb > 80 ? `translateY(${-(kb + KB_BAR)}px)` : '';
   };
   if (window.ResizeObserver) new ResizeObserver(fitDock).observe(dock);
   if (window.visualViewport) {
