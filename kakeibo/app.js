@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zp';
+  const APP_VERSION = '2026-12-09zq';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -177,12 +177,13 @@
     else if (r.kind === 'out') cls = r.amount < 0 ? 'amtIn' : '';
     else cls = 'amtMove';
     // 引出・預入は向き（口座→現金など）。手数料があるときは手数料を出す
+    const many = r.parts && r.parts.length > 1 ? `<span class="tag">${r.parts.length}回分</span>` : '';
     const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→現金' : r.kind === 'dep' ? '現金→口座' : r.wallet === 'cash' ? '現金' : r.wallet === 'card' ? 'カード' : '';
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
       <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
-      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}</div></td>
+      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}${many}</div></td>
       <td class="${cls} ${sm(r.amount)}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
   }
   function render() {
@@ -620,6 +621,8 @@
       ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi && !!e.pend === !!data.pend)
       : [];
     if (same.length) {
+      // 合わせた内訳を残しておく（あとで「2回分」と見えるように）
+      data.parts = [...same.flatMap((e) => e.parts || [e.amount]), data.amount];
       data.amount += same.reduce((a, e) => a + e.amount, 0);
       if (!data.cat) { const c = same.find((e) => e.cat); if (c) data.cat = c.cat; }
       db.entries = db.entries.filter((e) => !same.includes(e));
@@ -645,6 +648,8 @@
     $('fItem').value = entry.item;
     fillCats(entry.cat || '');
     $('fAmount').value = String(entry.amount);
+    $('fParts').hidden = !(entry.parts && entry.parts.length > 1);
+    $('fParts').textContent = entry.parts ? `${entry.parts.map(fmt).join(' ＋ ')} を合わせた金額です（同じ日・同じ項目なので1行にまとめました）` : '';
     editor.setWallet(entry.wallet || 'bank');
     editor.setKind(entry.kind);
     editor.setFee(entry.fee || 0);
@@ -742,6 +747,7 @@
     const orig = db.entries.find((x) => x.id === editId);
     // 1つ目は元の記録をそのまま直す。2つ目からは元のすぐ後ろに並ぶように、少しだけ大きい番号にする
     Object.assign(orig, data, { item: parts[0].item, amount: parts[0].amount });
+    delete orig.parts;
     const used = new Set(db.entries.map((x) => x.id));
     let step = 0;
     parts.slice(1).forEach((p) => {
@@ -756,6 +762,7 @@
     e.preventDefault();
     const data = editor.read(); if (!data) return;
     const ent = db.entries.find((x) => x.id === editId);
+    if (data.amount !== ent.amount) delete ent.parts; // 金額を直したら内訳は消す
     Object.assign(ent, data);
     if (ent.cat === undefined) delete ent.cat;
     if (!ent.pend) delete ent.pend;
@@ -816,7 +823,7 @@
           const n = toNum(inp.value);
           const n0 = inp.value.trim() ? n : 0;
           if (!Number.isFinite(n0)) { toast('金額を数字で入れてください'); render(); return; }
-          if (n0 !== ent.amount) { ent.amount = n0; persist(); toast('金額を直しました'); }
+          if (n0 !== ent.amount) { ent.amount = n0; delete ent.parts; persist(); toast('金額を直しました'); }
         } else {
           const v = inp.value.trim();
           if (v !== (ent.item || '')) { ent.item = v; persist(); toast('項目を直しました'); }
