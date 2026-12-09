@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09ze';
+  const APP_VERSION = '2026-12-09zf';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1131,7 +1131,7 @@
     // 所持金は今日までの記録の口座・手持（未は入っていない）
     let bank = db.start?.bank || 0, cash = db.start?.cash || 0;
     db.entries.forEach((e) => { if (e.date <= td) { const [b, c] = delta(e); bank += b; cash += c; } });
-    const other = db.plan.other || 0;
+    const other = 0; // 所持金は家計簿の口座＋手持だけ
     const have = bank + cash + other;
     // 収入見込は上の枠を押して入れた金額。入れていなければ家計簿の「未」の収入の合計
     const incAuto = inc.reduce((a, x) => a + x.amt, 0);
@@ -1161,7 +1161,6 @@
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
       <td>${r.pendEntry || r.daily ? '' : (r.done || r.count !== undefined ? '' : '<button type="button" class="pPay">払う</button>') + `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`;
-    $('planOther').value = c.other ? String(c.other) : '';
     $('planItems').innerHTML = db.plan.items.map((it) => `<li data-id="${it.id}">
       <input class="pw" value="${esc(it.when)}" placeholder="時期">
       <input class="pn" value="${esc(it.name)}" placeholder="項目">
@@ -1235,11 +1234,6 @@
     nameEl.value = ''; amtEl.value = ''; persist(); render();
   };
   $('planAddX').addEventListener('click', () => planAdd($('planXName'), $('planXAmt'), $('planXWallet'), planMonth().extra));
-  $('planOther').addEventListener('change', () => {
-    const v = $('planOther').value.trim(), n = v ? toNum(v) : 0;
-    if (!Number.isFinite(n)) { toast('数字で入れてください'); return; }
-    planMonth(); db.plan.other = n; persist(); render();
-  });
   // 毎月の支払い（基本）の編集
   $('planItems').addEventListener('change', (e) => {
     const li = e.target.closest('li[data-id]'); if (!li) return;
