@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zb';
+  const APP_VERSION = '2026-12-09zc';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1062,6 +1062,22 @@
       db.plan.mcAdded = true;
       if (!db.plan.items.some((x) => x.name === 'メルカード')) { db.plan.seq = (db.plan.seq || 0) + 1; db.plan.items.push({ id: db.plan.seq, when: '', name: 'メルカード', wallet: 'bank', amt: null }); }
     }
+    // ガス車 立替は「6500×仕事に入る日数」。12月だけの支払いから、日数で増減できる毎月の支払いにする（1回だけ）
+    if (!db.plan.gasDays) {
+      db.plan.gasDays = true;
+      if (!db.plan.items.some((x) => x.name === 'ガス車 立替')) {
+        db.plan.seq = (db.plan.seq || 0) + 1;
+        const gid = db.plan.seq;
+        db.plan.items.push({ id: gid, when: '日数', name: 'ガス車 立替', wallet: 'cash', amt: 6500 });
+        Object.entries(db.plan.months).forEach(([, mm]) => {
+          const x = (mm.extra || []).find((y) => y.name === 'ガス車 立替');
+          if (!x) return;
+          mm.cnt = mm.cnt || {};
+          mm.cnt[gid] = Math.round(x.amt / 6500);
+          mm.extra = mm.extra.filter((y) => y !== x);
+        });
+      }
+    }
     // メルカードは支払日が決まっていない（好きなときに払う）ので、時期を空に戻す（1回だけ）
     if (!db.plan.mcWhen2) {
       db.plan.mcWhen2 = true;
@@ -1069,6 +1085,7 @@
     }
     const k = planYm();
     db.plan.months[k] = db.plan.months[k] || { amt: {}, done: {}, extra: [], inc: [] };
+    db.plan.months[k].cnt = db.plan.months[k].cnt || {};
     return db.plan.months[k];
   }
   const daysLeft = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate() - t.getDate() + 1; };
@@ -1083,6 +1100,12 @@
     db.plan.items.forEach((it) => {
       let amt = m.amt[it.id] ?? it.amt;
       const daily = it.when === '月通し', done = !!m.done[it.id];
+      // 時期が「日数」：1日あたり×自分で決める日数（＋−で増減）
+      if (it.when === '日数') {
+        const n = m.cnt[it.id] || 0;
+        rows.push({ key: 'i' + it.id, when: '', name: it.name, wallet: it.wallet, rem: amt * n, amt, count: n, id: it.id });
+        return;
+      }
       let undecided = false, fromPend = false;
       if (amt === null || amt === undefined) {
         const pv = pendOut(it.name);
@@ -1130,9 +1153,9 @@
     const cashSum = c.rows.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + r.rem, 0);
     $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}">
       <td>${esc(r.when)}</td>
-      <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
+      <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<small>${fmt(r.amt)}×${r.count}日</small>` : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
-      <td>${r.pendEntry || r.daily ? '' : !r.when && !r.extra && !r.done ? '<button type="button" class="pPay">払う</button>' : `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}</td></tr>`).join('')
+      <td>${r.count !== undefined ? '<span class="pCnt"><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>' : r.pendEntry || r.daily ? '' : !r.when && !r.extra && !r.done ? '<button type="button" class="pPay">払う</button>' : `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`;
     $('planInRows').innerHTML = c.inc.map((x) => `<tr data-k="${x.key}"><td>${esc(x.name)}${x.pendEntry ? '<span class="pbadge">未</span>' : ''}</td><td class="amt">${fmt(x.amt)}</td><td>${x.pendEntry ? '' : '<button type="button" class="pDel" aria-label="消す">×</button>'}</td></tr>`).join('')
       || '<tr><td colspan="3" class="sub">なし（家計簿で「未」にした収入もここに入ります）</td></tr>';
@@ -1151,6 +1174,11 @@
     if (e.target.closest('.pDone')) {
       const dk = k[0] === 'i' ? k.slice(1) : k;
       if (m.done[dk]) delete m.done[dk]; else m.done[dk] = true;
+      persist(); render(); return;
+    }
+    if (e.target.closest('.pMinus, .pPlus')) {
+      const id = Number(k.slice(1));
+      m.cnt[id] = Math.max(0, (m.cnt[id] || 0) + (e.target.closest('.pPlus') ? 1 : -1));
       persist(); render(); return;
     }
     // 時期が決まっていない支払い（メルカードなど）は、払った分だけ家計簿に記録して残りを減らす
