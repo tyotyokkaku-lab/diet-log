@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09z';
+  const APP_VERSION = '2026-12-09za';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1039,7 +1039,7 @@
       it('月通し', 'ガソリン', 'cash', 800), it('月通し', '食費', 'cash', 2500),
       it('', '別口座へ 家', 'cash', 30000),
       it('月末', '国民年金', 'bank', 17860), it('月末', '健康保険料', 'bank', 24270), it('月末', '月極駐車場', 'cash', 18000),
-      it('', 'メルカード', 'bank', null),
+      it('27', 'メルカード', 'bank', null),
     ];
     const months = {
       '2026-12': {
@@ -1060,7 +1060,12 @@
     // 毎月の支払いにメルカード（金額は決まったら入れる）を1回だけ足す
     if (!db.plan.mcAdded) {
       db.plan.mcAdded = true;
-      if (!db.plan.items.some((x) => x.name === 'メルカード')) { db.plan.seq = (db.plan.seq || 0) + 1; db.plan.items.push({ id: db.plan.seq, when: '', name: 'メルカード', wallet: 'bank', amt: null }); }
+      if (!db.plan.items.some((x) => x.name === 'メルカード')) { db.plan.seq = (db.plan.seq || 0) + 1; db.plan.items.push({ id: db.plan.seq, when: '27', name: 'メルカード', wallet: 'bank', amt: null }); }
+    }
+    // メルカードの引き落とし日は27日（1回だけ）
+    if (!db.plan.mcWhen) {
+      db.plan.mcWhen = true;
+      db.plan.items.forEach((x) => { if (x.name === 'メルカード' && !x.when) x.when = '27'; });
     }
     const k = planYm();
     db.plan.months[k] = db.plan.months[k] || { amt: {}, done: {}, extra: [], inc: [] };
