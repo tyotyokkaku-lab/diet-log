@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-09b";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-09c";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-09b";
+const APP_VERSION = "2026-12-09c";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -231,14 +231,13 @@ function pillColor(key) {
   return PILL_COLORS[colorMap[key]];
 }
 let usMode = (() => { try { return localStorage.getItem("shiftcal.usMode") || "name"; } catch { return "name"; } })();
+// 1日に予定が複数あるときは、欄を等分して全部の名前を並べる（2つなら半分、3つなら3等分）
 function pillHtml(e) {
-  const p = pillMain(e);
-  if (!e?.extra) return p;
-  const x = e.extra;
-  const tip = [x.label || "予定", timeText(x)].filter(Boolean).join(" ");
-  return `<span class="pill-wrap">${p}<i class="extra-dot ${x.type}" style="--pc:${pillColor(x.label || timeText(x) || x.type)}" title="${esc(tip)}" aria-label="もう1つの予定：${esc(tip)}"></i></span>`;
+  const items = e ? [e, ...(e.extra ? [e.extra] : [])] : [];
+  if (items.length <= 1) return pillMain(e);
+  return `<span class="pill-split n${items.length}">${items.map((x) => pillMain(x, items.length)).join("")}</span>`;
 }
-function pillMain(e) {
+function pillMain(e, parts = 1) {
   if (!e) return `<span class="pill none">–</span>`;
   if (e.type === "off") return `<span class="pill off">${esc(e.label && e.label.length <= 3 ? e.label : "休み")}</span>`;
   const t = e.start || e.end ? `${hm(e.start)}〜${hm(e.end)}` : "";
@@ -246,7 +245,13 @@ function pillMain(e) {
   const showTime = usMode === "time" ? !!t : !name && !!t;
   const text = showTime ? t : (name || "仕事");
   const color = pillColor(e.label || timeText(e) || e.type);
-  return `<span class="pill ${e.type} ${showTime ? "time" : ""}" style="--pc:${color}">${esc(text)}</span>`;
+  // 分けて並べるときは、名前の長さに合わせて文字を小さくして全部見せる
+  let fit = "";
+  if (parts > 1) {
+    const w = [...text].reduce((n, ch) => n + (/[\x20-\x7e]/.test(ch) ? 0.55 : 1), 0) * parts;
+    fit = w <= 6 ? "" : w <= 9 ? "fit-a" : w <= 12 ? "fit-b" : "fit-c";
+  }
+  return `<span class="pill ${e.type} ${showTime ? "time" : ""} ${fit}" style="--pc:${color}">${esc(text)}</span>`;
 }
 
 function renderUs() {
