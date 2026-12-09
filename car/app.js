@@ -1,7 +1,7 @@
 // 社用車メンテナンス
 // サーバー未接続:データはこの端末のブラウザ内(IndexedDB)だけに保存
 // サーバー接続中:サーバー(Cloudflare Workers + D1)が正。この端末には表示用の控えを保存
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.2.2";
 
 const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, "0");
@@ -139,7 +139,7 @@ function statusBlock(title, list, limKm, limMo) {
   const cur = latestKm(), used = Math.max(0, cur - last.odo), remKm = limKm - used, mo = monthsSince(last.date), remMo = limMo - mo;
   let cls = ""; if (remKm <= 0 || remMo <= 0) cls = "ng"; else if (remKm <= limKm * 0.1 || remMo <= 1) cls = "warn";
   const label = cls === "ng" ? "交換時期を過ぎています" : cls === "warn" ? "もうすぐ交換時期" : "問題なし";
-  return `<div class="st ${cls}"><b>${title}:${label}</b><span>前回 ${esc(last.date)}(${fmt(last.odo)}km)から ${fmt(used)}km 走行<br>あと ${fmt(Math.max(0, remKm))}km / ${Math.max(0, remMo).toFixed(1)}か月</span></div>`;
+  return `<div class="st ${cls}"><b>${title}:${label}</b><span>前回 ${esc(last.date)}(${fmt(last.odo)}km)から ${fmt(used)}km 走行</span><div class="rem">あと <em>${fmt(Math.max(0, remKm))}km</em> / ${Math.max(0, remMo).toFixed(1)}か月</div></div>`;
 }
 
 function dailyList() {

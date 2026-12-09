@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0))return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <title>家計簿</title>
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="家計簿">
+  <link rel="stylesheet" href="style.css?v=72">
+</head>
+<body>
+  <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
+  <div id="scroller" class="scroller">
+  <!-- 家計簿（一覧） -->
+  <main id="view-list" class="view">
+    <section id="setup" class="card" hidden>
+      <h2>はじめに</h2>
+      <p>今の残高を入れてください（あとから設定で変えられます）。</p>
+      <label class="field"><span>口座</span><input id="setupBank" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
+      <label class="field"><span>現金</span><input id="setupCash" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
+      <button id="setupSave" class="primary" type="button">はじめる</button>
+    </section>
+
+    <div class="listHead" id="listHead">
+    <nav class="month">
+      <button type="button" class="prev" aria-label="前の月">‹</button>
+      <label class="monthPick"><h1 class="monthLabel"></h1><span class="caret">▾</span><input type="month" class="monthInput" aria-label="年と月を選ぶ"></label>
+      <button type="button" class="thisMonth" hidden>今月</button>
+      <button type="button" class="next" aria-label="次の月">›</button>
+    </nav>
+    <p class="monthSum" id="monthSum"></p>
+    </div>
+
+    <table class="sheet">
+      <thead><tr><th>日</th><th>項目</th><th>金額</th><th>口座</th><th>現金</th><th>合計</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden>この月の記録はまだありません</p>
+  </main>
+
+  <!-- 集計 -->
+  <main id="view-sum" class="view" hidden>
+    <nav class="month">
+      <button type="button" class="prev" aria-label="前の月">‹</button>
+      <label class="monthPick"><h1 class="monthLabel"></h1><span class="caret">▾</span><input type="month" class="monthInput" aria-label="年と月を選ぶ"></label>
+      <button type="button" class="thisMonth" hidden>今月</button>
+      <button type="button" class="next" aria-label="次の月">›</button>
+    </nav>
+    <div class="kpis">
+      <div><span>支出</span><b id="sumOut">0</b></div>
+      <div><span>収入</span><b id="sumIn">0</b></div>
+      <div><span>差し引き</span><b id="sumNet">0</b></div>
+    </div>
+    <p class="sub" id="sumEnd"></p>
+    <p class="sub" id="sumMore"></p>
+    <h2>項目ごとの支出</h2>
+    <ul class="bars" id="bars"></ul>
+    <h2>収入</h2>
+    <ul class="bars in" id="barsIn"></ul>
+  </main>
+
+  <!-- 予算（今月あといくら使えるか） -->
+  <main id="view-plan" class="view plan" hidden>
+    <h1 id="planTitle">これから</h1>
+    <p class="sub" id="planLeft"></p>
+    <div class="kpis">
+      <div><span>所持金</span><b id="planHave">0</b></div>
+      <div id="planIncBox" class="tapBox"><span>収入見込</span><b id="planInc">0</b><small id="planIncSub"></small></div>
+      <div><span>支払い</span><b id="planPay">0</b></div>
+    </div>
+    <p class="sub" id="planHaveSub"></p>
+    <div class="planRest"><span>残り（あと使えるお金）</span><b id="planRest">0</b><small id="planPerDay"></small></div>
+
+    <h2>これからの支払い</h2>
+    <p class="sub">金額を押すと今月だけ変えられます。「払」は払った分を家計簿に記録して残りを減らします（何回かに分けてもOK）。全部終わったら「済」、間違えたら「戻」。家計簿に同じ項目で記録した分も自動で引きます。「月通し」は1日あたり×残りの日数です。前の月に「済」にしなかった支払いは、次の月に「前月」として持ちこします（「済」を押すまで）。</p>
+    <table class="ytable planT"><colgroup><col class="cW"><col><col class="cA"><col class="cA"><col class="cB"></colgroup><thead><tr><th>時期</th><th>項目</th><th>口座</th><th>現金</th><th></th></tr></thead><tbody id="planRows"></tbody></table>
+    <div class="planAdd">
+      <input id="planXName" type="text" placeholder="今月だけの支払い">
+      <select id="planXWallet"><option value="bank">口座</option><option value="cash" selected>現金</option></select>
+      <input id="planXAmt" type="text" inputmode="numeric" placeholder="金額">
+      <button type="button" id="planAddX">追加</button>
+    </div>
+
+
+    <details class="planBase">
+      <summary>毎月の支払い（基本）を編集する</summary>
+      <p class="sub">毎月はじめにこの金額で出ます。時期は「月初」「25」「月末」「月通し」「日数」など。「月通し」の金額は1日あたり×月末までの日数、「日数」の金額は1日あたり×自分で決める日数（予算の表の＋−で増減）です。毎月金額が変わるもの（メルカードなど）は金額を空にすると「未定」になり、決まったら予算の表の「未定」を押して入れます。</p>
+      <ul id="planItems"></ul>
+      <button type="button" id="planAddItem">毎月の支払いを足す</button>
+    </details>
+  </main>
+
+  <!-- 申告（経費と給料を年ごとに集計。確定申告用） -->
+  <main id="view-tax" class="view" hidden>
+    <nav class="month">
+      <button type="button" class="yprev" aria-label="前の年">‹</button>
+      <h1 id="yearLabel"></h1>
+      <button type="button" class="ynext" aria-label="次の年">›</button>
+    </nav>
+    <div class="kpis two">
+      <div><span>経費（年）</span><b id="taxKeihi">0</b></div>
+      <div><span>給料（年）</span><b id="taxSalary">0</b></div>
+    </div>
+    <h2>月ごと</h2>
+    <table class="ytable">
+      <thead><tr><th>月</th><th>経費</th><th>給料</th></tr></thead>
+      <tbody id="yRows"></tbody>
+      <tfoot id="yFoot"></tfoot>
+    </table>
+    <h2>給料の項目ごと</h2>
+    <ul class="bars" id="salaryBars"></ul>
+    <h2>給料の月ごと</h2>
+    <p class="sub">金額をタップすると、何日にいくら入ったかが出ます。</p>
+    <table class="ytable stable" id="salaryTable"><thead></thead><tbody></tbody><tfoot></tfoot></table>
+    <div class="salDetail" id="salaryDetail" hidden></div>
+    <h2>経費の勘定科目ごと</h2>
+    <p class="sub">勘定科目を押すと、中の項目が見えます。</p>
+    <ul class="bars" id="keihiBars"></ul>
+    <h2>経費の一覧</h2>
+    <table class="klist"><tbody id="keihiList"></tbody></table>
+    <button id="keihiCsv" class="wideBtn" type="button">この年の経費をCSVで書き出す</button>
+
+    <section class="card pay" id="payCard" hidden>
+      <h2>請求書と入金</h2>
+      <p class="sub">請求書アプリの毎月の請求額と、同じ金額の「給料」の入金を探して並べます（だいたい翌月の入金）。</p>
+      <table class="ytable ptable">
+        <thead><tr><th>請求</th><th>金額</th><th>入金日</th><th>入金</th></tr></thead>
+        <tbody id="payRows"></tbody>
+      </table>
+      <div id="payExtra"></div>
+    </section>
+    <section class="card catFix" id="catFixCard" hidden>
+      <h2>経費に勘定科目を付ける</h2>
+      <p class="sub">勘定科目がまだない経費を、項目ごとにまとめました。項目の名前から、たぶんこれという勘定科目を選んであります。違うものは変えてから押してください（全部の年が対象です）。</p>
+      <ul id="catFixList"></ul>
+      <button type="button" id="catFixApply" class="primary">選んだ勘定科目を付ける</button>
+    </section>
+    <section class="card bulk">
+      <h2>まとめて経費にする</h2>
+      <p class="sub">項目を選ぶと、その項目の支出をまとめて経費にできます（昔の記録やExcelから取り込んだ記録にも）。</p>
+      <select id="bulkItem"></select>
+      <div class="seg" id="bulkScope"><button type="button" data-s="year">この年だけ</button><button type="button" data-s="all">全部の年</button></div>
+      <p class="sub" id="bulkInfo"></p>
+      <div class="bulkBtns">
+        <button id="bulkOn" type="button" class="keihiBtn on">経費にする</button>
+        <button id="bulkOff" type="button">経費から外す</button>
+      </div>
+    </section>
+    <p class="sub">経費は、支出に「経費」のマークを付けた記録です。給料は、収入のうち項目に「給料・給与・賞与・ボーナス」が入っている記録です。</p>
+  </main>
+
+  <!-- 設定 -->
+  <main id="view-set" class="view" hidden>
+    <h1>設定</h1>
+    <section class="card amz" id="amzCard" hidden>
+      <h2>Amazonの入金を「Amazon 給料」にする</h2>
+      <p class="sub">Amazonの報酬画面の入金（2026年1月〜12月の47件）と同じ金額の収入を探しました。入金の日から5日以内の記録だけです。</p>
+      <table class="klist"><tbody id="amzList"></tbody></table>
+      <p class="sub" id="amzInfo"></p>
+      <button type="button" id="amzApply" class="primary">見つかった記録を「Amazon 給料」にする</button>
+      <button type="button" id="amzSkip">やめる（このお知らせを消す）</button>
+    </section>
+    <section class="card">
+      <h2>候補の項目</h2>
+      <p class="sub">入力欄に出る候補です。よく使うものを追加すると先頭（★）に出ます。「外す」を押すと候補に出なくなります（記録は消えません）。入力欄の候補は、長押ししたまま動かすと並べかえ、動かさずに離すと「いちばん前にする／候補から外す」が出ます。</p>
+      <div class="seg" id="candKind"><button type="button" data-k="out">支出</button><button type="button" data-k="in">収入</button></div>
+      <div class="candAddRow"><input id="candName" type="text" placeholder="追加する項目（例：駐車場）"><button id="candAdd" type="button" class="primary">追加</button></div>
+      <ul class="hiddenList" id="candList"></ul>
+      <h2>候補に出さない項目</h2>
+      <p class="sub">「戻す」と、また候補に出ます。「消す」と、この一覧からも消えます（候補にはもう出ません）。</p>
+      <ul class="hiddenList" id="hiddenList"></ul>
+    </section>
+    <section class="card" id="cardPaste">
+      <h2>カードの明細をまとめて追加</h2>
+      <p class="sub">1行に1件、「日付 内容 金額」の順で貼り付けます。経費にするものは行の最後に「経費」を付けます。勘定科目を付けるときは「通信費:Microsoft」のように内容の前に書きます。「カード」の支出として追加し、口座・現金の残高は変わりません。</p>
+      <textarea id="cdText" rows="5" placeholder="2026/3/2 シール 499&#10;2026/3/9 工具 2,700 経費"></textarea>
+      <button id="cdCheck" type="button">内容を確認する</button>
+      <div id="cdPreview" hidden>
+        <p class="sub">行を押すと「経費」を付けたり外したりできます。</p>
+        <table class="klist"><tbody id="cdRows"></tbody></table>
+        <p class="sub" id="cdInfo"></p>
+        <button id="cdAdd" type="button" class="primary">追加する</button>
+      </div>
+    </section>
+    <section class="card" id="importCard">
+      <h2>Excelの記録を取り込む</h2>
+      <p class="sub">「日付・項目・金額・口座・現金・合計」の並びの家計簿を読み込みます。支出か収入か、口座か現金か、引き出し・預け入れかは、口座・現金の残高の増え方から自動で判断します。</p>
+      <label class="fileBtn">Excelファイルを選ぶ（.xlsx / .csv）<input id="xlFile" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt"></label>
+      <details>
+        <summary>ファイルが選べないときは：貼り付けで取り込む</summary>
+        <p class="sub">Excelで日付〜合計の列（A〜F）を選んでコピーし、ここに貼り付けてください。</p>
+        <textarea id="xlPaste" rows="4" placeholder="ここに貼り付け"></textarea>
+        <button id="xlPasteGo" type="button">貼り付けた内容を読み込む</button>
+      </details>
+      <label class="field wide"><span>最後の行の年</span><input id="xlYear" type="text" inputmode="numeric"><i>年</i></label>
+      <p class="sub">日付に年が入っていないときは、最後の行をこの年として、さかのぼって年を決めます（12月→1月で年が変わる）。</p>
+      <div id="xlPreview" hidden></div>
+    </section>
+    <section class="card">
+      <h2>書き出し・引っ越し</h2>
+      <button id="exportCsv" type="button">CSVで書き出す（Excel用）</button>
+      <button id="copyData" type="button">データをコピー（バックアップ）</button>
+      <button id="importData" type="button">コピーしたデータを取り込む</button>
+      <p class="sub">記録はこの端末のブラウザにだけ保存されます。ときどき「データをコピー」してメモなどに残しておくと安心です。</p>
+    </section>
+    <section class="card">
+      <h2>アプリの更新</h2>
+      <button id="updateBtn" type="button" class="primary">最新版に更新する</button>
+      <p class="sub" id="updateInfo">記録は消えません。</p>
+    </section>
+    <p class="sub center">バージョン <span id="appVersion"></span></p>
+  </main>
+  </div>
+
+  <!-- 入力シート -->
+  <div id="sheetBg" class="sheetBg" hidden></div>
+  <form id="editor" class="editor" hidden autocomplete="off">
+    <div class="seg" id="kindSeg">
+      <button type="button" data-kind="out">支出</button>
+      <button type="button" data-kind="in">収入</button>
+      <button type="button" data-kind="atm">引出</button>
+      <button type="button" data-kind="dep">預入</button>
+    </div>
+    <div class="seg" id="walletSeg">
+      <button type="button" data-wallet="bank">口座から</button>
+      <button type="button" data-wallet="cash">現金から</button>
+      <button type="button" data-wallet="card">カードで</button>
+    </div>
+    <button type="button" class="keihiBtn wide" id="fKeihi">経費（確定申告で使う支出）</button>
+    <button type="button" class="pendBtn wide" id="fPend">未（まだ入っていない・出ていない。残高に入れない）</button>
+    <p class="hint" id="kindHint"></p>
+    <label class="field"><span>日付</span><input id="fDate" type="date" required></label>
+    <div class="field catRow"><span>項目</span><input id="fItem" type="text" placeholder="食費など"><select id="fCat" aria-label="勘定科目"></select></div>
+    <div class="chips" id="itemChips"></div>
+    <label class="field"><span>金額</span><input id="fAmount" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
+    <p class="sub" id="fParts" hidden></p>
+    <div class="feeBox wide" id="fFeeBox" hidden>
+      <span>手数料</span>
+      <button type="button" data-fee="0">なし</button>
+      <button type="button" data-fee="110">110</button>
+      <button type="button" data-fee="220">220</button>
+      <button type="button" data-fee="330">330</button>
+      <input id="fFee" type="text" inputmode="numeric" placeholder="その他">
+    </div>
+    <p class="hint">返金などはマイナス（-）で入れられます</p>
+    <button type="button" class="splitBtn" id="fSplit">この記録をいくつかに分ける</button>
+    <div class="splitBox" id="splitBox" hidden>
+      <p class="hint">合計 <b id="splitTotal"></b>円を分けます。2行目からの項目と金額を入れると、1行目は残りの金額になります。</p>
+      <div id="splitRows"></div>
+      <button type="button" class="splitAdd" id="splitAdd">＋ 行を足す</button>
+      <p class="hint" id="splitMsg"></p>
+      <div class="splitBtns">
+        <button type="button" id="splitCancel">やめる</button>
+        <button type="button" class="primary" id="splitSave">分けて保存</button>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" id="fCancel">閉じる</button>
+      <button type="button" id="fDelete" class="danger">削除</button>
+      <button type="submit" class="primary" id="fSave">保存する</button>
+    </div>
+  </form>
+
+  <div id="toast" class="toast" hidden></div>
+
+
+  <!-- 下にいつも出す：最新の行・入力欄・タブ -->
+  <div id="dock" class="dock">
+    <div class="latestWrap"><table class="sheet latest"><tbody id="latest"></tbody></table></div>
+    <form id="quick" class="quick" autocomplete="off">
+      <div class="qrow">
+        <div class="seg mini" id="qKind">
+          <button type="button" data-kind="out">支出</button>
+          <button type="button" data-kind="in">収入</button>
+          <button type="button" data-kind="atm">引出</button>
+          <button type="button" data-kind="dep">預入</button>
+        </div>
+        <div class="seg mini" id="qWallet">
+          <button type="button" data-wallet="bank">口座</button>
+          <button type="button" data-wallet="cash">現金</button>
+          <button type="button" data-wallet="card">カード</button>
+        </div>
+        <button type="button" class="keihiBtn" id="qKeihi">経費</button>
+        <button type="button" class="pendBtn" id="qPend">未</button>
+      </div>
+      <div class="chips line" id="qChips"></div>
+      <div class="feeBox" id="qFeeBox" hidden>
+        <span>手数料</span>
+        <button type="button" data-fee="0">なし</button>
+        <button type="button" data-fee="110">110</button>
+        <button type="button" data-fee="220">220</button>
+        <button type="button" data-fee="330">330</button>
+        <input id="qFee" type="text" inputmode="numeric" placeholder="その他">
+      </div>
+      <div class="qrow inputs">
+        <label class="qDate"><span id="qDateLabel">今日</span><input id="qDate" type="date" aria-label="日付"></label>
+        <input id="qItem" type="text" placeholder="項目">
+        <input id="qAmount" type="text" inputmode="numeric" placeholder="金額">
+        <button type="submit" class="primary">記録</button>
+      </div>
+    </form>
+    <nav class="tabbar">
+      <button type="button" data-view="list">
+        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>家計簿
+      </button>
+      <button type="button" data-view="sum">
+        <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>集計
+      </button>
+      <button type="button" data-view="plan">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>予算
+      </button>
+      <button type="button" data-view="tax">
+        <svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg>申告
+      </button>
+      <button type="button" data-view="set">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>設定
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js?v=72"></script>
+</body>
+</html>
