@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=52">
+  <link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -65,6 +65,48 @@
     <ul class="bars" id="bars"></ul>
     <h2>収入</h2>
     <ul class="bars in" id="barsIn"></ul>
+  </main>
+
+  <!-- 予算（今月あといくら使えるか） -->
+  <main id="view-plan" class="view plan" hidden>
+    <h1 id="planTitle">これから</h1>
+    <p class="sub" id="planLeft"></p>
+    <div class="kpis">
+      <div><span>所持金</span><b id="planHave">0</b></div>
+      <div><span>収入見込</span><b id="planInc">0</b></div>
+      <div><span>支払い</span><b id="planPay">0</b></div>
+    </div>
+    <p class="sub" id="planHaveSub"></p>
+    <div class="planRest"><span>残り（あと使えるお金）</span><b id="planRest">0</b><small id="planPerDay"></small></div>
+
+    <h2>これからの支払い</h2>
+    <p class="sub">金額を押すと今月だけ変えられます。払ったら「済」。家計簿に同じ項目で記録すると、その分は自動で引きます。「月通し」は1日あたり×残りの日数です。</p>
+    <table class="ytable planT"><thead><tr><th>時期</th><th>項目</th><th>口座</th><th>現金</th><th></th></tr></thead><tbody id="planRows"></tbody></table>
+    <div class="planAdd">
+      <input id="planXName" type="text" placeholder="今月だけの支払い">
+      <select id="planXWallet"><option value="bank">口座</option><option value="cash" selected>現金</option></select>
+      <input id="planXAmt" type="text" inputmode="numeric" placeholder="金額">
+      <button type="button" id="planAddX">追加</button>
+    </div>
+
+    <h2>収入見込</h2>
+    <table class="ytable planT"><tbody id="planInRows"></tbody></table>
+    <div class="planAdd">
+      <input id="planIName" type="text" placeholder="入る予定のお金">
+      <input id="planIAmt" type="text" inputmode="numeric" placeholder="金額">
+      <button type="button" id="planAddInc">追加</button>
+    </div>
+
+    <h2>所持金に足すお金</h2>
+    <p class="sub">家計簿の口座・手持のほかに持っているお金（別の口座など）。</p>
+    <label class="field"><span>ほか</span><input id="planOther" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
+
+    <details class="planBase">
+      <summary>毎月の支払い（基本）を編集する</summary>
+      <p class="sub">毎月はじめにこの金額で出ます。時期は「月初」「25」「月末」「月通し」など。「月通し」の金額は1日あたりです。</p>
+      <ul id="planItems"></ul>
+      <button type="button" id="planAddItem">毎月の支払いを足す</button>
+    </details>
   </main>
 
   <!-- 申告（経費と給料を年ごとに集計。確定申告用） -->
@@ -282,6 +324,9 @@
       <button type="button" data-view="sum">
         <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>集計
       </button>
+      <button type="button" data-view="plan">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>予算
+      </button>
       <button type="button" data-view="tax">
         <svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/></svg>申告
       </button>
@@ -291,6 +336,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=52"></script>
+  <script src="app.js?v=53"></script>
 </body>
 </html>
