@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zh';
+  const APP_VERSION = '2026-12-09zi';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1089,12 +1089,33 @@
     return db.plan.months[k];
   }
   const daysLeft = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate() - t.getDate() + 1; };
-  function planCalc() {
-    const m = planMonth(), ym = planYm(), td = today(), left = daysLeft();
+  const prevYm = (ym) => { const [y, mo] = ym.split('-').map(Number); const d = new Date(y, mo - 2, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  // 前の月までに「済」にしていない支払いを、この月に持ちこす（土日祝で翌月に落ちる月末払いなど）
+  function carriedInto(ym) {
+    const prev = prevYm(ym), keys = Object.keys(db.plan.months);
+    if (!keys.length || prev < keys.sort()[0]) return [];
+    const r = planRowsFor(prev, false);
+    if (!r) return carriedInto(prev); // 開かなかった月はそのまま前から持ちこす
+    return r.rows.filter((x) => !x.daily && !x.pendEntry && !x.undecided && !x.done && x.rem > 0)
+      .map((x) => ({ ckey: x.carried ? x.key : `c:${prev}:${x.key}`, src: x.carried ? x.src : prev, name: x.name, wallet: x.wallet, amt: x.rem }));
+  }
+  // ある月の支払いの行（持ちこし＋毎月の支払い＋今月だけの支払い）
+  function planRowsFor(ym, cur) {
+    const m = cur ? planMonth() : db.plan.months[ym];
+    if (!m) return null;
+    m.cpaid = m.cpaid || {}; m.cnt = m.cnt || {};
+    const left = cur ? daysLeft() : 0;
     const mine = db.entries.filter((e) => e.date.startsWith(ym));
+    const carried = carriedInto(ym);
+    // 持ちこした行で「払」を押した分は、同じ名前の今月の行からは引かない
+    const cpByName = {};
+    carried.forEach((c) => { cpByName[c.name] = (cpByName[c.name] || 0) + (m.cpaid[c.ckey] || 0); });
     // その月にもう記録した分（未・カードは除く）は払ったものとして引く
-    const paid = (name) => mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.item === name).reduce((a, e) => a + e.amount, 0);
-    const rows = [];
+    const paid = (name) => Math.max(0, mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.item === name).reduce((a, e) => a + e.amount, 0) - (cpByName[name] || 0));
+    const rows = carried.map((c) => {
+      const done = !!m.done[c.ckey], cp = m.cpaid[c.ckey] || 0;
+      return { key: c.ckey, when: prevYm(ym) === c.src ? '前月' : `${+c.src.slice(5)}月`, name: c.name, wallet: c.wallet, amt: c.amt, rem: done ? 0 : Math.max(0, c.amt - cp), done, carried: true, src: c.src, paidSoFar: cp };
+    });
     // 金額が決まっていない支払い（メルカードなど）は、家計簿に同じ項目の「未」があればその金額を使う。なければ「未定」
     const pendOut = (name) => mine.filter((e) => e.pend && e.kind === 'out' && e.wallet !== 'card' && e.item === name).reduce((a, e) => a + e.amount, 0);
     db.plan.items.forEach((it) => {
@@ -1119,6 +1140,11 @@
       const done = !!m.done['x' + x.id];
       rows.push({ key: 'x' + x.id, when: '', name: x.name, wallet: x.wallet, rem: done ? 0 : x.amt < 0 ? x.amt : Math.max(0, x.amt - paid(x.name)), done, extra: true, amt: x.amt });
     });
+    return { m, rows, mine, left };
+  }
+  function planCalc() {
+    const td = today();
+    const { m, rows, mine, left } = planRowsFor(planYm(), true);
     // 家計簿で「未」にしてある支出（予算にない項目のもの）も、これから出るお金に入れる
     const names = new Set(rows.map((r) => r.name));
     mine.filter((e) => e.pend && e.kind === 'out' && e.wallet !== 'card' && e.amount && !names.has(e.item)).forEach((e) => {
@@ -1190,6 +1216,7 @@
       if (v === null || !v.trim()) return;
       const n = toNum(v); if (!Number.isFinite(n) || n <= 0) { toast('数字で入れてください'); return; }
       addEntry({ date: today(), item: r.name, amount: n, kind: 'out', wallet: r.wallet === 'bank' ? 'bank' : 'cash' });
+      if (r.carried) m.cpaid[k] = (m.cpaid[k] || 0) + n;
       persist(); render(); toast(`「${r.name}」${fmt(n)}円を記録しました`);
       return;
     }
@@ -1198,7 +1225,7 @@
       if (x && confirm(`「${x.name}」を消しますか？`)) { m.extra = m.extra.filter((y) => y !== x); persist(); render(); }
       return;
     }
-    if (e.target.closest('td.amt') && k[0] !== 'e') {
+    if (e.target.closest('td.amt') && k[0] !== 'e' && k[0] !== 'c') {
       const it = k[0] === 'i' ? db.plan.items.find((y) => 'i' + y.id === k) : m.extra.find((y) => 'x' + y.id === k);
       if (!it) return;
       const cur = k[0] === 'i' ? (m.amt[it.id] ?? it.amt ?? '') : it.amt;
