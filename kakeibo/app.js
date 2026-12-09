@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09za';
+  const APP_VERSION = '2026-12-09zb';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1039,7 +1039,7 @@
       it('月通し', 'ガソリン', 'cash', 800), it('月通し', '食費', 'cash', 2500),
       it('', '別口座へ 家', 'cash', 30000),
       it('月末', '国民年金', 'bank', 17860), it('月末', '健康保険料', 'bank', 24270), it('月末', '月極駐車場', 'cash', 18000),
-      it('27', 'メルカード', 'bank', null),
+      it('', 'メルカード', 'bank', null),
     ];
     const months = {
       '2026-12': {
@@ -1060,12 +1060,12 @@
     // 毎月の支払いにメルカード（金額は決まったら入れる）を1回だけ足す
     if (!db.plan.mcAdded) {
       db.plan.mcAdded = true;
-      if (!db.plan.items.some((x) => x.name === 'メルカード')) { db.plan.seq = (db.plan.seq || 0) + 1; db.plan.items.push({ id: db.plan.seq, when: '27', name: 'メルカード', wallet: 'bank', amt: null }); }
+      if (!db.plan.items.some((x) => x.name === 'メルカード')) { db.plan.seq = (db.plan.seq || 0) + 1; db.plan.items.push({ id: db.plan.seq, when: '', name: 'メルカード', wallet: 'bank', amt: null }); }
     }
-    // メルカードの引き落とし日は27日（1回だけ）
-    if (!db.plan.mcWhen) {
-      db.plan.mcWhen = true;
-      db.plan.items.forEach((x) => { if (x.name === 'メルカード' && !x.when) x.when = '27'; });
+    // メルカードは支払日が決まっていない（好きなときに払う）ので、時期を空に戻す（1回だけ）
+    if (!db.plan.mcWhen2) {
+      db.plan.mcWhen2 = true;
+      db.plan.items.forEach((x) => { if (x.name === 'メルカード' && x.when === '27') x.when = ''; });
     }
     const k = planYm();
     db.plan.months[k] = db.plan.months[k] || { amt: {}, done: {}, extra: [], inc: [] };
@@ -1132,7 +1132,7 @@
       <td>${esc(r.when)}</td>
       <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
-      <td>${r.pendEntry ? '' : r.daily ? '' : `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}</td></tr>`).join('')
+      <td>${r.pendEntry || r.daily ? '' : !r.when && !r.extra && !r.done ? '<button type="button" class="pPay">払う</button>' : `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`;
     $('planInRows').innerHTML = c.inc.map((x) => `<tr data-k="${x.key}"><td>${esc(x.name)}${x.pendEntry ? '<span class="pbadge">未</span>' : ''}</td><td class="amt">${fmt(x.amt)}</td><td>${x.pendEntry ? '' : '<button type="button" class="pDel" aria-label="消す">×</button>'}</td></tr>`).join('')
       || '<tr><td colspan="3" class="sub">なし（家計簿で「未」にした収入もここに入ります）</td></tr>';
@@ -1152,6 +1152,16 @@
       const dk = k[0] === 'i' ? k.slice(1) : k;
       if (m.done[dk]) delete m.done[dk]; else m.done[dk] = true;
       persist(); render(); return;
+    }
+    // 時期が決まっていない支払い（メルカードなど）は、払った分だけ家計簿に記録して残りを減らす
+    if (e.target.closest('.pPay')) {
+      const r = planCalc().rows.find((y) => y.key === k); if (!r) return;
+      const v = prompt(`「${r.name}」にいくら払いましたか？（今日の${r.wallet === 'bank' ? '口座' : '手持'}からの支出として記録します）`, r.rem > 0 ? String(r.rem) : '');
+      if (v === null || !v.trim()) return;
+      const n = toNum(v); if (!Number.isFinite(n) || n <= 0) { toast('数字で入れてください'); return; }
+      addEntry({ date: today(), item: r.name, amount: n, kind: 'out', wallet: r.wallet === 'bank' ? 'bank' : 'cash' });
+      persist(); render(); toast(`「${r.name}」${fmt(n)}円を記録しました`);
+      return;
     }
     if (e.target.closest('.pDel')) {
       const x = m.extra.find((y) => 'x' + y.id === k);
