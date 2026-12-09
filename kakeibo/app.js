@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09y';
+  const APP_VERSION = '2026-12-09z';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1039,6 +1039,7 @@
       it('月通し', 'ガソリン', 'cash', 800), it('月通し', '食費', 'cash', 2500),
       it('', '別口座へ 家', 'cash', 30000),
       it('月末', '国民年金', 'bank', 17860), it('月末', '健康保険料', 'bank', 24270), it('月末', '月極駐車場', 'cash', 18000),
+      it('', 'メルカード', 'bank', null),
     ];
     const months = {
       '2026-12': {
@@ -1056,6 +1057,11 @@
   const planYm = () => today().slice(0, 7);
   function planMonth() {
     db.plan = db.plan || planSeed();
+    // 毎月の支払いにメルカード（金額は決まったら入れる）を1回だけ足す
+    if (!db.plan.mcAdded) {
+      db.plan.mcAdded = true;
+      if (!db.plan.items.some((x) => x.name === 'メルカード')) { db.plan.seq = (db.plan.seq || 0) + 1; db.plan.items.push({ id: db.plan.seq, when: '', name: 'メルカード', wallet: 'bank', amt: null }); }
+    }
     const k = planYm();
     db.plan.months[k] = db.plan.months[k] || { amt: {}, done: {}, extra: [], inc: [] };
     return db.plan.months[k];
@@ -1067,11 +1073,18 @@
     // その月にもう記録した分（未・カードは除く）は払ったものとして引く
     const paid = (name) => mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.item === name).reduce((a, e) => a + e.amount, 0);
     const rows = [];
+    // 金額が決まっていない支払い（メルカードなど）は、家計簿に同じ項目の「未」があればその金額を使う。なければ「未定」
+    const pendOut = (name) => mine.filter((e) => e.pend && e.kind === 'out' && e.wallet !== 'card' && e.item === name).reduce((a, e) => a + e.amount, 0);
     db.plan.items.forEach((it) => {
-      const amt = m.amt[it.id] ?? it.amt, daily = it.when === '月通し';
-      const done = !!m.done[it.id];
-      const rem = daily ? amt * left : done ? 0 : amt < 0 ? amt : Math.max(0, amt - paid(it.name));
-      rows.push({ key: 'i' + it.id, when: it.when, name: it.name, wallet: it.wallet, rem, done, daily, amt, paidSoFar: daily ? 0 : paid(it.name) });
+      let amt = m.amt[it.id] ?? it.amt;
+      const daily = it.when === '月通し', done = !!m.done[it.id];
+      let undecided = false, fromPend = false;
+      if (amt === null || amt === undefined) {
+        const pv = pendOut(it.name);
+        if (pv) { amt = pv; fromPend = true; } else { amt = 0; undecided = !done && !paid(it.name); }
+      }
+      const rem = daily ? amt * left : done || undecided ? 0 : amt < 0 ? amt : Math.max(0, amt - paid(it.name));
+      rows.push({ key: 'i' + it.id, when: it.when, name: it.name, wallet: it.wallet, rem, done, daily, amt, undecided, fromPend, paidSoFar: daily ? 0 : paid(it.name) });
     });
     m.extra.forEach((x) => {
       const done = !!m.done['x' + x.id];
@@ -1105,13 +1118,14 @@
     $('planInc').textContent = fmt(c.incSum);
     $('planPay').textContent = fmt(c.paySum);
     setNum($('planRest'), c.rest);
-    $('planPerDay').textContent = `1日あたり ${fmt(Math.floor(c.rest / c.left))}円`;
-    const cell = (r, w) => (r.wallet === w ? (r.done ? '<s>' + fmt(r.amt) + '</s>' : fmt(r.rem)) : '');
+    const und = c.rows.filter((r) => r.undecided).map((r) => r.name);
+    $('planPerDay').textContent = `1日あたり ${fmt(Math.floor(c.rest / c.left))}円` + (und.length ? `（金額が未定：${und.join('・')}）` : '');
+    const cell = (r, w) => (r.wallet === w ? (r.undecided ? '<span class="und">未定</span>' : r.done ? '<s>' + fmt(r.amt) + '</s>' : fmt(r.rem)) : '');
     const bankSum = c.rows.filter((r) => r.wallet === 'bank').reduce((a, r) => a + r.rem, 0);
     const cashSum = c.rows.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + r.rem, 0);
     $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}">
       <td>${esc(r.when)}</td>
-      <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}</td>
+      <td>${esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
       <td>${r.pendEntry ? '' : r.daily ? '' : `<button type="button" class="pDone">${r.done ? '戻す' : '済'}</button>`}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`;
@@ -1122,7 +1136,7 @@
       <input class="pw" value="${esc(it.when)}" placeholder="時期">
       <input class="pn" value="${esc(it.name)}" placeholder="項目">
       <select class="pwl"><option value="bank"${it.wallet === 'bank' ? ' selected' : ''}>口座</option><option value="cash"${it.wallet !== 'bank' ? ' selected' : ''}>現金</option></select>
-      <input class="pa" inputmode="numeric" value="${it.amt}" placeholder="${it.when === '月通し' ? '1日' : '金額'}">
+      <input class="pa" inputmode="numeric" value="${it.amt ?? ''}" placeholder="${it.when === '月通し' ? '1日' : '未定'}">
       <button type="button" class="pDel" aria-label="消す">×</button></li>`).join('');
   }
   // 支払いの行：「済」で付け外し、金額を押すと今月だけの金額を変える、×で今月だけの支払いを消す
@@ -1142,9 +1156,10 @@
     if (e.target.closest('td.amt') && k[0] !== 'e') {
       const it = k[0] === 'i' ? db.plan.items.find((y) => 'i' + y.id === k) : m.extra.find((y) => 'x' + y.id === k);
       if (!it) return;
-      const cur = k[0] === 'i' ? (m.amt[it.id] ?? it.amt) : it.amt;
+      const cur = k[0] === 'i' ? (m.amt[it.id] ?? it.amt ?? '') : it.amt;
       const v = prompt(`「${it.name}」の今月の金額${it.when === '月通し' ? '（1日あたり）' : ''}`, String(cur));
       if (v === null) return;
+      if (!v.trim() && k[0] === 'i') { delete m.amt[it.id]; persist(); render(); return; }
       const n = toNum(v); if (!Number.isFinite(n)) { toast('数字で入れてください'); return; }
       if (k[0] === 'i') m.amt[it.id] = n; else it.amt = n;
       persist(); render();
@@ -1175,7 +1190,9 @@
     it.when = li.querySelector('.pw').value.trim();
     it.name = li.querySelector('.pn').value.trim();
     it.wallet = li.querySelector('.pwl').value;
-    const n = toNum(li.querySelector('.pa').value || '0'); if (Number.isFinite(n)) it.amt = n;
+    // 金額を空にすると「未定」（その月の金額は決まったら予算の表で入れる）
+    const v = li.querySelector('.pa').value.trim(), n = toNum(v);
+    if (!v) it.amt = null; else if (Number.isFinite(n)) it.amt = n;
     persist(); render();
   });
   $('planItems').addEventListener('click', (e) => {
