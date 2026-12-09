@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zj';
+  const APP_VERSION = '2026-12-09zk';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -182,7 +182,7 @@
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
       <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
-      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(lbl(r) || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}</div></td>
+      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}</div></td>
       <td class="${cls} ${sm(r.amount)}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
   }
   function render() {
@@ -226,7 +226,7 @@
       const group = (kind) => {
         const g = new Map();
         done.filter((r) => r.kind === kind).forEach((r) => {
-          const k = lbl(r) || KIND_LABEL[kind]; g.set(k, (g.get(k) || 0) + r.amount);
+          const k = r.item || r.cat || KIND_LABEL[kind]; g.set(k, (g.get(k) || 0) + r.amount);
         });
         if (kind === 'out') {
           const fees = done.reduce((s, r) => s + (r.fee || 0), 0);
@@ -777,12 +777,15 @@
       db.entries = db.entries.filter((x) => x !== ent);
       const same = addEntry(data);
       persist(); render();
-      toast(same.length ? `「未」を外して、前の「${data.item}」と合わせました` : `「${lbl(data)}」の「未」を外しました`);
+      toast(same.length ? `「未」を外して、前の「${data.item}」と合わせました` : `「${data.item || lbl(data)}」の「未」を外しました`);
       return;
     }
     // 項目・金額のところを押したら、その場で書きかえる（ほかのところは修正シート）
     const td = e.target.closest('td');
-    if (td && !tr.querySelector('input.inl') && (td.cellIndex === 1 || td.cellIndex === 2)) {
+    // 経費の行の項目を押したときは、勘定科目まで見えるように修正シートを開く
+    const ent0 = db.entries.find((x) => x.id === Number(tr.dataset.id));
+    const keihiItem = td && td.cellIndex === 1 && ent0 && ent0.keihi;
+    if (td && !keihiItem && !tr.querySelector('input.inl') && (td.cellIndex === 1 || td.cellIndex === 2)) {
       // 下の欄の最新の行を押したときは、一覧の同じ行で書きかえる（下の欄は入力中かくすので）
       let row = tr, cell = td;
       if (dock.contains(tr)) {
