@@ -1,6 +1,6 @@
 // 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zn';
+  const APP_VERSION = '2026-12-09zo';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -876,8 +876,9 @@
       }
       return;
     }
-    sc.style.bottom = dock.offsetHeight + 'px';
     dock.classList.toggle('kb', kb > 80);
+    // タブを出す／隠すを決めてから高さを測る（先に測ると、タブの分だけ一番下が隠れる）
+    sc.style.bottom = dock.offsetHeight + 'px';
     // iPhone はキーボードの上に「∧ ∨ ✓」の帯がかぶさるので、その分も上げる
     dock.style.transform = kb > 80 ? `translateY(${-(kb + KB_BAR)}px)` : '';
   };
@@ -887,6 +888,11 @@
     visualViewport.addEventListener('scroll', fitDock);
   }
   window.addEventListener('resize', fitDock);
+  // キーボードを閉じたあとなどにずれたままにならないよう、触ったときや戻ってきたときにも合わせ直す
+  $('scroller').addEventListener('touchstart', () => fitDock(), { passive: true });
+  dock.addEventListener('focusout', () => [100, 300, 600, 1000].forEach((t) => setTimeout(fitDock, t)));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) [0, 300].forEach((t) => setTimeout(fitDock, t)); });
+  window.addEventListener('pageshow', () => fitDock());
 
   // 画面を上下に引っぱっても伸びないように（中身の一番上・一番下でそれ以上動かさない）
   {
