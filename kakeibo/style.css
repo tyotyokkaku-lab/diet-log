@@ -405,3 +405,4 @@ body.inlOn .dock { display: none; }
 .planBase li button { border: 1px solid var(--line); border-radius: 8px; background: var(--box); color: var(--minus); padding: 0 8px; }
 #planAddItem { margin-top: 8px; width: 100%; }
 .planT th:nth-child(1) { text-align: center; } .planT th:nth-child(2) { text-align: left; }
+.planT .und { display: inline-block; padding: 2px 6px; border-radius: 6px; border: 1px dashed var(--muted); color: var(--muted); font-size: 12px; }
