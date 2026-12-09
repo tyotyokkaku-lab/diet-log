@@ -1,6 +1,6 @@
-// 家計簿：口座・手持・合計がスプレッドシートと同じように自動で計算される
+// 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zo';
+  const APP_VERSION = '2026-12-09zp';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -8,7 +8,7 @@
 
   // ---------- データ ----------
   // entries: { id, date:'YYYY-MM-DD', item, amount, kind:'out'|'in'|'atm'|'dep', wallet:'bank'|'cash' }
-  //   out=支出 in=収入 atm=口座→手持 dep=手持→口座。並びは日付、同じ日は入れた順
+  //   out=支出 in=収入 atm=口座→現金 dep=現金→口座。並びは日付、同じ日は入れた順
   const blank = () => ({ start: null, entries: [], seq: 0, hidden: [], custom: { out: [], in: [] } });
   let db;
   try { db = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = blank(); }
@@ -28,7 +28,7 @@
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ymd(new Date());
   const KIND_LABEL = { out: '支出', in: '収入', atm: '引出', dep: '預入' };
-  const WALLET_LABEL = { bank: '口座', cash: '手持', card: 'カード' };
+  const WALLET_LABEL = { bank: '口座', cash: '現金', card: 'カード' };
   const wl = (w) => WALLET_LABEL[w] || '口座';
   // 勘定科目（cat）があれば一覧などはそちらで出す。中身の項目は記録をタップすると見える
   const lbl = (r) => r.cat || r.item;
@@ -49,7 +49,7 @@
   const guessCat = (item) => { const g = CAT_GUESS.find(([re]) => re.test(item || '')); return g ? g[1] : ''; };
   const CATS = ['旅費交通費', '通信費', '水道光熱費', '交際費', '車両費', '消耗品費', '損害保険料', '地代家賃', '広告宣伝費', '支払手数料', '新聞図書費', '研修費', '雑費'];
 
-  // 口座・手持の増減
+  // 口座・現金の増減
   const delta = (e) => {
     // 引出・預入の手数料（fee）は口座から引かれる
     if (e.pend) return [0, 0]; // 未（まだ入っていない・出ていない）は残高に入れない
@@ -132,7 +132,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------- 描画 ----------
-  // 1行（日・項目・金額・口座・手持・合計）
+  // 1行（日・項目・金額・口座・現金・合計）
   // ---------- 祝日（日本）：土曜は青、日曜・祝日は赤 ----------
   const holCache = {};
   function holidays(y) {
@@ -176,8 +176,8 @@
     if (r.kind === 'in') cls = 'amtIn';
     else if (r.kind === 'out') cls = r.amount < 0 ? 'amtIn' : '';
     else cls = 'amtMove';
-    // 引出・預入は向き（口座→手持など）。手数料があるときは手数料を出す
-    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→手持' : r.kind === 'dep' ? '手持→口座' : r.wallet === 'cash' ? '手持' : r.wallet === 'card' ? 'カード' : '';
+    // 引出・預入は向き（口座→現金など）。手数料があるときは手数料を出す
+    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→現金' : r.kind === 'dep' ? '現金→口座' : r.wallet === 'cash' ? '現金' : r.wallet === 'card' ? 'カード' : '';
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
@@ -207,7 +207,7 @@
         return rowHTML(r, first ? `${+r.date.slice(8)}日` : '', first ? 'dayStart' : '');
       }).join('');
     }
-    // 下にいつも出す最新の行（今の口座・手持・合計）
+    // 下にいつも出す最新の行（今の口座・現金・合計）
     const last = rows[rows.length - 1];
     if (last) $('latest').innerHTML = rowHTML(last, `${+last.date.slice(5, 7)}/${+last.date.slice(8)}`, 'latestRow');
     else {
@@ -218,7 +218,7 @@
     if (view === 'sum') {
       setNum($('sumOut'), out); setNum($('sumIn'), inc); setNum($('sumNet'), inc - out);
       const endRow = inMonth[inMonth.length - 1];
-      $('sumEnd').textContent = endRow ? `この月の終わり：口座 ${fmt(endRow.bank)} ／ 手持 ${fmt(endRow.cash)} ／ 合計 ${fmt(endRow.bank + endRow.cash)}` : '';
+      $('sumEnd').textContent = endRow ? `この月の終わり：口座 ${fmt(endRow.bank)} ／ 現金 ${fmt(endRow.cash)} ／ 合計 ${fmt(endRow.bank + endRow.cash)}` : '';
       const salM = done.filter(isSalary).reduce((x, r) => x + r.amount, 0);
       const keiM = done.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + r.amount, 0);
       const cardM = done.filter((r) => r.kind === 'out' && r.wallet === 'card').reduce((x, r) => x + r.amount, 0);
@@ -405,7 +405,7 @@
       els.wallet.querySelectorAll('button').forEach((b) => { b.disabled = move; });
       if (opts.long) {
         walletBtn('bank').textContent = k === 'in' ? '口座に' : '口座から';
-        walletBtn('cash').textContent = k === 'in' ? '手持に' : '手持から';
+        walletBtn('cash').textContent = k === 'in' ? '現金に' : '現金から';
         walletBtn('card').textContent = k === 'in' ? 'カードに' : 'カードで';
       }
       if (els.hint) els.hint.textContent = KIND_HINT[k];
@@ -421,7 +421,7 @@
       st.wallet = w;
       els.wallet.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.wallet === w));
     }
-    // よく使う項目（その種類で多い順）。押すと前回と同じ「口座／手持」になる
+    // よく使う項目（その種類で多い順）。押すと前回と同じ「口座／現金」になる
     function renderChips() {
       if (st.kind === 'atm' || st.kind === 'dep') { els.chips.innerHTML = ''; return; }
       const list = candidates(st.kind);
@@ -582,8 +582,8 @@
   }
   const KIND_HINT = {
     out: '', in: '',
-    atm: '口座から手持にお金を移します。手数料は口座から引かれます',
-    dep: '手持から口座にお金を移します。手数料は口座から引かれます',
+    atm: '口座から現金にお金を移します。手数料は口座から引かれます',
+    dep: '現金から口座にお金を移します。手数料は口座から引かれます',
   };
 
   // 下の入力欄（すぐ入れられるように、いつも出しておく）
@@ -615,7 +615,7 @@
   });
   // 新しく記録する（下の入力欄から入れたとき・未を外したとき）
   function addEntry(data) {
-    // 同じ日・同じ項目・同じ口座／手持（経費・未も同じ）がもうあれば、前の行を消して今回の行に足す（カードは別の支払いなのでそのまま）
+    // 同じ日・同じ項目・同じ口座／現金（経費・未も同じ）がもうあれば、前の行を消して今回の行に足す（カードは別の支払いなのでそのまま）
     const same = (data.kind === 'out' || data.kind === 'in') && data.item && data.wallet !== 'card'
       ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi && !!e.pend === !!data.pend)
       : [];
@@ -1169,10 +1169,10 @@
       ...mine.filter((e) => e.pend && e.kind === 'in').map((e) => ({ key: 'e' + e.id, name: e.item, amt: e.amount, pendEntry: true, date: e.date })),
       ...m.inc.map((x) => ({ key: 'n' + x.id, name: x.name, amt: x.amt })),
     ];
-    // 所持金は今日までの記録の口座・手持（未は入っていない）
+    // 所持金は今日までの記録の口座・現金（未は入っていない）
     let bank = db.start?.bank || 0, cash = db.start?.cash || 0;
     db.entries.forEach((e) => { if (e.date <= td) { const [b, c] = delta(e); bank += b; cash += c; } });
-    const other = 0; // 所持金は家計簿の口座＋手持だけ
+    const other = 0; // 所持金は家計簿の口座＋現金だけ
     const have = bank + cash + other;
     // 収入見込は上の枠を押して入れた金額。入れていなければ家計簿の「未」の収入の合計
     const incAuto = inc.reduce((a, x) => a + x.amt, 0);
@@ -1186,7 +1186,7 @@
     $('planTitle').textContent = `${mo}月のこれから`;
     $('planLeft').textContent = `今日から月末まで ${c.left}日`;
     $('planHave').textContent = fmt(c.have);
-    $('planHaveSub').textContent = `口座 ${fmt(c.bank)} ／ 手持 ${fmt(c.cash)}` + (c.other ? ` ／ ほか ${fmt(c.other)}` : '');
+    $('planHaveSub').textContent = `口座 ${fmt(c.bank)} ／ 現金 ${fmt(c.cash)}` + (c.other ? ` ／ ほか ${fmt(c.other)}` : '');
     $('planInc').textContent = fmt(c.incSum);
     $('planIncSub').textContent = c.m.incTotal != null ? '押して変える' : c.incAuto ? '「未」の収入・押して入れる' : '押して入れる';
     $('planPay').textContent = fmt(c.paySum);
@@ -1227,7 +1227,7 @@
     if (e.target.closest('.pPay')) {
       const r = planCalc().rows.find((y) => y.key === k); if (!r) return;
       if (k[0] === 'x') { const x = m.extra.find((y) => 'x' + y.id === k); if (x && x.wallet !== 'bank') r.wallet = 'cash'; }
-      const v = prompt(`「${r.name}」にいくら払いましたか？（今日の${r.wallet === 'bank' ? '口座' : '手持'}からの支出として記録します）`, r.rem > 0 ? String(r.rem) : '');
+      const v = prompt(`「${r.name}」にいくら払いましたか？（今日の${r.wallet === 'bank' ? '口座' : '現金'}からの支出として記録します）`, r.rem > 0 ? String(r.rem) : '');
       if (v === null || !v.trim()) return;
       const n = toNum(v); if (!Number.isFinite(n) || n <= 0) { toast('数字で入れてください'); return; }
       addEntry({ date: today(), item: r.name, amount: n, kind: 'out', wallet: r.wallet === 'bank' ? 'bank' : 'cash' });
@@ -1423,7 +1423,7 @@
 
   $('keihiCsv').addEventListener('click', async () => {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['日付', '勘定科目', '項目', '口座/手持', '金額'].join(',')];
+    const lines = [['日付', '勘定科目', '項目', '口座/現金', '金額'].join(',')];
     let tot = 0;
     ledger().filter((r) => !r.pend && r.kind === 'out' && r.keihi && r.date.startsWith(year + '-')).forEach((r) => {
       tot += r.amount;
@@ -1436,7 +1436,7 @@
   // ---------- 書き出し・引っ越し ----------
   $('exportCsv').addEventListener('click', async () => {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['日付', '種類', '口座/手持', '項目', '勘定科目', '金額', '手数料', '経費', '口座', '手持', '合計'].join(',')];
+    const lines = [['日付', '種類', '口座/現金', '項目', '勘定科目', '金額', '手数料', '経費', '口座', '現金', '合計'].join(',')];
     ledger().forEach((r) => lines.push([
       r.date, KIND_LABEL[r.kind], r.kind === 'atm' || r.kind === 'dep' ? '' : wl(r.wallet),
       q(r.item), q(r.cat || ''), r.amount, r.fee || '', r.keihi ? '経費' : '', r.bank, r.cash, r.bank + r.cash].join(',')));
@@ -1508,8 +1508,8 @@
   });
 
   // ---------- Excelの取り込み ----------
-  // 表（行の配列）から記録を作る。種類・口座/手持は、前の行からの口座・手持の増え方で決める
-  //   口座−X・手持＋X → 引き出し、口座＋X・手持−X → 預け入れ、片方だけ減る → 支出、増える → 収入
+  // 表（行の配列）から記録を作る。種類・口座/現金は、前の行からの口座・現金の増え方で決める
+  //   口座−X・現金＋X → 引き出し、口座＋X・現金−X → 預け入れ、片方だけ減る → 支出、増える → 収入
   //   （金額欄がマイナスで残高が増えていれば、返金としてマイナスの支出にする）
   const cellText = (v) => (v == null ? '' : String(v).trim());
   const cellNum = (v) => {
@@ -1534,11 +1534,11 @@
   }
 
   function parseTable(table, lastYear) {
-    // 見出しの行（「口座」「手持」がある行）から列を決める。なければ A〜F（5列なら B〜F）
+    // 見出しの行（「口座」「現金」がある行）から列を決める。なければ A〜F（5列なら B〜F）
     let col = null, from = 0;
     for (let i = 0; i < Math.min(table.length, 50); i++) {
       const r = table[i].map(cellText);
-      const b = r.indexOf('口座'), c = r.indexOf('手持');
+      const b = r.indexOf('口座'), c = r.indexOf('現金') >= 0 ? r.indexOf('現金') : r.indexOf('手持');
       if (b >= 0 && c >= 0) {
         const item = r.indexOf('項目'), amt = r.indexOf('金額');
         col = { item, amt, bank: b, cash: c, date: item > 0 ? item - 1 : -1 };
@@ -1590,7 +1590,7 @@
       const r = rows[i], p = rows[i - 1];
       const dB = r.bank - p.bank, dC = r.cash - p.cash;
       if (!dB && !dC) continue;
-      // 口座の減りが手持の増えより少しだけ多い（1,100円まで）→ 手数料つきの引出。預入も同じ
+      // 口座の減りが現金の増えより少しだけ多い（1,100円まで）→ 手数料つきの引出。預入も同じ
       if (dB < 0 && dC > 0 && -dB - dC >= 0 && -dB - dC <= 1100) add(r, 'atm', 'bank', dC, -dB - dC);
       else if (dC < 0 && dB > 0 && -dC - dB >= 0 && -dC - dB <= 1100) add(r, 'dep', 'bank', -dC, -dC - dB);
       else { if (dB) single(r, 'bank', dB); if (dC) single(r, 'cash', dC); }
@@ -1610,7 +1610,7 @@
     const el = $('xlPreview');
     if (!res || !res.entries.length) {
       pending = null; el.hidden = false;
-      el.innerHTML = '<div class="preview"><p class="warn">記録を読み取れませんでした。「口座」「手持」の見出しがある表か、A〜F列（日付・項目・金額・口座・手持・合計）か確かめてください。</p></div>';
+      el.innerHTML = '<div class="preview"><p class="warn">記録を読み取れませんでした。「口座」「現金」の見出しがある表か、A〜F列（日付・項目・金額・口座・現金・合計）か確かめてください。</p></div>';
       return;
     }
     pending = res;
@@ -1619,21 +1619,21 @@
     const hadExcel = db.entries.some((e) => e.src === 'excel');
     const warn = [];
     if (db.start && appOwn.length && (db.start.bank !== res.end.bank || db.start.cash !== res.end.cash) && !hadExcel) {
-      warn.push(`Excelの最後の残高（口座 ${fmt(res.end.bank)}・手持 ${fmt(res.end.cash)}）と、アプリのはじめの残高（口座 ${fmt(db.start.bank)}・手持 ${fmt(db.start.cash)}）が違います。取り込むと、アプリで記録した分はExcelの最後の残高から続けて計算されます。`);
+      warn.push(`Excelの最後の残高（口座 ${fmt(res.end.bank)}・現金 ${fmt(res.end.cash)}）と、アプリのはじめの残高（口座 ${fmt(db.start.bank)}・現金 ${fmt(db.start.cash)}）が違います。取り込むと、アプリで記録した分はExcelの最後の残高から続けて計算されます。`);
     }
     if (overlap) warn.push(`アプリで記録した ${overlap}件 が、Excelの最後の日（${res.to}）以前の日付です。同じ記録が二重になっていたら、一覧から消してください。`);
     if (hadExcel) warn.push('前に取り込んだExcelの記録は、今回の内容に置き換わります（アプリで記録した分はそのまま）。');
     const kinds = { out: 0, in: 0, atm: 0, dep: 0 };
     res.entries.forEach((e) => kinds[e.kind]++);
-    const sample = res.entries.slice(-6).map((e) => `<tr><td>${e.date.slice(5).replace('-', '/')}</td><td>${esc(e.item)}</td><td>${KIND_LABEL[e.kind]}${e.kind === 'out' || e.kind === 'in' ? (e.wallet === 'cash' ? '・手持' : '・口座') : ''}</td><td>${fmt(e.amount)}</td></tr>`).join('');
+    const sample = res.entries.slice(-6).map((e) => `<tr><td>${e.date.slice(5).replace('-', '/')}</td><td>${esc(e.item)}</td><td>${KIND_LABEL[e.kind]}${e.kind === 'out' || e.kind === 'in' ? (e.wallet === 'cash' ? '・現金' : '・口座') : ''}</td><td>${fmt(e.amount)}</td></tr>`).join('');
     el.hidden = false;
     el.innerHTML = `<div class="preview">
       <dl>
         <dt>記録</dt><dd>${fmt(res.entries.length)}件</dd>
         <dt>期間</dt><dd>${res.from} 〜 ${res.to}</dd>
         <dt>内訳</dt><dd>支出 ${fmt(kinds.out)}・収入 ${fmt(kinds.in)}・引出 ${fmt(kinds.atm)}・預入 ${fmt(kinds.dep)}</dd>
-        <dt>最初の残高</dt><dd>口座 ${fmt(res.start.bank)}・手持 ${fmt(res.start.cash)}</dd>
-        <dt>最後の残高</dt><dd>口座 ${fmt(res.end.bank)}・手持 ${fmt(res.end.cash)}</dd>
+        <dt>最初の残高</dt><dd>口座 ${fmt(res.start.bank)}・現金 ${fmt(res.start.cash)}</dd>
+        <dt>最後の残高</dt><dd>口座 ${fmt(res.end.bank)}・現金 ${fmt(res.end.cash)}</dd>
       </dl>
       <p class="sub">最後の6件（年がずれていたら「最後の行の年」を直して読み込み直してください）</p>
       <table class="samples">${sample}</table>
@@ -1686,11 +1686,11 @@
     try {
       const XLSX = await loadXLSX();
       const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', raw: false, cellDates: false });
-      // 「口座」「手持」の見出しがあるシートを使う（なければ最初のシート）
+      // 「口座」「現金」の見出しがあるシートを使う（なければ最初のシート）
       let best = null;
       for (const name of wb.SheetNames) {
         const t = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '', blankrows: false });
-        const hasHead = t.slice(0, 50).some((r) => r.map(cellText).includes('口座') && r.map(cellText).includes('手持'));
+        const hasHead = t.slice(0, 50).some((r) => r.map(cellText).includes('口座') && (r.map(cellText).includes('現金') || r.map(cellText).includes('手持')));
         if (!best || (hasHead && !best.hasHead)) best = { t, hasHead };
         if (hasHead) break;
       }
@@ -1715,7 +1715,7 @@
     clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 1600);
   }
 
-  // 今までの記録も1回だけ：同じ日・同じ項目・同じ口座／手持（経費かどうかも同じ）を、いちばん後の行にまとめる（カードは別の支払いなのでそのまま）
+  // 今までの記録も1回だけ：同じ日・同じ項目・同じ口座／現金（経費かどうかも同じ）を、いちばん後の行にまとめる（カードは別の支払いなのでそのまま）
   if (!db.mergeDone1) {
     const sorted = db.entries.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
     const last = new Map(), drop = new Set();

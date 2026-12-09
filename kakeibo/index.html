@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=69">
+  <link rel="stylesheet" href="style.css?v=70">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -25,7 +25,7 @@
       <h2>はじめに</h2>
       <p>今の残高を入れてください（あとから設定で変えられます）。</p>
       <label class="field"><span>口座</span><input id="setupBank" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
-      <label class="field"><span>手持</span><input id="setupCash" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
+      <label class="field"><span>現金</span><input id="setupCash" type="text" inputmode="numeric" placeholder="0"><i>円</i></label>
       <button id="setupSave" class="primary" type="button">はじめる</button>
     </section>
 
@@ -40,7 +40,7 @@
     </div>
 
     <table class="sheet">
-      <thead><tr><th>日</th><th>項目</th><th>金額</th><th>口座</th><th>手持</th><th>合計</th></tr></thead>
+      <thead><tr><th>日</th><th>項目</th><th>金額</th><th>口座</th><th>現金</th><th>合計</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p class="empty" id="empty" hidden>この月の記録はまだありません</p>
@@ -180,7 +180,7 @@
     </section>
     <section class="card" id="cardPaste">
       <h2>カードの明細をまとめて追加</h2>
-      <p class="sub">1行に1件、「日付 内容 金額」の順で貼り付けます。経費にするものは行の最後に「経費」を付けます。勘定科目を付けるときは「通信費:Microsoft」のように内容の前に書きます。「カード」の支出として追加し、口座・手持の残高は変わりません。</p>
+      <p class="sub">1行に1件、「日付 内容 金額」の順で貼り付けます。経費にするものは行の最後に「経費」を付けます。勘定科目を付けるときは「通信費:Microsoft」のように内容の前に書きます。「カード」の支出として追加し、口座・現金の残高は変わりません。</p>
       <textarea id="cdText" rows="5" placeholder="2026/3/2 シール 499&#10;2026/3/9 工具 2,700 経費"></textarea>
       <button id="cdCheck" type="button">内容を確認する</button>
       <div id="cdPreview" hidden>
@@ -192,7 +192,7 @@
     </section>
     <section class="card" id="importCard">
       <h2>Excelの記録を取り込む</h2>
-      <p class="sub">「日付・項目・金額・口座・手持・合計」の並びの家計簿を読み込みます。支出か収入か、口座か手持か、引き出し・預け入れかは、口座・手持の残高の増え方から自動で判断します。</p>
+      <p class="sub">「日付・項目・金額・口座・現金・合計」の並びの家計簿を読み込みます。支出か収入か、口座か現金か、引き出し・預け入れかは、口座・現金の残高の増え方から自動で判断します。</p>
       <label class="fileBtn">Excelファイルを選ぶ（.xlsx / .csv）<input id="xlFile" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt"></label>
       <details>
         <summary>ファイルが選べないときは：貼り付けで取り込む</summary>
@@ -231,7 +231,7 @@
     </div>
     <div class="seg" id="walletSeg">
       <button type="button" data-wallet="bank">口座から</button>
-      <button type="button" data-wallet="cash">手持から</button>
+      <button type="button" data-wallet="cash">現金から</button>
       <button type="button" data-wallet="card">カードで</button>
     </div>
     <button type="button" class="keihiBtn wide" id="fKeihi">経費（確定申告で使う支出）</button>
@@ -284,7 +284,7 @@
         </div>
         <div class="seg mini" id="qWallet">
           <button type="button" data-wallet="bank">口座</button>
-          <button type="button" data-wallet="cash">手持</button>
+          <button type="button" data-wallet="cash">現金</button>
           <button type="button" data-wallet="card">カード</button>
         </div>
         <button type="button" class="keihiBtn" id="qKeihi">経費</button>
@@ -325,6 +325,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=69"></script>
+  <script src="app.js?v=70"></script>
 </body>
 </html>
