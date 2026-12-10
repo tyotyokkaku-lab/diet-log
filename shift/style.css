@@ -340,3 +340,8 @@ body.picking .toast { display: none; }
 .chip2.fit4 { font-size: .5rem; letter-spacing: -.07em; }
 .chip2.fit5 { font-size: .46rem; letter-spacing: -.08em; }
 .chip2.fit6 { font-size: .46rem; letter-spacing: -.06em; white-space: normal; line-height: 1.1; word-break: break-all; }
+
+/* 今月に戻るボタン */
+.month-wrap { display: flex; align-items: center; gap: 4px; }
+.topbar .today-btn { min-height: 30px; padding: 2px 12px; border-radius: 99px; border: 1.5px solid rgba(255,255,255,.85); background: rgba(255,255,255,.18); color: #fff; font-size: .82rem; font-weight: 700; }
+.today-btn[hidden] { display: none; }

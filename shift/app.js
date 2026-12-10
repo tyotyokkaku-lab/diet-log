@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10a";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10b";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-10a";
+const APP_VERSION = "2026-12-10b";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -301,6 +301,7 @@ function renderNames() {
 
 function render() {
   $("monthLabel").textContent = `${cur.y}年${cur.m}月`;
+  { const t = new Date(); $("todayBtn").hidden = cur.y === t.getFullYear() && cur.m === t.getMonth() + 1; } // 今月以外を見ているときだけ出す
   renderNames();
   document.body.dataset.view = view;
   $("view-person").hidden = !PEOPLE.includes(view);
@@ -887,7 +888,9 @@ for (const id of ["personCal", "usCal"]) {
     box.classList.add(dx < 0 ? "slide-l" : "slide-r");
   }, { passive: true });
 }
-$("monthLabel").addEventListener("click", () => { const t = new Date(); cur = { y: t.getFullYear(), m: t.getMonth() + 1 }; render(); });
+function goThisMonth() { const t = new Date(); cur = { y: t.getFullYear(), m: t.getMonth() + 1 }; render(); window.scrollTo(0, 0); }
+$("monthLabel").addEventListener("click", goThisMonth);
+$("todayBtn").addEventListener("click", goThisMonth);
 
 for (const p of PEOPLE) {
   const input = $(p === "him" ? "nameHim" : "nameHer");

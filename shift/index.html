@@ -14,12 +14,15 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-10a">
+  <link rel="stylesheet" href="style.css?v=2026-12-10b">
 </head>
 <body data-view="us">
   <header class="topbar">
     <button class="icon-btn" id="prevMonth" aria-label="前の月">‹</button>
-    <button class="date-btn" id="monthLabel"></button>
+    <div class="month-wrap">
+      <button class="date-btn" id="monthLabel"></button>
+      <button type="button" class="today-btn" id="todayBtn" hidden>今月</button>
+    </div>
     <button class="icon-btn" id="nextMonth" aria-label="次の月">›</button>
   </header>
 
@@ -205,6 +208,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-10a"></script>
+  <script type="module" src="app.js?v=2026-12-10b"></script>
 </body>
 </html>
