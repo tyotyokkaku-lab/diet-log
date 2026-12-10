@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-10d">
+  <link rel="stylesheet" href="style.css?v=2026-12-10e">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -205,7 +205,11 @@
   <dialog id="typeDialog">
     <form method="dialog">
       <h3 id="tTitle"></h3>
-      <label class="field"><span>名前</span><input id="tName" maxlength="12" placeholder="例：遅番"></label>
+      <div class="copy-from" id="tCopyBox" hidden>
+        <p class="hint" id="tCopyTitle"></p>
+        <div class="quick" id="tCopy"></div>
+      </div>
+      <label class="field"><span>名前</span><input id="tName" maxlength="12" placeholder="例：遅番" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" name="shift-type-name"></label>
       <label class="field"><span>種類</span><select id="tKind"><option value="work">仕事</option><option value="plan">予定</option></select></label>
       <div class="row">
         <label class="field"><span>開始</span><input id="tStart" type="time"></label>
@@ -222,6 +226,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-10d"></script>
+  <script type="module" src="app.js?v=2026-12-10e"></script>
 </body>
 </html>

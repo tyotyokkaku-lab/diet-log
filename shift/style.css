@@ -355,3 +355,7 @@ body.picking .toast { display: none; }
 .swatch[aria-pressed="true"] { outline: 3px solid var(--text); outline-offset: 2px; }
 .c-other input { height: 44px; padding: 4px; }
 .swatches[hidden], .c-other[hidden] { display: none; }
+
+.copy-from { border: 1px dashed var(--line); border-radius: 12px; padding: 8px 10px 10px; margin-bottom: 12px; }
+.copy-from .hint { margin: 0 0 8px; font-size: .78rem; }
+.copy-from[hidden] { display: none; }
