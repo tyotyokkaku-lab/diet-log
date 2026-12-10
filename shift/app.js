@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10b";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10c";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-10b";
+const APP_VERSION = "2026-12-10c";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -494,6 +494,7 @@ document.querySelector("main").addEventListener("click", (ev) => {
 
 // ---------- 連続入力（画面下の欄。押すと入って次の日へ進む） ----------
 let pick = null; // { who, date, extra: 2つ目を入れるモードか }
+let pkHtml = ""; // 下の欄のボタンの中身（同じなら作り直さない）
 function addDays(date, n) {
   const d = parseDate(date); d.setDate(d.getDate() + n);
   return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate());
@@ -513,8 +514,15 @@ function showPickDate() {
   if (y !== cur.y || m !== cur.m) cur = { y, m }; // 月をまたいだらカレンダーも移動
   render();
   renderPicker();
+  // 入力中の日が下の欄に隠れているときだけ、すぐに（アニメーションなしで）スクロールする。
+  // なめらかに動かすと、動いている間のタップがiPhoneで「スクロールを止める」だけに使われ、ボタンが反応しないため
   const cell = document.querySelector(`#personCal [data-date="${pick.date}"]`);
-  if (cell) cell.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (cell) {
+    const r = cell.getBoundingClientRect();
+    const top = $("picker").getBoundingClientRect().top;
+    const head = document.querySelector(".topbar").getBoundingClientRect().bottom;
+    if (r.bottom > top - 8 || r.top < head + 4) cell.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }
 }
 function renderPicker() {
   if (!pick) return;
@@ -528,13 +536,15 @@ function renderPicker() {
   const ex = !!pick.extra;
   $("picker").classList.toggle("extra-mode", ex);
   $("pkMsg").textContent = ex ? "2つ目に入れる予定を押してください" : "押すと入って次の日へ進みます";
-  $("pkBtns").innerHTML =
+  const html =
     (ex ? "" : `<button type="button" class="pk-off" data-pk="off">休み</button>`) +
     (ex ? plan.concat(work) : work.concat(plan)).map((t) => typeBtnHtml(t, `data-pk="t" data-l="${esc(t.label)}"`)).join("") +
     (ex ? (main?.extra ? `<button type="button" class="pk-none" data-pk="none">2つ目を消す</button>` : "")
         : `<button type="button" class="pk-none" data-pk="none">消す</button>`) +
     // メインが入っている日だけ「＋2つ目」を出す（2つ目はメインの予定に付けて入れるため）
     (main ? `<button type="button" class="pk-extra" data-pk="extra" aria-pressed="${ex}">${ex ? "やめる" : "＋2つ目"}</button>` : "");
+  // 中身が変わらないときは作り直さない（指が触れている間にボタンを作り直すと、iPhoneでタップが消えることがあるため）
+  if (html !== pkHtml) { pkHtml = html; $("pkBtns").innerHTML = html; }
 }
 $("pkBtns").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-pk]");
