@@ -471,3 +471,8 @@ body.inlOn .dock { display: none; }
 .klist.srch td:nth-child(1) { width: 5.6em; }
 .klist.srch tr { cursor: pointer; }
 .klist .amtIn { color: var(--in); }
+
+.srchBox { position: relative; }
+.srchBox #srchQ { display: block; padding-right: 44px; }
+#srchClr { margin: 0; min-height: 0; display: flex; align-items: center; justify-content: center; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 22px; line-height: 1; }
+#srchClr[hidden] { display: none; }

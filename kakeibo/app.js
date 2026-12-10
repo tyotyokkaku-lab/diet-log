@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-10d';
+  const APP_VERSION = '2026-12-10e';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -786,6 +786,7 @@
   // 設定：項目の検索（名前の一部・勘定科目で探して、日付順に並べて合計を出す）
   function renderSearch() {
     const q = $('srchQ').value.trim().toLowerCase();
+    $('srchClr').hidden = !$('srchQ').value;
     if (!q) { $('srchRows').innerHTML = ''; $('srchSum').textContent = ''; return; }
     const hit = db.entries.filter((e) => (e.item || '').toLowerCase().includes(q) || (e.cat || '').toLowerCase().includes(q))
       .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
@@ -802,6 +803,7 @@
     }).join('');
   }
   $('srchQ').addEventListener('input', renderSearch);
+  $('srchClr').addEventListener('click', () => { $('srchQ').value = ''; renderSearch(); });
   $('srchRows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
     openEditor(db.entries.find((x) => x.id === Number(tr.dataset.id)));
