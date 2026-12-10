@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-10e';
+  const APP_VERSION = '2026-12-10f';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -797,9 +797,20 @@
     if (out || !inn) parts.push(`支出 ${fmt(out)}円`);
     if (inn) parts.push(`収入 ${fmt(inn)}円`);
     $('srchSum').innerHTML = `${hit.length}件　合計 <b>${parts.join(' ／ ')}</b>` + (hit.some((e) => e.pend) ? '<small>（「未」は合計に入れていません）</small>' : '');
-    $('srchRows').innerHTML = hit.map((r) => {
+    // 月ごとの合計：その月の最後の行のあとに入れる
+    const monthSum = (key) => {
+      const ms = hit.filter((e) => e.date.startsWith(key) && !e.pend);
+      const o = ms.filter((e) => e.kind === 'out').reduce((a, e) => a + e.amount, 0);
+      const i = ms.filter((e) => e.kind === 'in').reduce((a, e) => a + e.amount, 0);
+      const [y, m] = key.split('-').map(Number);
+      const txt = [o || !i ? `支出 ${fmt(o)}` : '', i ? `収入 ${fmt(i)}` : ''].filter(Boolean).join(' ／ ');
+      return `<tr class="mSum"><td colspan="4">${y}年${m}月の合計　<b>${txt}円</b></td></tr>`;
+    };
+    $('srchRows').innerHTML = hit.map((r, idx) => {
       const [y, m, d] = r.date.split('-').map(Number);
-      return `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${y}/${m}/${d}</td><td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(r.item || KIND_LABEL[r.kind])}${r.pend ? '<span class="pbadge">未</span>' : ''}</td><td>${wl(r.wallet)}</td><td class="${r.kind === 'in' ? 'amtIn' : ''}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td></tr>`;
+      const key = r.date.slice(0, 7), next = hit[idx + 1];
+      const tail = !next || next.date.slice(0, 7) !== key ? monthSum(key) : '';
+      return `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${y}/${m}/${d}</td><td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(r.item || KIND_LABEL[r.kind])}${r.pend ? '<span class="pbadge">未</span>' : ''}</td><td>${wl(r.wallet)}</td><td class="${r.kind === 'in' ? 'amtIn' : ''}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td></tr>${tail}`;
     }).join('');
   }
   $('srchQ').addEventListener('input', renderSearch);
