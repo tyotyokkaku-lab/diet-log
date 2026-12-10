@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10f";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-11a";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-10f";
+const APP_VERSION = "2026-12-11a";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -147,13 +147,10 @@ function chipHtml(e) {
 }
 // 2つ目の予定（カレンダーでは小さく下に出す）
 function extraChipHtml(e) {
+  // 2つ目の予定もメインと同じ大きさで表示する
   const x = e?.extra;
   if (!x) return "";
-  const text = x.label || timeText(x) || "予定";
-  // 長い名前は文字を小さくして全部見せる（全角1文字=1、半角=0.55で数える）
-  const w = [...text].reduce((n, ch) => n + (/[\x20-\x7e]/.test(ch) ? 0.55 : 1), 0);
-  const fit = w <= 3 ? "" : w <= 4 ? "fit4" : w <= 5 ? "fit5" : "fit6";
-  return `<span class="chip2 ${x.type} ${fit}" style="--pc:${pillColor(x.label || timeText(x) || x.type)}">${esc(text)}</span>`;
+  return `<span class="chip-gap"></span>` + chipHtml({ type: x.type === "work" ? "work" : "plan", label: x.label, start: x.start, end: x.end });
 }
 function describe(e) {
   if (!e) return "未設定";
