@@ -462,3 +462,12 @@ body.inlOn .dock { display: none; }
 .card details.fold > summary::after { content: '開く ›'; float: right; font-size: 13px; font-weight: 400; color: var(--accent); margin-top: 4px; }
 .card details.fold[open] > summary::after { content: '閉じる ⌄'; }
 .card details.fold[open] > summary { margin-bottom: 6px; }
+
+/* 設定：項目の検索 */
+#srchQ { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--box); color: var(--fg); }
+.srchSum { margin: 10px 0 4px; font-size: 14px; }
+.srchSum b { font-size: 16px; }
+.srchSum small { display: block; color: var(--muted); font-size: 12px; }
+.klist.srch td:nth-child(1) { width: 5.6em; }
+.klist.srch tr { cursor: pointer; }
+.klist .amtIn { color: var(--in); }
