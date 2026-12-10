@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10c";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10d";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-10c";
+const APP_VERSION = "2026-12-10d";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -861,6 +861,66 @@ for (const d of document.querySelectorAll("dialog")) {
     if (!inside) d.close("cancel");
   });
 }
+
+// ---------- 長押しで色を変える（シフトの種類のボタン） ----------
+const SWATCHES = ["#49a3ed", "#3f7fd8", "#5c6bc0", "#6882a5", "#2f9e9e", "#3fae80", "#66c8a0", "#9ccc65", "#7a8f3a", "#b2ad7b",
+  "#d39a2a", "#e47548", "#e05a6b", "#c45f8f", "#e573b5", "#a784d2", "#8e5bd0", "#8d6e63", "#78909c", "#455a64"];
+let lpTimer = null, lpStart = null, eatClick = false, colorLabel = "";
+function labelOf(el) { return el.dataset.l ?? el.dataset.tl ?? el.dataset.q ?? el.dataset.xq ?? null; }
+document.addEventListener("pointerdown", (ev) => {
+  const el = ev.target.closest("[data-l], [data-tl], [data-q], [data-xq]");
+  if (!el || labelOf(el) === null) return;
+  lpStart = { x: ev.clientX, y: ev.clientY };
+  clearTimeout(lpTimer);
+  lpTimer = setTimeout(() => {
+    lpTimer = null;
+    eatClick = true; // 指を離したときのタップ（入力）は無視する
+    setTimeout(() => (eatClick = false), 800);
+    try { navigator.vibrate?.(15); } catch {}
+    openColor(labelOf(el));
+  }, 500);
+});
+const lpCancel = () => { clearTimeout(lpTimer); lpTimer = null; };
+document.addEventListener("pointerup", lpCancel);
+document.addEventListener("pointercancel", lpCancel);
+document.addEventListener("pointermove", (ev) => {
+  if (lpTimer && lpStart && Math.hypot(ev.clientX - lpStart.x, ev.clientY - lpStart.y) > 10) lpCancel();
+});
+document.addEventListener("click", (ev) => {
+  if (eatClick) { eatClick = false; ev.stopPropagation(); ev.preventDefault(); }
+}, true);
+
+function openColor(label) {
+  colorLabel = label;
+  const fixed = FIXED_COLORS[label];
+  const curC = pillColor(label);
+  $("cTitle").textContent = `「${label}」の色`;
+  $("cFixed").hidden = !fixed;
+  $("cSwatches").hidden = !!fixed;
+  $("cOtherRow").hidden = !!fixed;
+  $("cSwatches").innerHTML = SWATCHES.map((c) =>
+    `<button type="button" class="swatch" data-c="${c}" style="--sw:${c}" aria-pressed="${c.toLowerCase() === curC.toLowerCase()}" aria-label="${c}"></button>`).join("");
+  $("cOther").value = isHex(curC) ? curC : "#888888";
+  $("cPreview").innerHTML = typeBtnHtml({ label, ...(state.types[view]?.[label] || {}) });
+  $("cEdit").hidden = !PEOPLE.includes(view) || !state.types[view]?.[label];
+  $("colorDialog").returnValue = "";
+  $("colorDialog").showModal();
+}
+function setLabelColor(c) {
+  state.labelColors[colorLabel] = c.toLowerCase();
+  save(); render(); renderPicker();
+  if ($("dayDialog").open) { renderQuick(); if (editing?.extra) renderExtraSeg(); updateColorField(); }
+  $("cPreview").innerHTML = typeBtnHtml({ label: colorLabel, ...(state.types[view]?.[colorLabel] || {}) });
+  document.querySelectorAll("#cSwatches .swatch").forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === c));
+}
+$("cSwatches").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-c]");
+  if (!b) return;
+  setLabelColor(b.dataset.c);
+  setTimeout(() => $("colorDialog").close("ok"), 180);
+});
+$("cOther").addEventListener("input", () => setLabelColor($("cOther").value));
+$("cEdit").addEventListener("click", () => { const l = colorLabel; $("colorDialog").close("edit"); openType(l); });
 
 // ---------- 画面切り替え・設定 ----------
 document.querySelector(".tabbar").addEventListener("click", (ev) => {

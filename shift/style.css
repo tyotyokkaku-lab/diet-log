@@ -345,3 +345,13 @@ body.picking .toast { display: none; }
 .month-wrap { display: flex; align-items: center; gap: 4px; }
 .topbar .today-btn { min-height: 30px; padding: 2px 12px; border-radius: 99px; border: 1.5px solid rgba(255,255,255,.85); background: rgba(255,255,255,.18); color: #fff; font-size: .82rem; font-weight: 700; }
 .today-btn[hidden] { display: none; }
+
+/* 長押しで出る色の選択 */
+.c-preview { display: flex; justify-content: center; margin-bottom: 12px; }
+.c-preview .type-btn { min-height: 40px; padding: 6px 18px; }
+.c-preview .type-btn b { font-size: 1rem; }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 12px; }
+.swatch { min-height: 0; height: 44px; padding: 0; border-radius: 12px; border: none; background: var(--sw); }
+.swatch[aria-pressed="true"] { outline: 3px solid var(--text); outline-offset: 2px; }
+.c-other input { height: 44px; padding: 4px; }
+.swatches[hidden], .c-other[hidden] { display: none; }
