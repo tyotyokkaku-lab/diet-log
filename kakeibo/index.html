@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=78">
+  <link rel="stylesheet" href="style.css?v=79">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -202,7 +202,8 @@
       </details>
     </section>
     <section class="card" id="importCard">
-      <h2>Excelの記録を取り込む</h2>
+      <details class="fold">
+      <summary>Excelの記録を取り込む</summary>
       <p class="sub">「日付・項目・金額・口座・現金・合計」の並びの家計簿を読み込みます。支出か収入か、口座か現金か、引き出し・預け入れかは、口座・現金の残高の増え方から自動で判断します。</p>
       <label class="fileBtn">Excelファイルを選ぶ（.xlsx / .csv）<input id="xlFile" type="file" accept=".xlsx,.xlsm,.xls,.csv,.txt"></label>
       <details>
@@ -214,6 +215,7 @@
       <label class="field wide"><span>最後の行の年</span><input id="xlYear" type="text" inputmode="numeric"><i>年</i></label>
       <p class="sub">日付に年が入っていないときは、最後の行をこの年として、さかのぼって年を決めます（12月→1月で年が変わる）。</p>
       <div id="xlPreview" hidden></div>
+      </details>
     </section>
     <section class="card">
       <h2>書き出し・引っ越し</h2>
@@ -337,6 +339,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=78"></script>
+  <script src="app.js?v=79"></script>
 </body>
 </html>
