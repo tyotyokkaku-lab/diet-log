@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=79">
+  <link rel="stylesheet" href="style.css?v=80">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -218,11 +218,13 @@
       </details>
     </section>
     <section class="card">
-      <h2>書き出し・引っ越し</h2>
+      <details class="fold">
+      <summary>書き出し・引っ越し</summary>
       <button id="exportCsv" type="button">CSVで書き出す（Excel用）</button>
       <button id="copyData" type="button">データをコピー（バックアップ）</button>
       <button id="importData" type="button">コピーしたデータを取り込む</button>
       <p class="sub">記録はこの端末のブラウザにだけ保存されます。ときどき「データをコピー」してメモなどに残しておくと安心です。</p>
+      </details>
     </section>
     <section class="card">
       <h2>アプリの更新</h2>
@@ -339,6 +341,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=79"></script>
+  <script src="app.js?v=80"></script>
 </body>
 </html>
