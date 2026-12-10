@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-09zr';
+  const APP_VERSION = '2026-12-10a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -295,7 +295,10 @@
       $('keihiBars').innerHTML = list.length ? list.map(([k, v]) => `<li class="tap${keiOpen === k ? ' open' : ''}" data-cat="${esc(k)}"><span class="name">${esc(k)}</span>
         <span class="track"><span class="fill" style="width:${Math.max(0, v / max * 100)}%"></span></span>
         <span class="val">${fmt(v)}</span></li>`
-        + (keiOpen === k ? [...gi.get(k)].sort((a, b) => b[1] - a[1]).map(([it, iv]) => `<li class="kItem"><span class="name">${esc(it)}</span><span></span><span class="val">${fmt(iv)}</span></li>`).join('') : '')).join('')
+        + (keiOpen === k ? [...gi.get(k)].sort((a, b) => b[1] - a[1]).map(([it, iv]) => k === '勘定科目なし'
+          // 勘定科目なしの項目は、押すと科目を選べる（同じ項目の科目なしの経費にまとめて付ける）
+          ? `<li class="kItem kFix"><span class="name">${esc(it)}</span><span class="kHint">科目を選ぶ ›</span><span class="val">${fmt(iv)}</span><select class="kCatSel" data-item="${esc(it === '（項目なし）' ? '' : it)}" aria-label="${esc(it)}の勘定科目"><option value="">選んでください</option>${catOptions()}<option value="__new">その他（入力する）</option></select></li>`
+          : `<li class="kItem"><span class="name">${esc(it)}</span><span></span><span class="val">${fmt(iv)}</span></li>`).join('') : '')).join('')
         : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
       $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(lbl(r))}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
@@ -547,6 +550,11 @@
     return c;
   }
   // 勘定科目はくるくる回して選ぶ（なし／決まった科目／使ったことのある科目／自分で入れる）
+  const catOptions = () => {
+    const used = new Set(CATS);
+    db.entries.forEach((x) => { if (x.cat) used.add(x.cat); });
+    return [...used].map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  };
   function fillCats(cur) {
     const used = new Set(CATS);
     db.entries.forEach((x) => { if (x.cat) used.add(x.cat); });
@@ -1041,6 +1049,16 @@
     $('catFixApply').textContent = n ? `選んだ勘定科目を付ける（${n}件）` : '勘定科目を選んでください';
   }
   $('catFixList').addEventListener('change', catFixCount);
+  $('keihiBars').addEventListener('change', (e) => {
+    const sel = e.target.closest('select.kCatSel'); if (!sel) return;
+    let c = sel.value;
+    if (c === '__new') c = (prompt('勘定科目の名前') || '').trim();
+    if (!c) { sel.value = ''; return; }
+    const item = sel.dataset.item;
+    let n = 0;
+    db.entries.forEach((x) => { if (x.kind === 'out' && x.keihi && !x.cat && (x.item || '') === item && !guessCat(x.item)) { x.cat = c; n++; } });
+    persist(); render(); toast(`「${item || '項目なし'}」${n}件を${c}にしました`);
+  });
   $('keihiBars').addEventListener('click', (e) => {
     const li = e.target.closest('li[data-cat]'); if (!li) return;
     keiOpen = keiOpen === li.dataset.cat ? null : li.dataset.cat; render();
