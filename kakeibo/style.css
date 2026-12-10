@@ -449,3 +449,8 @@ body.inlOn .dock { display: none; }
 /* 一覧で金額をその場で直すとき：左の項目の上まで広げて全部の桁を見せる */
 .sheet td.inlAmt { position: relative; overflow: visible; }
 .sheet td.inlAmt input.inl { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 8.5em; z-index: 2; text-align: right; }
+
+/* 申告：勘定科目なしの項目は押すと科目を選べる（見えない選択をかぶせる） */
+.bars li.kFix { position: relative; color: var(--fg); }
+.bars li.kFix .kHint { color: var(--accent); font-size: 12px; text-align: right; padding-right: 8px; }
+.bars li.kFix select.kCatSel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
