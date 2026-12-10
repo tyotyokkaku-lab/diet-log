@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10e";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10f";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-10e";
+const APP_VERSION = "2026-12-10f";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -438,6 +438,7 @@ $("dayDialog").addEventListener("close", () => {
 // ワンタッチで入れる：今の内容で保存して閉じ、「元に戻す」を少しだけ出す
 function quickCommit() {
   const { who, date } = editing;
+  pushUndo(who, date);
   const prev = state.shifts[who][date] ? JSON.parse(JSON.stringify(state.shifts[who][date])) : null;
   commitDay();
   $("dayDialog").close("quick");
@@ -552,6 +553,7 @@ $("pkBtns").addEventListener("click", (ev) => {
   const { who, date } = pick;
   const old = state.shifts[who][date];
   if (b.dataset.pk === "extra") { pick.extra = !pick.extra; renderPicker(); return; }
+  pushUndo(who, date); // 戻せるように、変える前の状態を覚えておく
   if (pick.extra) {
     // 2つ目の予定として入れる（メインはそのまま。日にちは進めない）
     const t = state.types[who][b.dataset.l];
@@ -572,6 +574,27 @@ $("pkBtns").addEventListener("click", (ev) => {
   save();
   pick.date = addDays(date, 1); // 次の日へ
   showPickDate();
+});
+// ---- 戻す（入力を1つずつ前の状態に戻す） ----
+const undoStack = []; // { who, date, prev(変える前の中身 or null) }
+function pushUndo(who, date) {
+  const cur = state.shifts[who][date];
+  undoStack.push({ who, date, prev: cur ? JSON.parse(JSON.stringify(cur)) : null });
+  if (undoStack.length > 100) undoStack.shift();
+  updateUndoBtn();
+}
+function updateUndoBtn() {
+  $("pkUndo").disabled = !undoStack.length;
+}
+$("pkUndo").addEventListener("click", () => {
+  const u = undoStack.pop();
+  if (!u) return;
+  state.shifts[u.who][u.date] = u.prev
+    ? { ...u.prev, u: Date.now() }
+    : { type: "none", label: "", start: "", end: "", note: "", u: Date.now() };
+  save();
+  if (pick) { pick.date = u.date; pick.extra = false; showPickDate(); } else render(); // 戻した日に移る
+  updateUndoBtn();
 });
 $("pkPrev").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, -1); pick.extra = false; showPickDate(); } });
 $("pkNext").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, 1); pick.extra = false; showPickDate(); } });

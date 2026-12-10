@@ -359,3 +359,7 @@ body.picking .toast { display: none; }
 .copy-from { border: 1px dashed var(--line); border-radius: 12px; padding: 8px 10px 10px; margin-bottom: 12px; }
 .copy-from .hint { margin: 0 0 8px; font-size: .78rem; }
 .copy-from[hidden] { display: none; }
+
+.pk-foot #pkMsg { flex: 1; text-align: center; }
+.pk-undo { min-height: 34px; padding: 2px 12px; font-size: .85rem; font-weight: 700; color: var(--accent); border-color: var(--accent); }
+.pk-undo:disabled { color: var(--muted); border-color: var(--line); opacity: .6; }
