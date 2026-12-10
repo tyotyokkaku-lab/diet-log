@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=74">
+  <link rel="stylesheet" href="style.css?v=75">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -181,7 +181,8 @@
       </details>
     </section>
     <section class="card" id="cardPaste">
-      <h2>カードの明細をまとめて追加</h2>
+      <details class="fold">
+      <summary>カードの明細をまとめて追加</summary>
       <p class="sub">1行に1件、「日付 内容 金額」の順で貼り付けます。経費にするものは行の最後に「経費」を付けます。勘定科目を付けるときは「通信費:Microsoft」のように内容の前に書きます。「カード」の支出として追加し、口座・現金の残高は変わりません。</p>
       <textarea id="cdText" rows="5" placeholder="2026/3/2 シール 499&#10;2026/3/9 工具 2,700 経費"></textarea>
       <button id="cdCheck" type="button">内容を確認する</button>
@@ -191,6 +192,7 @@
         <p class="sub" id="cdInfo"></p>
         <button id="cdAdd" type="button" class="primary">追加する</button>
       </div>
+      </details>
     </section>
     <section class="card" id="importCard">
       <h2>Excelの記録を取り込む</h2>
@@ -328,6 +330,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=74"></script>
+  <script src="app.js?v=75"></script>
 </body>
 </html>
