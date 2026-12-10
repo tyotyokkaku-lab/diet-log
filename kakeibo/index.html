@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=73">
+  <link rel="stylesheet" href="style.css?v=74">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -169,7 +169,8 @@
       <button type="button" id="amzSkip">やめる（このお知らせを消す）</button>
     </section>
     <section class="card">
-      <h2>候補の項目</h2>
+      <details class="fold">
+      <summary>候補の項目</summary>
       <p class="sub">入力欄に出る候補です。よく使うものを追加すると先頭（★）に出ます。「外す」を押すと候補に出なくなります（記録は消えません）。入力欄の候補は、長押ししたまま動かすと並べかえ、動かさずに離すと「いちばん前にする／候補から外す」が出ます。</p>
       <div class="seg" id="candKind"><button type="button" data-k="out">支出</button><button type="button" data-k="in">収入</button></div>
       <div class="candAddRow"><input id="candName" type="text" placeholder="追加する項目（例：駐車場）"><button id="candAdd" type="button" class="primary">追加</button></div>
@@ -177,6 +178,7 @@
       <h2>候補に出さない項目</h2>
       <p class="sub">「戻す」と、また候補に出ます。「消す」と、この一覧からも消えます（候補にはもう出ません）。</p>
       <ul class="hiddenList" id="hiddenList"></ul>
+      </details>
     </section>
     <section class="card" id="cardPaste">
       <h2>カードの明細をまとめて追加</h2>
@@ -326,6 +328,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=73"></script>
+  <script src="app.js?v=74"></script>
 </body>
 </html>
