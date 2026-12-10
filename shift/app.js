@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10d";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-10e";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-10d";
+const APP_VERSION = "2026-12-10e";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -812,9 +812,26 @@ function openType(label) {
   $("tColor").value = label ? pillColor(label) : "#3f95e0";
   updateTypeColorField();
   $("tDelete").hidden = !label;
+  // 追加のときは、相手の種類のうち自分にまだないものを並べて、押すだけでコピーできるようにする
+  const other = PEOPLE.find((p) => p !== who);
+  const copyable = label ? [] : typeList(other).filter((t) => !state.types[who][t.label] || state.types[who][t.label].del);
+  $("tCopyBox").hidden = !copyable.length;
+  $("tCopyTitle").textContent = `${nm(other)}の種類から押して追加`;
+  $("tCopy").innerHTML = copyable.map((t) => typeBtnHtml(t, `data-copy-l="${esc(t.label)}"`)).join("");
   $("typeDialog").returnValue = "";
   $("typeDialog").showModal();
 }
+$("tCopy").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-copy-l]");
+  if (!b || !typeEditing) return;
+  const { who } = typeEditing;
+  const other = PEOPLE.find((p) => p !== who);
+  const t = state.types[other][b.dataset.copyL];
+  if (!t) return;
+  state.types[who][b.dataset.copyL] = { start: t.start || "", end: t.end || "", u: Date.now(), ...(typeKind(t) === "plan" ? { kind: "plan" } : {}) };
+  save(); render(); renderPicker();
+  $("typeDialog").close("copied");
+});
 function updateTypeColorField() {
   const fixed = FIXED_COLORS[$("tName").value.trim()];
   $("tColor").disabled = !!fixed;
