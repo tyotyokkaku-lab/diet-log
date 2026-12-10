@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=75">
+  <link rel="stylesheet" href="style.css?v=76">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -160,6 +160,13 @@
   <!-- 設定 -->
   <main id="view-set" class="view" hidden>
     <h1>設定</h1>
+    <section class="card" id="searchCard">
+      <h2>項目の検索</h2>
+      <p class="sub">項目の名前（一部でもOK）や勘定科目で探して、日付ごとに並べて合計を出します。行を押すと直せます。</p>
+      <input id="srchQ" type="search" placeholder="例：ガソリン、メルカード" autocomplete="off">
+      <p class="srchSum" id="srchSum"></p>
+      <table class="klist srch"><tbody id="srchRows"></tbody></table>
+    </section>
     <section class="card amz" id="amzCard" hidden>
       <h2>Amazonの入金を「Amazon 給料」にする</h2>
       <p class="sub">Amazonの報酬画面の入金（2026年1月〜12月の47件）と同じ金額の収入を探しました。入金の日から5日以内の記録だけです。</p>
@@ -330,6 +337,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=75"></script>
+  <script src="app.js?v=76"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-10c';
+  const APP_VERSION = '2026-12-10d';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -310,7 +310,7 @@
     if (view === 'plan') renderPlan();
 
     if (view === 'set') {
-      renderAmz();
+      renderAmz(); renderSearch();
       const custom = (db.custom && db.custom[candKind]) || [];
       document.querySelectorAll('#candKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === candKind));
       $('candList').innerHTML = candidates(candKind).map((c) =>
@@ -783,6 +783,29 @@
   });
   $('fCancel').addEventListener('click', closeEditor);
   $('sheetBg').addEventListener('click', closeEditor);
+  // 設定：項目の検索（名前の一部・勘定科目で探して、日付順に並べて合計を出す）
+  function renderSearch() {
+    const q = $('srchQ').value.trim().toLowerCase();
+    if (!q) { $('srchRows').innerHTML = ''; $('srchSum').textContent = ''; return; }
+    const hit = db.entries.filter((e) => (e.item || '').toLowerCase().includes(q) || (e.cat || '').toLowerCase().includes(q))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
+    if (!hit.length) { $('srchRows').innerHTML = ''; $('srchSum').textContent = '見つかりませんでした'; return; }
+    const out = hit.filter((e) => e.kind === 'out' && !e.pend).reduce((a, e) => a + e.amount, 0);
+    const inn = hit.filter((e) => e.kind === 'in' && !e.pend).reduce((a, e) => a + e.amount, 0);
+    const parts = [];
+    if (out || !inn) parts.push(`支出 ${fmt(out)}円`);
+    if (inn) parts.push(`収入 ${fmt(inn)}円`);
+    $('srchSum').innerHTML = `${hit.length}件　合計 <b>${parts.join(' ／ ')}</b>` + (hit.some((e) => e.pend) ? '<small>（「未」は合計に入れていません）</small>' : '');
+    $('srchRows').innerHTML = hit.map((r) => {
+      const [y, m, d] = r.date.split('-').map(Number);
+      return `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${y}/${m}/${d}</td><td>${r.keihi ? '<span class="kbadge">経</span>' : ''}${esc(r.item || KIND_LABEL[r.kind])}${r.pend ? '<span class="pbadge">未</span>' : ''}</td><td>${wl(r.wallet)}</td><td class="${r.kind === 'in' ? 'amtIn' : ''}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td></tr>`;
+    }).join('');
+  }
+  $('srchQ').addEventListener('input', renderSearch);
+  $('srchRows').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    openEditor(db.entries.find((x) => x.id === Number(tr.dataset.id)));
+  });
   const rowTap = (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
     // 「未」を押したら外して、ふつうに記録したのと同じにする（残高・集計に入る）
