@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-11a';
+  const APP_VERSION = '2026-12-11b';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1817,6 +1817,11 @@
     const m0 = today().slice(0, 7);
     db.entries.forEach((e) => { if (needLog(e) && e.date.slice(0, 7) < m0) e.logged = true; });
     db.logInit = true; persist();
+  }
+  // 今日までに付けた分は全部「記載済」にする（1回だけ）
+  if (!db.logInit2) {
+    db.entries.forEach((e) => { if (needLog(e) && e.date <= '2026-12-11') e.logged = true; });
+    db.logInit2 = true; persist();
   }
   show('list');
 
