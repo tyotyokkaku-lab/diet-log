@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-11a";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-11b";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-11a";
+const APP_VERSION = "2026-12-11b";
 const PEOPLE = ["him", "her"];
 const TYPES = [
   { id: "off", label: "休み" },
@@ -115,8 +115,34 @@ function cleanExtra(x) {
   return v.label || v.start || v.end ? v : null;
 }
 function setShift(p, date, e) {
+  const before = state.shifts[p][date] && state.shifts[p][date].type !== "none" ? JSON.parse(JSON.stringify(state.shifts[p][date])) : null;
   const extra = e.type === "none" ? null : cleanExtra(e.extra);
   state.shifts[p][date] = { type: e.type, label: e.label || "", start: e.start || "", end: e.end || "", note: e.note || "", ...(extra ? { extra } : {}), u: Date.now() };
+  recordHistory(p, date, before, e.type === "none" ? null : state.shifts[p][date]);
+}
+
+// ---------- 変更の履歴（このスマホで変えた分。あとから「戻す」ができる） ----------
+const HIST_KEY = "shiftcal.history";
+let history = (() => { try { return JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch { return []; } })();
+function saveHistory() { try { localStorage.setItem(HIST_KEY, JSON.stringify(history)); } catch {} }
+function recordHistory(who, date, before, after) {
+  if (JSON.stringify(before) === JSON.stringify(after && { ...after, u: before?.u })) return; // 変わっていない
+  history.push({ who, date, before, after: after ? JSON.parse(JSON.stringify(after)) : null, at: Date.now() });
+  if (history.length > 50) history = history.slice(-50);
+  saveHistory();
+  if (typeof updateUndoBtn === "function") updateUndoBtn();
+}
+// 履歴の i 番目を戻す（変える前の状態にする）
+function undoHistory(i) {
+  const h = history[i];
+  if (!h) return null;
+  state.shifts[h.who][h.date] = h.before
+    ? { ...h.before, u: Date.now() }
+    : { type: "none", label: "", start: "", end: "", note: "", u: Date.now() };
+  history.splice(i, 1);
+  saveHistory();
+  save();
+  return h;
 }
 
 const getAvail = (p, date) => state.avail[p][date]?.v || "";
@@ -435,24 +461,25 @@ $("dayDialog").addEventListener("close", () => {
 // ワンタッチで入れる：今の内容で保存して閉じ、「元に戻す」を少しだけ出す
 function quickCommit() {
   const { who, date } = editing;
-  pushUndo(who, date);
-  const prev = state.shifts[who][date] ? JSON.parse(JSON.stringify(state.shifts[who][date])) : null;
+  const n = history.length;
   commitDay();
   $("dayDialog").close("quick");
+  const idx = history.length > n ? history.length - 1 : -1;
   showToast(`${dateLabel(date)}：${describe(getShift(who, date))}`, () => {
-    state.shifts[who][date] = prev ? { ...prev, u: Date.now() } : { type: "none", label: "", start: "", end: "", note: "", u: Date.now() };
-    save(); render();
+    if (idx >= 0 && history[idx]?.who === who && history[idx]?.date === date) { undoHistory(idx); render(); }
   });
 }
 let toastTimer = null, toastUndo = null;
 function showToast(text, undo) {
   $("toastText").textContent = text;
   toastUndo = undo;
+  $("toastUndo").hidden = !undo;
   $("toast").hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $("toast").hidden = true; toastUndo = null; }, 4000);
+  toastTimer = setTimeout(() => { $("toast").hidden = true; toastUndo = null; }, 8000);
 }
 $("toastUndo").addEventListener("click", () => {
+  if (!toastUndo) { $("toast").hidden = true; return; }
   if (toastUndo) toastUndo();
   toastUndo = null; $("toast").hidden = true;
 });
@@ -550,7 +577,6 @@ $("pkBtns").addEventListener("click", (ev) => {
   const { who, date } = pick;
   const old = state.shifts[who][date];
   if (b.dataset.pk === "extra") { pick.extra = !pick.extra; renderPicker(); return; }
-  pushUndo(who, date); // 戻せるように、変える前の状態を覚えておく
   if (pick.extra) {
     // 2つ目の予定として入れる（メインはそのまま。日にちは進めない）
     const t = state.types[who][b.dataset.l];
@@ -572,26 +598,46 @@ $("pkBtns").addEventListener("click", (ev) => {
   pick.date = addDays(date, 1); // 次の日へ
   showPickDate();
 });
-// ---- 戻す（入力を1つずつ前の状態に戻す） ----
-const undoStack = []; // { who, date, prev(変える前の中身 or null) }
-function pushUndo(who, date) {
-  const cur = state.shifts[who][date];
-  undoStack.push({ who, date, prev: cur ? JSON.parse(JSON.stringify(cur)) : null });
-  if (undoStack.length > 100) undoStack.shift();
-  updateUndoBtn();
-}
+// ---- 戻す（直前の変更を1つずつ前の状態に戻す。履歴を使う） ----
 function updateUndoBtn() {
-  $("pkUndo").disabled = !undoStack.length;
+  $("pkUndo").disabled = !history.length;
 }
 $("pkUndo").addEventListener("click", () => {
-  const u = undoStack.pop();
-  if (!u) return;
-  state.shifts[u.who][u.date] = u.prev
-    ? { ...u.prev, u: Date.now() }
-    : { type: "none", label: "", start: "", end: "", note: "", u: Date.now() };
-  save();
-  if (pick) { pick.date = u.date; pick.extra = false; showPickDate(); } else render(); // 戻した日に移る
+  const h = undoHistory(history.length - 1);
+  if (!h) return;
+  if (pick && pick.who === h.who) { pick.date = h.date; pick.extra = false; showPickDate(); } else render(); // 戻した日に移る
   updateUndoBtn();
+});
+
+// ---- 最近の変更の一覧 ----
+function timeLabel(t) {
+  const d = new Date(t), now = new Date();
+  const hm2 = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return d.toDateString() === now.toDateString() ? `今日 ${hm2}` : `${d.getMonth() + 1}/${d.getDate()} ${hm2}`;
+}
+function renderHistory() {
+  $("histList").innerHTML = history.length
+    ? history.map((h, i) => ({ h, i })).reverse().map(({ h, i }) => `
+      <div class="hist-row">
+        <div class="hist-main">
+          <b>${dateLabel(h.date)}</b> <span class="hist-who"><i class="dot ${h.who}"></i>${esc(nm(h.who))}</span>
+          <div class="hist-change"><span>${esc(describe(h.before))}</span> → <b>${esc(describe(h.after))}</b></div>
+          <small>${timeLabel(h.at)}に変更</small>
+        </div>
+        <button type="button" data-hist="${i}">戻す</button>
+      </div>`).join("")
+    : `<p class="empty">まだ変更はありません</p>`;
+}
+$("histBtn").addEventListener("click", () => { renderHistory(); $("histDialog").showModal(); });
+$("histList").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-hist]");
+  if (!b) return;
+  const h = undoHistory(+b.dataset.hist);
+  if (h) {
+    const [y, m] = h.date.split("-").map(Number); cur = { y, m }; // 戻した日の月を表示
+    render(); renderPicker(); updateUndoBtn(); renderHistory();
+    showToast(`${dateLabel(h.date)} を「${describe(h.before)}」に戻しました`, null);
+  }
 });
 $("pkPrev").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, -1); pick.extra = false; showPickDate(); } });
 $("pkNext").addEventListener("click", () => { if (pick) { pick.date = addDays(pick.date, 1); pick.extra = false; showPickDate(); } });
