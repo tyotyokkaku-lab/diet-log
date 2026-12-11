@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-10i';
+  const APP_VERSION = '2026-12-11a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -32,6 +32,9 @@
   const wl = (w) => WALLET_LABEL[w] || '口座';
   // 勘定科目（cat）があれば一覧などはそちらで出す。中身の項目は記録をタップすると見える
   const lbl = (r) => r.cat || r.item;
+  // 別のアプリにも書く必要がある項目（「要記載」を押すと「記載済」になる）
+  const NEED_LOG = ['内藤に貸し', '内藤より返金'];
+  const needLog = (r) => NEED_LOG.some((n) => (r.item || '').startsWith(n));
   const CAT_GUESS = [
     [/月極|家賃|賃料/, '地代家賃'],
     [/自動車保険|損害保険|損保|ソンガイ|保険/, '損害保険料'],
@@ -183,7 +186,7 @@
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
       <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
-      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}${many}</div></td>
+      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}${many}</div>${needLog(r) ? `<div class="lrow"><span class="lbadge${r.logged ? ' done' : ''}">${r.logged ? '記載済' : '要記載'}</span></div>` : ''}</td>
       <td class="${cls} ${sm(r.amount)}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
   }
   function render() {
@@ -821,6 +824,13 @@
   });
   const rowTap = (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    // 「要記載」を押したら「記載済」に（もう一度押すと戻る）
+    if (e.target.closest('.lbadge')) {
+      const ent = db.entries.find((x) => x.id === Number(tr.dataset.id)); if (!ent) return;
+      if (ent.logged) delete ent.logged; else ent.logged = true;
+      persist(); render(); toast(ent.logged ? '記載済にしました' : '要記載に戻しました');
+      return;
+    }
     // 「未」を押したら外して、ふつうに記録したのと同じにする（残高・集計に入る）
     if (e.target.closest('.pbadge')) {
       const ent = db.entries.find((x) => x.id === Number(tr.dataset.id)); if (!ent) return;
@@ -1801,6 +1811,12 @@
     }
     db.mergeDone1 = true; persist();
     if (drop.size) setTimeout(() => toast(`同じ日の同じ項目 ${drop.size}件を、後の行にまとめました`), 300);
+  }
+  // 「要記載」を始める前の月の分は、もう書いてあるものとして「記載済」にしておく（1回だけ）
+  if (!db.logInit) {
+    const m0 = today().slice(0, 7);
+    db.entries.forEach((e) => { if (needLog(e) && e.date.slice(0, 7) < m0) e.logged = true; });
+    db.logInit = true; persist();
   }
   show('list');
 
