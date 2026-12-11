@@ -454,3 +454,34 @@ body.inlOn .dock { display: none; }
 .bars li.kFix { position: relative; color: var(--fg); }
 .bars li.kFix .kHint { color: var(--accent); font-size: 12px; text-align: right; padding-right: 8px; }
 .bars li.kFix select.kCatSel { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+
+/* 設定：たたんでおける欄（押すと開く／閉じる） */
+.card details.fold { margin: 0; }
+.card details.fold > summary { font-size: 16px; font-weight: 700; color: var(--fg); padding: 2px 0; list-style: none; cursor: pointer; }
+.card details.fold > summary::-webkit-details-marker { display: none; }
+.card details.fold > summary::after { content: '開く ›'; float: right; font-size: 13px; font-weight: 400; color: var(--accent); margin-top: 4px; }
+.card details.fold[open] > summary::after { content: '閉じる ⌄'; }
+.card details.fold[open] > summary { margin-bottom: 6px; }
+
+/* 設定：項目の検索 */
+#srchQ { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--box); color: var(--fg); }
+.srchSum { margin: 10px 0 4px; font-size: 14px; }
+.srchSum b { font-size: 16px; }
+.srchSum small { display: block; color: var(--muted); font-size: 12px; }
+.klist.srch td:nth-child(1) { width: 5.6em; }
+.klist.srch tr { cursor: pointer; }
+.klist .amtIn { color: var(--in); }
+
+.srchBox { position: relative; }
+.srchBox #srchQ { display: block; padding-right: 44px; }
+#srchClr { margin: 0; min-height: 0; display: flex; align-items: center; justify-content: center; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 22px; line-height: 1; }
+#srchClr[hidden] { display: none; }
+
+.klist.srch tr.mSum td { text-align: right; font-size: 13px; color: var(--muted); background: rgba(33,160,84,.07); border-bottom: 2px solid var(--line); white-space: normal; width: auto; }
+.klist.srch tr.mSum b { color: var(--fg); font-size: 14px; }
+
+/* 別のアプリにも書く項目：要記載（押すと記載済） */
+.lbadge { display: inline-block; font-size: 10px; line-height: 1; padding: 3px 5px; margin-left: 4px; border-radius: 4px; border: 1px solid #e8710a; color: #e8710a; background: var(--box); vertical-align: 2px; cursor: pointer; white-space: nowrap; }
+.lbadge.done { border-color: var(--line); color: var(--muted); background: none; }
+.sheet .lrow { line-height: 1; margin-top: 2px; }
+.sheet .lrow .lbadge { margin-left: 0; vertical-align: 0; }
