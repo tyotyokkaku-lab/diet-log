@@ -485,3 +485,7 @@ body.inlOn .dock { display: none; }
 .lbadge.done { border-color: var(--line); color: var(--muted); background: none; }
 .sheet .lrow { line-height: 1; margin-top: 2px; }
 .sheet .lrow .lbadge { margin-left: 0; vertical-align: 0; }
+
+/* 集計：食費の月ごと */
+.ytable.food tr.cur td { background: rgba(33,160,84,.08); font-weight: 700; }
+.ytable.food td:nth-child(3) { color: var(--muted); font-size: 12px; }

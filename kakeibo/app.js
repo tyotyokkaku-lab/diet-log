@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-11c';
+  const APP_VERSION = '2026-12-11d';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -246,6 +246,19 @@
       };
       bars(group('out'), $('bars'));
       bars(group('in'), $('barsIn'));
+      // 食費の月ごと（表示している年）：合計・日数・1日平均
+      const fy = ym.y, td = today(), food = Array(13).fill(0);
+      rows.forEach((r) => { if (r.kind === 'out' && !r.pend && (r.item || '').includes('食費') && r.date.startsWith(fy + '-')) food[+r.date.slice(5, 7)] += r.amount; });
+      let fSum = 0, fDays = 0;
+      $('foodTitle').textContent = `食費の月ごと（${fy}年）`;
+      $('foodRows').innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+        const key = `${fy}-${pad(m)}`, dim = new Date(fy, m, 0).getDate();
+        const days = key < td.slice(0, 7) ? dim : key === td.slice(0, 7) ? +td.slice(8) : 0;
+        if (!days || !food[m]) return `<tr data-m="${m}"><td>${m}月</td><td>${food[m] ? fmt(food[m]) : '–'}</td><td>–</td><td>–</td></tr>`;
+        fSum += food[m]; fDays += days;
+        return `<tr data-m="${m}"${m === ym.m ? ' class="cur"' : ''}><td>${m}月</td><td>${fmt(food[m])}</td><td>${days}日</td><td>${fmt(Math.round(food[m] / days))}</td></tr>`;
+      }).join('');
+      $('foodFoot').innerHTML = `<tr><td>合計</td><td>${fmt(fSum)}</td><td>${fDays ? fDays + '日' : '–'}</td><td>${fDays ? fmt(Math.round(fSum / fDays)) : '–'}</td></tr>`;
     }
 
     if (view === 'tax') {
@@ -1115,6 +1128,10 @@
     $('catFixApply').textContent = n ? `選んだ勘定科目を付ける（${n}件）` : '勘定科目を選んでください';
   }
   $('catFixList').addEventListener('change', catFixCount);
+  $('foodRows').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-m]'); if (!tr) return;
+    ym = { y: ym.y, m: Number(tr.dataset.m) }; render(); $('scroller').scrollTop = 0;
+  });
   $('keihiBars').addEventListener('change', (e) => {
     const sel = e.target.closest('select.kCatSel'); if (!sel) return;
     let c = sel.value;
