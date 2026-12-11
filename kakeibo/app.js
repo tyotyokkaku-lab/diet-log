@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-11d';
+  const APP_VERSION = '2026-12-11e';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -28,7 +28,7 @@
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ymd(new Date());
   const KIND_LABEL = { out: '支出', in: '収入', atm: '引出', dep: '預入' };
-  const WALLET_LABEL = { bank: '口座', cash: '現金', card: 'カード' };
+  const WALLET_LABEL = { bank: '口座', cash: '現金', card: 'カード', pay: 'PayPay' };
   const wl = (w) => WALLET_LABEL[w] || '口座';
   // 勘定科目（cat）があれば一覧などはそちらで出す。中身の項目は記録をタップすると見える
   const lbl = (r) => r.cat || r.item;
@@ -60,7 +60,7 @@
     if (e.kind === 'atm') return [-a - fee, a];
     if (e.kind === 'dep') return [a - fee, -a];
     const s = e.kind === 'in' ? a : -a;
-    if (e.wallet === 'card') return [0, 0]; // カード払いは残高から引かない
+    if (e.wallet === 'card' || e.wallet === 'pay') return [0, 0]; // カード払い・PayPay払い（チャージのときに引いてある）は残高から引かない
     return e.wallet === 'cash' ? [0, s] : [s, 0];
   };
 
@@ -181,7 +181,7 @@
     else cls = 'amtMove';
     // 引出・預入は向き（口座→現金など）。手数料があるときは手数料を出す
     const many = r.parts && r.parts.length > 1 ? `<span class="tag">${r.parts.length}回分</span>` : '';
-    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→現金' : r.kind === 'dep' ? '現金→口座' : r.wallet === 'cash' ? '現金' : r.wallet === 'card' ? 'カード' : '';
+    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→現金' : r.kind === 'dep' ? '現金→口座' : r.wallet === 'cash' ? '現金' : r.wallet === 'card' ? 'カード' : r.wallet === 'pay' ? 'PayPay払い' : '';
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     return `<tr data-id="${r.id}" class="${trClass}">
@@ -199,7 +199,7 @@
 
     const inMonth = rows.filter((r) => r.date.startsWith(ymKey()));
     let out = 0, inc = 0;
-    const done = inMonth.filter((r) => !r.pend); // 未は集計に入れない
+    const done = inMonth.filter((r) => !r.pend && r.wallet !== 'pay'); // 未は集計に入れない。PayPay払いはチャージ（paypay）で支出に入っているので入れない
     done.forEach((r) => { if (r.kind === 'out') out += r.amount; if (r.kind === 'in') inc += r.amount; out += r.fee || 0; });
 
     if (view === 'list') {
@@ -1238,7 +1238,7 @@
     const cpByName = {};
     carried.forEach((c) => { cpByName[c.name] = (cpByName[c.name] || 0) + (m.cpaid[c.ckey] || 0); });
     // その月にもう記録した分（未・カードは除く）は払ったものとして引く
-    const paid = (name) => Math.max(0, mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.item === name).reduce((a, e) => a + e.amount, 0) - (cpByName[name] || 0));
+    const paid = (name) => Math.max(0, mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.wallet !== 'pay' && e.item === name).reduce((a, e) => a + e.amount, 0) - (cpByName[name] || 0));
     const rows = carried.map((c) => {
       const done = !!m.done[c.ckey], cp = m.cpaid[c.ckey] || 0;
       return { key: c.ckey, when: prevYm(ym) === c.src ? '前月' : `${+c.src.slice(5)}月`, name: c.name, wallet: c.wallet, amt: c.amt, rem: done ? 0 : Math.max(0, c.amt - cp), done, carried: true, src: c.src, paidSoFar: cp };
@@ -1701,7 +1701,8 @@
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i], p = rows[i - 1];
       const dB = r.bank - p.bank, dC = r.cash - p.cash;
-      if (!dB && !dC) continue;
+      // 口座も現金も動かない行（PayPayで払った食費など）は「PayPay払い」として残高を動かさずに入れる
+      if (!dB && !dC) { if (Number.isFinite(r.amt) && r.amt && r.item) add(r, 'out', 'pay', r.amt); continue; }
       // 口座の減りが現金の増えより少しだけ多い（1,100円まで）→ 手数料つきの引出。預入も同じ
       if (dB < 0 && dC > 0 && -dB - dC >= 0 && -dB - dC <= 1100) add(r, 'atm', 'bank', dC, -dB - dC);
       else if (dC < 0 && dB > 0 && -dC - dB >= 0 && -dC - dB <= 1100) add(r, 'dep', 'bank', -dC, -dC - dB);
@@ -1737,26 +1738,42 @@
     if (hadExcel) warn.push('前に取り込んだExcelの記録は、今回の内容に置き換わります（アプリで記録した分はそのまま）。');
     const kinds = { out: 0, in: 0, atm: 0, dep: 0 };
     res.entries.forEach((e) => kinds[e.kind]++);
+    const payN = res.entries.filter((e) => e.wallet === 'pay').length;
+    const payHave = db.entries.filter((e) => e.src === 'excelpay').length;
     const sample = res.entries.slice(-6).map((e) => `<tr><td>${e.date.slice(5).replace('-', '/')}</td><td>${esc(e.item)}</td><td>${KIND_LABEL[e.kind]}${e.kind === 'out' || e.kind === 'in' ? (e.wallet === 'cash' ? '・現金' : '・口座') : ''}</td><td>${fmt(e.amount)}</td></tr>`).join('');
     el.hidden = false;
     el.innerHTML = `<div class="preview">
       <dl>
         <dt>記録</dt><dd>${fmt(res.entries.length)}件</dd>
         <dt>期間</dt><dd>${res.from} 〜 ${res.to}</dd>
-        <dt>内訳</dt><dd>支出 ${fmt(kinds.out)}・収入 ${fmt(kinds.in)}・引出 ${fmt(kinds.atm)}・預入 ${fmt(kinds.dep)}</dd>
+        <dt>内訳</dt><dd>支出 ${fmt(kinds.out)}（うちPayPay払い ${fmt(payN)}）・収入 ${fmt(kinds.in)}・引出 ${fmt(kinds.atm)}・預入 ${fmt(kinds.dep)}</dd>
         <dt>最初の残高</dt><dd>口座 ${fmt(res.start.bank)}・現金 ${fmt(res.start.cash)}</dd>
         <dt>最後の残高</dt><dd>口座 ${fmt(res.end.bank)}・現金 ${fmt(res.end.cash)}</dd>
       </dl>
       <p class="sub">最後の6件（年がずれていたら「最後の行の年」を直して読み込み直してください）</p>
       <table class="samples">${sample}</table>
       ${warn.map((w) => `<p class="warn">${w}</p>`).join('')}
-      <button id="xlApply" class="primary" type="button">この内容で取り込む</button>
+      ${hadExcel && payN ? `<p class="sub">口座も現金も動いていない行（PayPayで払った食費など）が ${fmt(payN)}件あります。今の記録はそのままで、この分だけ「PayPay払い」として足せます（残高は変わりません）。${payHave ? `前に足した ${fmt(payHave)}件は入れかえます。` : ''}</p>
+      <button id="xlPayOnly" class="primary" type="button">PayPay払いの ${fmt(payN)}件だけ足す</button>` : ''}
+      <button id="xlApply" class="${hadExcel && payN ? '' : 'primary'}" type="button">この内容で取り込む${hadExcel ? '（全部入れかえ）' : ''}</button>
       <button id="xlCancel" type="button">やめる</button>
     </div>`;
     $('xlApply').addEventListener('click', applyImport);
+    if ($('xlPayOnly')) $('xlPayOnly').addEventListener('click', addPayOnly);
     $('xlCancel').addEventListener('click', () => { pending = null; el.hidden = true; });
   }
 
+  // 前に取り込んだ記録はそのままで、PayPay払いの行だけ足す（同じ日のいちばん前に並ぶ）
+  function addPayOnly() {
+    if (!pending) return;
+    const pay = pending.entries.filter((e) => e.wallet === 'pay');
+    db.entries = db.entries.filter((e) => e.src !== 'excelpay')
+      .concat(pay.map((e, i) => ({ ...e, id: -1e6 + i, src: 'excelpay' })));
+    persist();
+    pending = null; $('xlPreview').hidden = true; $('xlPaste').value = '';
+    toast(`PayPay払いを ${fmt(pay.length)}件 足しました`);
+    show('list');
+  }
   function applyImport() {
     if (!pending) return;
     const res = pending;
@@ -1766,7 +1783,7 @@
     const keyOf = (e) => [e.date, e.item, e.amount, e.kind].join('|');
     const wasKeihi = new Set(db.entries.filter((e) => e.src === 'excel' && e.keihi).map(keyOf));
     const imported = res.entries.map((e, i) => ({ id: i - n, ...e, src: 'excel', ...(wasKeihi.has(keyOf(e)) ? { keihi: true } : {}) }));
-    db.entries = imported.concat(db.entries.filter((e) => e.src !== 'excel'));
+    db.entries = imported.concat(db.entries.filter((e) => e.src !== 'excel' && e.src !== 'excelpay'));
     db.start = { ...res.start };
     const [y, m] = res.to.split('-').map(Number);
     ym = { y, m };
