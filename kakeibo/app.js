@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-11b';
+  const APP_VERSION = '2026-12-11c';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -905,7 +905,16 @@
     if (e.target.matches('input[type=text]')) dock.classList.add('typing');
     // キーボードが出きるまで何回か位置を合わせ直す（候補を押してすぐ金額に移ったときもずれないように）
     [0, 100, 250, 450, 700, 1000].forEach((t) => setTimeout(fitDock, t));
+    // アプリを開いてすぐは、キーボード（とくに別のキーボードアプリ）が後から高くなることがある。
+    // 入力しているあいだは、ときどき位置を合わせ直す
+    clearInterval(dockPoll);
+    dockPoll = setInterval(() => {
+      const a = document.activeElement;
+      if (!(a && dock.contains(a) && a.matches('input'))) { clearInterval(dockPoll); return; }
+      fitDock();
+    }, 250);
   });
+  let dockPoll = null;
   dock.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!(a && dock.contains(a) && a.matches('input[type=text]'))) dock.classList.remove('typing'); }, 50));
   // 入力中に下の欄のボタン（支出・口座・経費・未・候補など）を押しても、キーボードを閉じない
   let keepInput = null;
@@ -941,12 +950,23 @@
       }
       return;
     }
+    // 入力欄を見せるために iPhone が画面ごとずらしたときは、元に戻してから合わせる
+    if (kb > 80 && vv && vv.offsetTop > 1 && document.scrollingElement) { window.scrollTo(0, 0); document.scrollingElement.scrollTop = 0; }
     dock.classList.toggle('kb', kb > 80);
     // タブを出す／隠すを決めてから高さを測る（先に測ると、タブの分だけ一番下が隠れる）
     sc.style.bottom = dock.offsetHeight + 'px';
     // iPhone はキーボードの上に「∧ ∨ ✓」の帯がかぶさるので、その分も上げる
-    dock.style.transform = kb > 80 ? `translateY(${-(kb + KB_BAR)}px)` : '';
+    dock.style.transform = kb > 80 ? `translateY(${-(kb + KB_BAR + dockAdj)}px)` : '';
+    // 入力中の欄が、見えているところ（キーボードの帯より上）に本当に入っているかを測って、足りなければもっと上げる
+    if (kb > 80 && vv) {
+      const a = document.activeElement;
+      if (a && dock.contains(a) && a.matches('input')) {
+        const over = a.getBoundingClientRect().bottom - (vv.offsetTop + vv.height - KB_BAR - 4);
+        if (over > 2 && dockAdj < 240) { dockAdj = Math.min(240, dockAdj + over); dock.style.transform = `translateY(${-(kb + KB_BAR + dockAdj)}px)`; }
+      }
+    } else dockAdj = 0;
   };
+  let dockAdj = 0;
   if (window.ResizeObserver) new ResizeObserver(fitDock).observe(dock);
   if (window.visualViewport) {
     visualViewport.addEventListener('resize', fitDock);
