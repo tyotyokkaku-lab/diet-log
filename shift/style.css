@@ -369,3 +369,15 @@ body.picking .toast { display: none; }
 #personCal .chip { min-height: 21px; box-sizing: border-box; }
 #personCal .chip.off { font-size: .72rem; padding: 2px 1px; }
 #personCal .chip.plan, #personCal .chip.work { padding-top: 2px; padding-bottom: 2px; }
+
+/* 最近の変更 */
+.hist-btn { width: 100%; min-height: 40px; margin-top: 4px; color: var(--accent); font-weight: 700; font-size: .9rem; }
+.hist-list { max-height: 60vh; overflow-y: auto; }
+.hist-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.hist-main { flex: 1; min-width: 0; font-size: .9rem; line-height: 1.4; }
+.hist-who { display: inline-flex; align-items: center; gap: 3px; font-size: .8rem; color: var(--muted); margin-left: 4px; }
+.hist-change { overflow-wrap: anywhere; }
+.hist-change span { color: var(--muted); }
+.hist-main small { color: var(--muted); font-size: .72rem; }
+.hist-row button { min-height: 38px; padding: 4px 14px; color: var(--accent); border-color: var(--accent); font-weight: 700; flex: none; }
+.toast button[hidden] { display: none; }

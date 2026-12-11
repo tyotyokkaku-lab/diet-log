@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-11a">
+  <link rel="stylesheet" href="style.css?v=2026-12-11b">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -33,6 +33,7 @@
         <h2 id="personTitle"></h2>
         <div id="personCal"></div>
         <p class="hint">日にちをタップすると下にボタンが出ます。押すとその日に入って、次の日へ進みます。</p>
+        <button type="button" class="hist-btn" id="histBtn">↶ 最近の変更・戻す</button>
       </div>
 
       <div class="card">
@@ -188,6 +189,15 @@
   </dialog>
 
 
+  <dialog id="histDialog">
+    <form method="dialog">
+      <h3>最近の変更</h3>
+      <p class="hint">このスマホで変えた分です（新しい順・50件まで）。「戻す」を押すと、変える前の状態に戻ります。</p>
+      <div class="hist-list" id="histList"></div>
+      <button value="ok" class="wide" style="margin-top:10px">閉じる</button>
+    </form>
+  </dialog>
+
   <dialog id="colorDialog">
     <form method="dialog">
       <h3 id="cTitle"></h3>
@@ -226,6 +236,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-11a"></script>
+  <script type="module" src="app.js?v=2026-12-11b"></script>
 </body>
 </html>
