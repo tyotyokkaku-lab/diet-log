@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=84">
+  <link rel="stylesheet" href="style.css?v=85">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -65,6 +65,9 @@
     <ul class="bars" id="bars"></ul>
     <h2>収入</h2>
     <ul class="bars in" id="barsIn"></ul>
+    <h2 id="foodTitle">食費の月ごと</h2>
+    <p class="sub">項目に「食費」が入っている支出（「未」は入れない）。1日平均は、今月は今日までの日数で割ります。月を押すとその月を表示します。</p>
+    <table class="ytable food"><thead><tr><th>月</th><th>食費</th><th>日数</th><th>1日平均</th></tr></thead><tbody id="foodRows"></tbody><tfoot id="foodFoot"></tfoot></table>
   </main>
 
   <!-- 予算（今月あといくら使えるか） -->
@@ -341,6 +344,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=84"></script>
+  <script src="app.js?v=85"></script>
 </body>
 </html>
