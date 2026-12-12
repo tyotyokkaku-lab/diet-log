@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="社用車">
-<link rel="stylesheet" href="style.css?v=1.2.2">
+<link rel="stylesheet" href="style.css?v=1.2.4">
 </head>
 <body>
 <header class="topbar"><h1 id="appTitle">🚗 社用車メンテナンス</h1></header>
@@ -50,23 +50,6 @@
 </div>
 
 <div id="modeMaint">
-<div class="card" id="status"></div>
-
-<div class="card">
-<b>月ごとの走行距離</b>
-<div class="seg" id="chSeg" style="margin-top:8px"><button data-n="12" class="on">12か月</button><button data-n="0">全期間</button></div>
-<div id="chart"></div>
-<div class="msg">右が最新の月です。12か月表示は左右にスワイプすると過去の月が見られます。薄い棒は今月(途中)です。単位はkm。</div>
-</div>
-
-<div class="tabs">
-<button data-t="km" class="on">走行距離</button>
-<button data-t="oil">オイル</button>
-<button data-t="tire">タイヤ</button>
-<button data-t="rank">ランキング</button>
-</div>
-
-<section id="km">
 <div class="card">
 <b>今日のメーター記録</b>
 <div id="photoBox" class="hide">
@@ -84,6 +67,23 @@
 <button class="btn" id="kmSave">記録する</button>
 <div class="msg" id="kmMsg"></div>
 </div>
+<div class="card" id="status"></div>
+
+<div class="card">
+<b>月ごとの走行距離</b>
+<div class="seg" id="chSeg" style="margin-top:8px"><button data-n="12" class="on">12か月</button><button data-n="0">全期間</button></div>
+<div id="chart"></div>
+<div class="msg">右が最新の月です。12か月表示は左右にスワイプすると過去の月が見られます。薄い棒は今月(途中)です。単位はkm。</div>
+</div>
+
+<div class="tabs">
+<button data-t="km" class="on">走行距離</button>
+<button data-t="oil">オイル</button>
+<button data-t="tire">タイヤ</button>
+<button data-t="rank">ランキング</button>
+</div>
+
+<section id="km">
 <div class="card"><b>履歴</b><div id="kmList"></div></div>
 </section>
 
@@ -184,7 +184,7 @@
 </div>
 <div id="azSheet" class="sheet hide" role="dialog" aria-modal="true"></div>
 <div id="printArea"></div>
-<script src="app.js?v=1.2.2"></script>
-<script src="anzen.js?v=1.2.2"></script>
+<script src="app.js?v=1.2.4"></script>
+<script src="anzen.js?v=1.2.4"></script>
 </body>
 </html>
