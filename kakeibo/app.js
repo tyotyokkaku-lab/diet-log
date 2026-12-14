@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-14b';
+  const APP_VERSION = '2026-12-14c';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -110,6 +110,7 @@
   }, { passive: true });
   document.addEventListener('touchend', (e) => {
     if (sx === null) return;
+    if (rowDrag.on || rowDrag.just) { sx = null; return; }
     const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
     sx = null;
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -926,7 +927,85 @@
     });
     inp.addEventListener('blur', () => finish(true));
   }
-  $('rows').addEventListener('click', rowTap);
+  $('rows').addEventListener('click', (e) => { if (rowDrag.just) { rowDrag.just = false; return; } rowTap(e); });
+
+  // 一覧の行を長押しして、そのまま動かすと並べかえ（離すと「ここに移動していいですか？」）
+  const rowDrag = { on: false, just: false, timer: null, tr: null, x0: 0, y0: 0, y: 0, target: null, before: true, raf: 0 };
+  {
+    const sc = $('scroller');
+    const clearMark = () => document.querySelectorAll('#rows tr.dropBefore, #rows tr.dropAfter').forEach((t) => t.classList.remove('dropBefore', 'dropAfter'));
+    const finish = () => {
+      clearTimeout(rowDrag.timer); cancelAnimationFrame(rowDrag.raf);
+      if (rowDrag.tr) rowDrag.tr.classList.remove('dragging');
+      clearMark(); document.body.classList.remove('rowDragging');
+      rowDrag.on = false; rowDrag.tr = null; rowDrag.target = null;
+    };
+    const mark = () => {
+      clearMark();
+      const el = document.elementFromPoint(rowDrag.x0, rowDrag.y);
+      const t = el && el.closest('#rows tr[data-id]');
+      if (!t || t === rowDrag.tr) { rowDrag.target = null; return; }
+      const r = t.getBoundingClientRect();
+      rowDrag.target = t; rowDrag.before = rowDrag.y < r.top + r.height / 2;
+      t.classList.add(rowDrag.before ? 'dropBefore' : 'dropAfter');
+    };
+    // 上下の端に近いときは、ゆっくりスクロールする
+    const autoScroll = () => {
+      if (!rowDrag.on) return;
+      const r = sc.getBoundingClientRect();
+      const top = r.top + 70, bottom = r.bottom - 70;
+      if (rowDrag.y < top) { sc.scrollTop -= Math.min(14, (top - rowDrag.y) / 4 + 2); mark(); }
+      else if (rowDrag.y > bottom) { sc.scrollTop += Math.min(14, (rowDrag.y - bottom) / 4 + 2); mark(); }
+      rowDrag.raf = requestAnimationFrame(autoScroll);
+    };
+    $('rows').addEventListener('touchstart', (e) => {
+      const tr = e.target.closest('tr[data-id]');
+      if (!tr || e.touches.length !== 1 || tr.querySelector('input.inl')) return;
+      rowDrag.tr = tr; rowDrag.x0 = e.touches[0].clientX; rowDrag.y0 = rowDrag.y = e.touches[0].clientY;
+      clearTimeout(rowDrag.timer);
+      rowDrag.timer = setTimeout(() => {
+        rowDrag.on = true; tr.classList.add('dragging'); document.body.classList.add('rowDragging');
+        if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+        autoScroll();
+      }, 450);
+    }, { passive: true });
+    $('rows').addEventListener('touchmove', (e) => {
+      if (!rowDrag.tr) return;
+      const t = e.touches[0];
+      if (!rowDrag.on) {
+        // 長押しになる前に指が動いたら、ふつうのスクロール
+        if (Math.abs(t.clientY - rowDrag.y0) > 8 || Math.abs(t.clientX - rowDrag.x0) > 8) { clearTimeout(rowDrag.timer); rowDrag.tr = null; }
+        return;
+      }
+      e.preventDefault();
+      rowDrag.y = t.clientY; mark();
+    }, { passive: false });
+    const end = () => {
+      if (!rowDrag.tr) return;
+      if (!rowDrag.on) { clearTimeout(rowDrag.timer); rowDrag.tr = null; return; }
+      rowDrag.just = true; setTimeout(() => { rowDrag.just = false; }, 400);
+      const fromId = Number(rowDrag.tr.dataset.id), target = rowDrag.target, before = rowDrag.before;
+      finish();
+      if (!target) return;
+      const ent = db.entries.find((x) => x.id === fromId), tgt = db.entries.find((x) => x.id === Number(target.dataset.id));
+      if (!ent || !tgt) return;
+      const name = (x) => x.item || KIND_LABEL[x.kind];
+      const dateNote = tgt.date !== ent.date ? `\n日付も ${+tgt.date.slice(5, 7)}/${+tgt.date.slice(8)} に変わります。` : '';
+      if (!confirm(`「${name(ent)}」を「${name(tgt)}」の${before ? '前' : '後'}に移動していいですか？${dateNote}`)) return;
+      // 日付→番号の順に並ぶので、となりの行の間の番号にする
+      const list = db.entries.filter((x) => x !== ent).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
+      const i = list.indexOf(tgt), pos = before ? i : i + 1;
+      const prev = list[pos - 1], next = list[pos];
+      const pSame = prev && prev.date === tgt.date, nSame = next && next.date === tgt.date;
+      let id = pSame && nSame ? (prev.id + next.id) / 2 : pSame ? prev.id + 0.5 : nSame ? next.id - 0.5 : tgt.id;
+      const used = new Set(list.map((x) => x.id));
+      let k = 0; while (used.has(id) && k++ < 50) id = pSame && nSame ? (id + next.id) / 2 : id + 0.001;
+      ent.date = tgt.date; ent.id = id;
+      persist(); render(); toast('移動しました');
+    };
+    $('rows').addEventListener('touchend', end);
+    $('rows').addEventListener('touchcancel', () => { finish(); });
+  }
   $('latest').addEventListener('click', rowTap);
 
   // 下の欄（最新の行＋入力欄＋タブ）の高さだけ、画面の下をあける。キーボードが出たらその上に出す
