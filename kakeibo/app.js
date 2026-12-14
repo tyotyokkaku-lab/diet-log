@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-11e';
+  const APP_VERSION = '2026-12-14a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1876,6 +1876,17 @@
   if (!db.logInit2) {
     db.entries.forEach((e) => { if (needLog(e) && e.date <= '2026-12-11') e.logged = true; });
     db.logInit2 = true; persist();
+  }
+  // 項目が「駐車場」「駐車場代」の支出は、全部 経費（旅費交通費）にする（1回だけ）
+  if (!db.parkKeihi1) {
+    let n = 0;
+    db.entries.forEach((e) => {
+      if (e.kind !== 'out' || !['駐車場', '駐車場代'].includes((e.item || '').trim())) return;
+      if (!e.keihi || e.cat !== '旅費交通費') n++;
+      e.keihi = true; e.cat = '旅費交通費';
+    });
+    db.parkKeihi1 = true; persist();
+    if (n) setTimeout(() => toast(`駐車場 ${n}件を経費（旅費交通費）にしました`), 600);
   }
   show('list');
 
