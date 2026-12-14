@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-14a';
+  const APP_VERSION = '2026-12-14b';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -672,8 +672,8 @@
     $('fItem').value = entry.item;
     fillCats(entry.cat || '');
     $('fAmount').value = String(entry.amount);
-    $('fParts').hidden = !(entry.parts && entry.parts.length > 1);
-    $('fParts').textContent = entry.parts ? `${entry.parts.map(fmt).join(' ＋ ')} を合わせた金額です（同じ日・同じ項目なので1行にまとめました）` : '';
+    editParts = entry.parts && entry.parts.length > 1 ? entry.parts.slice() : null;
+    showParts();
     editor.setWallet(entry.wallet || 'bank');
     editor.setKind(entry.kind);
     editor.setFee(entry.fee || 0);
@@ -682,6 +682,22 @@
     closeSplit();
     $('sheetBg').hidden = false; $('editor').hidden = false;
   }
+  // 合わせた金額の内訳。×を押すとその分を消して、金額から引く（保存を押すと決まる）
+  let editParts = null;
+  function showParts() {
+    const el = $('fParts');
+    el.hidden = !editParts;
+    if (!editParts) { el.innerHTML = ''; return; }
+    el.innerHTML = (editParts.length > 1 ? '同じ日・同じ項目を合わせた金額です。いらない分は×で消せます（保存で決まります）<br>' : '')
+      + editParts.map((v, i) => `<span class="part">${fmt(v)}${editParts.length > 1 ? `<button type="button" data-i="${i}" aria-label="${fmt(v)}円を消す">×</button>` : ''}</span>`).join('<i>＋</i>');
+  }
+  $('fParts').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-i]'); if (!b || !editParts) return;
+    editParts.splice(Number(b.dataset.i), 1);
+    $('fAmount').value = String(editParts.reduce((a, v) => a + v, 0));
+    if (editParts.length < 2) editParts = editParts.length ? editParts : null;
+    showParts(); toast('消しました（保存を押すと決まります）');
+  });
   function closeEditor() { $('sheetBg').hidden = true; $('editor').hidden = true; $('editor').style.transform = ''; $('editor').style.transition = ''; }
   // 修正シートを下にスワイプしても閉じる（中身がいちばん上までスクロールされているとき）
   {
@@ -786,7 +802,9 @@
     e.preventDefault();
     const data = editor.read(); if (!data) return;
     const ent = db.entries.find((x) => x.id === editId);
-    if (data.amount !== ent.amount) delete ent.parts; // 金額を直したら内訳は消す
+    // 内訳の×で消した分はそのまま残す。金額を自分で直したら内訳は消す
+    if (editParts && editParts.length > 1 && data.amount === editParts.reduce((a, v) => a + v, 0)) ent.parts = editParts.slice();
+    else if (data.amount !== ent.amount || !editParts || editParts.length < 2) delete ent.parts;
     Object.assign(ent, data);
     if (ent.cat === undefined) delete ent.cat;
     if (!ent.pend) delete ent.pend;
