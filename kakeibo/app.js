@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-14c';
+  const APP_VERSION = '2026-12-16a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -828,18 +828,17 @@
     if (!hit.length) { $('srchRows').innerHTML = ''; $('srchSum').textContent = '見つかりませんでした'; return; }
     const out = hit.filter((e) => e.kind === 'out' && !e.pend).reduce((a, e) => a + e.amount, 0);
     const inn = hit.filter((e) => e.kind === 'in' && !e.pend).reduce((a, e) => a + e.amount, 0);
-    const parts = [];
-    if (out || !inn) parts.push(`支出 ${fmt(out)}円`);
-    if (inn) parts.push(`収入 ${fmt(inn)}円`);
-    $('srchSum').innerHTML = `${hit.length}件　合計 <b>${parts.join(' ／ ')}</b>` + (hit.some((e) => e.pend) ? '<small>（「未」は合計に入れていません）</small>' : '');
+    // 支出と収入が両方あるときは、収入を支出から引いた出費を出す
+    const net = (o, i) => (o && i ? `出費 <b>${fmt(o - i)}円</b><small>（支出 ${fmt(o)} − 収入 ${fmt(i)}）</small>`
+      : i ? `収入 <b>${fmt(i)}円</b>` : `支出 <b>${fmt(o)}円</b>`);
+    $('srchSum').innerHTML = `${hit.length}件　合計 ${net(out, inn)}` + (hit.some((e) => e.pend) ? '<small>（「未」は合計に入れていません）</small>' : '');
     // 月ごとの合計：その月の最後の行のあとに入れる
     const monthSum = (key) => {
       const ms = hit.filter((e) => e.date.startsWith(key) && !e.pend);
       const o = ms.filter((e) => e.kind === 'out').reduce((a, e) => a + e.amount, 0);
       const i = ms.filter((e) => e.kind === 'in').reduce((a, e) => a + e.amount, 0);
       const [y, m] = key.split('-').map(Number);
-      const txt = [o || !i ? `支出 ${fmt(o)}` : '', i ? `収入 ${fmt(i)}` : ''].filter(Boolean).join(' ／ ');
-      return `<tr class="mSum"><td colspan="4">${y}年${m}月の合計　<b>${txt}円</b></td></tr>`;
+      return `<tr class="mSum"><td colspan="4">${y}年${m}月の合計　${net(o, i)}</td></tr>`;
     };
     $('srchRows').innerHTML = hit.map((r, idx) => {
       const [y, m, d] = r.date.split('-').map(Number);
