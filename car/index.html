@@ -16,7 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="社用車">
-<link rel="stylesheet" href="style.css?v=1.2.4">
+<link rel="stylesheet" href="style.css?v=1.2.5">
 </head>
 <body>
 <header class="topbar"><h1 id="appTitle">🚗 社用車メンテナンス</h1></header>
@@ -65,6 +65,7 @@
 <div><label for="kmVal">総走行距離 (km)</label><input type="number" inputmode="numeric" id="kmVal" placeholder="例 159333"></div>
 </div>
 <button class="btn" id="kmSave">記録する</button>
+<button class="btn sec" id="kmRest">🅿 この日は乗っていない(0km)</button>
 <div class="msg" id="kmMsg"></div>
 </div>
 <div class="card" id="status"></div>
@@ -184,7 +185,7 @@
 </div>
 <div id="azSheet" class="sheet hide" role="dialog" aria-modal="true"></div>
 <div id="printArea"></div>
-<script src="app.js?v=1.2.4"></script>
-<script src="anzen.js?v=1.2.4"></script>
+<script src="app.js?v=1.2.5"></script>
+<script src="anzen.js?v=1.2.5"></script>
 </body>
 </html>
