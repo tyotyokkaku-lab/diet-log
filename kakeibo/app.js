@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-16a';
+  const APP_VERSION = '2026-12-21a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -56,6 +56,10 @@
   const delta = (e) => {
     // 引出・預入の手数料（fee）は口座から引かれる
     if (e.pend) return [0, 0]; // 未（まだ入っていない・出ていない）は残高に入れない
+    return delta0(e);
+  };
+  // 未も入れたときの増減（実際に引かれたら・入ったらの残高を出すのに使う）
+  const delta0 = (e) => {
     const a = e.amount, fee = e.fee || 0;
     if (e.kind === 'atm') return [-a - fee, a];
     if (e.kind === 'dep') return [a - fee, -a];
@@ -67,11 +71,13 @@
   // 並べて、1行ごとの残高をつける
   function ledger() {
     const list = db.entries.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id));
-    let bank = db.start?.bank || 0, cash = db.start?.cash || 0;
+    let bank = db.start?.bank || 0, cash = db.start?.cash || 0, pb = 0, pc = 0;
     return list.map((e) => {
       const [db1, dc] = delta(e);
       bank += db1; cash += dc;
-      return { ...e, bank, cash };
+      // 未の分をためておく（未の行には、それも引かれたときの残高を（）で出す）
+      if (e.pend) { const [b2, c2] = delta0(e); pb += b2; pc += c2; }
+      return { ...e, bank, cash, pbank: bank + pb, pcash: cash + pc };
     });
   }
 
@@ -185,10 +191,12 @@
     const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→現金' : r.kind === 'dep' ? '現金→口座' : r.wallet === 'cash' ? '現金' : r.wallet === 'card' ? 'カード' : r.wallet === 'pay' ? 'PayPay払い' : '';
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
+    // 未の行：実際に引かれた（入った）ときの残高を下に小さく
+    const pv = (v, p) => (r.pend && p !== undefined && p !== v ? `<div class="pbal${p < 0 ? ' neg' : ''}">(${fmt(p)})</div>` : '');
     return `<tr data-id="${r.id}" class="${trClass}">
       <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
       <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}${many}</div>${needLog(r) ? `<div class="lrow"><span class="lbadge${r.logged ? ' done' : ''}">${r.logged ? '記載済' : '要記載'}</span></div>` : ''}</td>
-      <td class="${cls} ${sm(r.amount)}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td><td>${n(r.bank)}</td><td>${n(r.cash)}</td><td>${n(r.bank + r.cash)}</td></tr>`;
+      <td class="${cls} ${sm(r.amount)}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td><td>${n(r.bank)}${pv(r.bank, r.pbank)}</td><td>${n(r.cash)}${pv(r.cash, r.pcash)}</td><td>${n(r.bank + r.cash)}${pv(r.bank + r.cash, r.pbank + r.pcash)}</td></tr>`;
   }
   function render() {
     const rows = ledger();

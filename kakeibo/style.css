@@ -500,3 +500,4 @@ body.inlOn .dock { display: none; }
 #rows tr.dropBefore td { box-shadow: inset 0 3px 0 var(--accent); }
 #rows tr.dropAfter td { box-shadow: inset 0 -3px 0 var(--accent); }
 body.rowDragging #scroller { overflow-y: hidden; }
+.pbal { font-size: 11px; color: var(--muted); line-height: 1.1; font-weight: 400; }
