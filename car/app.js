@@ -1,7 +1,7 @@
 // 社用車メンテナンス
 // サーバー未接続:データはこの端末のブラウザ内(IndexedDB)だけに保存
 // サーバー接続中:サーバー(Cloudflare Workers + D1)が正。この端末には表示用の控えを保存
-const APP_VERSION = "1.2.4";
+const APP_VERSION = "1.2.5";
 
 const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, "0");
@@ -218,6 +218,25 @@ $("kmSave").onclick = async () => {
   render();
 };
 $("kmVal").addEventListener("input", () => { kmWarn = null; });
+// 車に乗っていない日:前回と同じ距離を記録して、0km走行にする
+let restArm = null;
+$("kmRest").onclick = () => {
+  if (busy) return;
+  const date = $("kmDate").value;
+  if (!date) { $("kmMsg").textContent = "日付を入れてください。"; return; }
+  const prev = S.km.filter(r => r.date < date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  if (!prev) { $("kmMsg").textContent = "この日より前の記録がないので、距離を入れて「記録する」を押してください。"; return; }
+  const same = S.km.find(r => r.date === date);
+  if (same && same.odo !== prev.odo && restArm !== date) {
+    restArm = date; $("kmRest").textContent = "もう一度タップで0kmに置き換え";
+    $("kmMsg").textContent = `${date.slice(5).replace("-", "/")}はすでに ${fmt(same.odo)}km の記録があります。0km走行(${fmt(prev.odo)}km)に置き換えるなら、もう一度押してください。`;
+    setTimeout(() => { restArm = null; $("kmRest").textContent = "🅿 この日は乗っていない(0km)"; }, 4000);
+    return;
+  }
+  restArm = null; $("kmRest").textContent = "🅿 この日は乗っていない(0km)";
+  $("kmVal").value = prev.odo; kmWarn = null;
+  $("kmSave").click();
+};
 
 async function addRec(kind, row, done) {
   try { await remote(() => api("POST", "/api/" + kind, row)); } catch (e) { return; }
