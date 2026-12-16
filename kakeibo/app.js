@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21b';
+  const APP_VERSION = '2026-12-21c';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1286,6 +1286,7 @@
     return { items, months, other: 0, seq: id };
   }
   const planYm = () => today().slice(0, 7);
+  const INC_NAMES = ['Amazon 給料', '井上商事 給料'];
   function planMonth() {
     db.plan = db.plan || planSeed();
     // 毎月の支払いにメルカード（金額は決まったら入れる）を1回だけ足す
@@ -1322,6 +1323,15 @@
       db.plan.incDays1 = true;
       db.plan.months[k].days = [[2, 142659], [9, 208952], [16, 166541], [23, 75035], [30, 100247], [31, 154470]].map(([d, amt]) => ({ d, amt }));
       delete db.plan.months[k].incTotal;
+    }
+    // 日ごとの入金は「記帳」を押すまで収入見込に入れる。もう過ぎた日の分は記帳済にしておく（1回だけ）
+    if (!db.plan.incDays2) {
+      db.plan.incDays2 = true;
+      const td = today();
+      Object.entries(db.plan.months).forEach(([key, mm]) => (mm.days || []).forEach((x) => {
+        if (!x.name) x.name = INC_NAMES[0];
+        if (key < td.slice(0, 7) || (key === td.slice(0, 7) && x.d < +td.slice(8))) x.done = true;
+      }));
     }
     return db.plan.months[k];
   }
@@ -1401,7 +1411,7 @@
     // 日ごとの入金を入れてあれば、今日より後の日の分だけを足す（その日になったら外れる）
     const tday = +td.slice(8);
     const days = (m.days || []).slice().sort((a, b) => a.d - b.d);
-    const daysSum = days.filter((x) => x.d > tday).reduce((a, x) => a + x.amt, 0);
+    const daysSum = days.filter((x) => !x.done).reduce((a, x) => a + x.amt, 0);
     const incSum = days.length ? daysSum : m.incTotal ?? incAuto;
     const paySum = rows.reduce((a, r) => a + r.rem, 0);
     return { m, rows, inc, incAuto, days, tday, bank, cash, other, have, incSum, paySum, rest: have + incSum - paySum, left };
@@ -1418,8 +1428,10 @@
     $('incPanel').hidden = !incOpen;
     const mo2 = +planYm().slice(5);
     $('incDays').innerHTML = c.days.map((x, i) => {
-      const past = x.d <= c.tday;
-      return `<li data-i="${i}" class="${past ? 'past' : ''}"><span>${mo2}/${x.d}</span><b>${fmt(x.amt)}</b><small>${past ? '済' : ''}</small><button type="button" class="incDel" aria-label="消す"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></li>`;
+      const late = !x.done && x.d <= c.tday;
+      const sel = `<select class="incName" aria-label="項目"${x.done ? ' disabled' : ''}>${INC_NAMES.map((n) => `<option value="${esc(n)}"${(x.name || INC_NAMES[0]) === n ? ' selected' : ''}>${esc(n.replace(/ 給料$/, ''))}</option>`).join('')}</select>`;
+      const btn = x.done ? '<button type="button" class="incBack">戻</button>' : '<button type="button" class="incRec">記帳</button>';
+      return `<li data-i="${i}" class="${x.done ? 'past' : late ? 'late' : ''}"><span>${mo2}/${x.d}</span>${sel}<b class="incAmt">${fmt(x.amt)}</b>${btn}<button type="button" class="incDel" aria-label="消す"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></li>`;
     }).join('') || '<li class="none">まだありません</li>';
     $('incManual').hidden = !!c.days.length;
     $('planPay').textContent = fmt(c.paySum);
@@ -1502,16 +1514,42 @@
   // 収入見込の枠を押すと、日ごとの入金（内訳）を出したりしまったりする
   let incOpen = false;
   $('planIncBox').addEventListener('click', () => { incOpen = !incOpen; render(); });
+  $('incDays').addEventListener('change', (e) => {
+    const li = e.target.closest('li[data-i]'), sel = e.target.closest('.incName'); if (!li || !sel) return;
+    const x = planCalc().days[Number(li.dataset.i)]; if (!x) return;
+    x.name = sel.value; persist(); render();
+  });
   $('incDays').addEventListener('click', (e) => {
-    const li = e.target.closest('li[data-i]'); if (!li || !e.target.closest('.incDel')) return;
+    const li = e.target.closest('li[data-i]'); if (!li) return;
     const m = planMonth(), c = planCalc(), x = c.days[Number(li.dataset.i)]; if (!x) return;
+    // 金額を押すと変えられる（実際の振込額と違うとき）
+    if (e.target.closest('.incAmt')) {
+      if (x.done) return;
+      const v = prompt(`${x.d}日の金額`, String(x.amt)); if (v === null || !v.trim()) return;
+      const n = toNum(v); if (!Number.isFinite(n)) { toast('数字で入れてください'); return; }
+      x.amt = n; persist(); render(); return;
+    }
+    // 記帳：収入・口座で家計簿に記録して、収入見込から外す
+    if (e.target.closest('.incRec')) {
+      const name = x.name || INC_NAMES[0], td = today();
+      const date = `${planYm()}-${pad(x.d)}` <= td ? `${planYm()}-${pad(x.d)}` : td;
+      const [, mo, dd] = date.split('-').map(Number);
+      if (!confirm(`「${name}」${fmt(x.amt)}円を ${mo}/${dd} の収入（口座）で記帳しますか？`)) return;
+      addEntry({ date, item: name, amount: x.amt, kind: 'in', wallet: 'bank' });
+      x.done = true; persist(); render(); toast(`「${name}」${fmt(x.amt)}円を記帳しました`); return;
+    }
+    if (e.target.closest('.incBack')) {
+      if (!confirm('収入見込に戻しますか？（家計簿の記録は消えないので、いらなければ家計簿で消してください）')) return;
+      delete x.done; persist(); render(); return;
+    }
+    if (!e.target.closest('.incDel')) return;
     if (!confirm(`${x.d}日の ${fmt(x.amt)}円を消しますか？`)) return;
     m.days = (m.days || []).filter((y) => y !== x); persist(); render();
   });
   $('incAddBtn').addEventListener('click', () => {
     const d = toNum($('incD').value), amt = toNum($('incA').value);
     if (!Number.isFinite(d) || d < 1 || d > 31 || !Number.isFinite(amt)) { toast('日と金額を数字で入れてください'); return; }
-    const m = planMonth(); m.days = m.days || []; m.days.push({ d, amt });
+    const m = planMonth(); m.days = m.days || []; m.days.push({ d, amt, name: INC_NAMES[0] });
     $('incD').value = ''; $('incA').value = ''; persist(); render();
   });
   $('incBulkBtn').addEventListener('click', () => {
@@ -1521,7 +1559,7 @@
       const nums = (t.match(/\d[\d,]*/g) || []).map((v) => Number(v.replace(/,/g, '')));
       if (nums.length < 2) return;
       const d = /[月/]/.test(t) ? nums[1] : nums[0], amt = nums[nums.length - 1];
-      if (d >= 1 && d <= 31 && nums.length >= (/[月/]/.test(t) ? 3 : 2)) list.push({ d, amt });
+      if (d >= 1 && d <= 31 && nums.length >= (/[月/]/.test(t) ? 3 : 2)) list.push({ d, amt, name: /井上/.test(t) ? INC_NAMES[1] : INC_NAMES[0] });
     });
     if (!list.length) { toast('「日 金額」の行が見つかりません'); return; }
     if (!confirm(`${list.length}件（合計 ${fmt(list.reduce((a, x) => a + x.amt, 0))}円）で今月の分を入れ直しますか？`)) return;
