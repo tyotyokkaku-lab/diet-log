@@ -501,3 +501,19 @@ body.inlOn .dock { display: none; }
 #rows tr.dropAfter td { box-shadow: inset 0 -3px 0 var(--accent); }
 body.rowDragging #scroller { overflow-y: hidden; }
 .pbal { font-size: 11px; color: var(--muted); line-height: 1.1; font-weight: 400; }
+.incPanel { border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--out); }
+.incPanel ul { list-style: none; margin: 4px 0; padding: 0; }
+.incPanel li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.incPanel li span { width: 52px; color: var(--muted); }
+.incPanel li b { flex: 1; text-align: right; font-weight: 600; }
+.incPanel li small { width: 44px; font-size: 11px; color: var(--muted); }
+.incPanel li.past b, .incPanel li.past span { text-decoration: line-through; color: var(--muted); font-weight: 400; }
+.incPanel li.none { color: var(--muted); justify-content: center; }
+.incPanel .incDel { border: 0; background: none; color: var(--minus); padding: 4px; display: flex; }
+.incAdd { display: flex; gap: 6px; margin: 8px 0; }
+.incAdd input { font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.incAdd #incD { width: 56px; } .incAdd #incA { flex: 1; }
+.incAdd button, .incBulk button, .incManual { font-size: 15px; padding: 8px 12px; border: 1px solid var(--accent); color: var(--accent); background: none; border-radius: 8px; }
+.incBulk summary { font-size: 14px; color: var(--accent); padding: 4px 0; }
+.incBulk textarea { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.incManual { margin-top: 8px; width: 100%; }

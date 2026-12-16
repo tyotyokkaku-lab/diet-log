@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21a';
+  const APP_VERSION = '2026-12-21b';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -1317,6 +1317,12 @@
     const k = planYm();
     db.plan.months[k] = db.plan.months[k] || { amt: {}, done: {}, extra: [], inc: [] };
     db.plan.months[k].cnt = db.plan.months[k].cnt || {};
+    // 12月の収入見込（Excelの日ごとの入金）を1回だけ入れる
+    if (k === '2026-12' && !db.plan.incDays1) {
+      db.plan.incDays1 = true;
+      db.plan.months[k].days = [[2, 142659], [9, 208952], [16, 166541], [23, 75035], [30, 100247], [31, 154470]].map(([d, amt]) => ({ d, amt }));
+      delete db.plan.months[k].incTotal;
+    }
     return db.plan.months[k];
   }
   const daysLeft = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate() - t.getDate() + 1; };
@@ -1392,9 +1398,13 @@
     const have = bank + cash + other;
     // 収入見込は上の枠を押して入れた金額。入れていなければ家計簿の「未」の収入の合計
     const incAuto = inc.reduce((a, x) => a + x.amt, 0);
-    const incSum = m.incTotal ?? incAuto;
+    // 日ごとの入金を入れてあれば、今日より後の日の分だけを足す（その日になったら外れる）
+    const tday = +td.slice(8);
+    const days = (m.days || []).slice().sort((a, b) => a.d - b.d);
+    const daysSum = days.filter((x) => x.d > tday).reduce((a, x) => a + x.amt, 0);
+    const incSum = days.length ? daysSum : m.incTotal ?? incAuto;
     const paySum = rows.reduce((a, r) => a + r.rem, 0);
-    return { m, rows, inc, incAuto, bank, cash, other, have, incSum, paySum, rest: have + incSum - paySum, left };
+    return { m, rows, inc, incAuto, days, tday, bank, cash, other, have, incSum, paySum, rest: have + incSum - paySum, left };
   }
   function renderPlan() {
     const c = planCalc();
@@ -1404,7 +1414,14 @@
     $('planHave').textContent = fmt(c.have);
     $('planHaveSub').textContent = `口座 ${fmt(c.bank)} ／ 現金 ${fmt(c.cash)}` + (c.other ? ` ／ ほか ${fmt(c.other)}` : '');
     $('planInc').textContent = fmt(c.incSum);
-    $('planIncSub').textContent = c.m.incTotal != null ? '押して変える' : c.incAuto ? '「未」の収入・押して入れる' : '押して入れる';
+    $('planIncSub').textContent = c.days.length ? (incOpen ? '押してしまう' : '押して内訳') : c.m.incTotal != null ? '押して変える' : c.incAuto ? '「未」の収入・押して入れる' : '押して入れる';
+    $('incPanel').hidden = !incOpen;
+    const mo2 = +planYm().slice(5);
+    $('incDays').innerHTML = c.days.map((x, i) => {
+      const past = x.d <= c.tday;
+      return `<li data-i="${i}" class="${past ? 'past' : ''}"><span>${mo2}/${x.d}</span><b>${fmt(x.amt)}</b><small>${past ? '済' : ''}</small><button type="button" class="incDel" aria-label="消す"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></li>`;
+    }).join('') || '<li class="none">まだありません</li>';
+    $('incManual').hidden = !!c.days.length;
     $('planPay').textContent = fmt(c.paySum);
     setNum($('planRest'), c.rest);
     const und = c.rows.filter((r) => r.undecided).map((r) => r.name);
@@ -1482,8 +1499,36 @@
     if (!Number.isFinite(n) || n < 0) { toast('日数を数字で入れてください'); render(); return; }
     planMonth().cnt[Number(tr.dataset.k.slice(1))] = n; persist(); render();
   });
-  // 収入見込は上の枠を押して入れる（空にすると家計簿の「未」の収入の合計に戻る）
-  $('planIncBox').addEventListener('click', () => {
+  // 収入見込の枠を押すと、日ごとの入金（内訳）を出したりしまったりする
+  let incOpen = false;
+  $('planIncBox').addEventListener('click', () => { incOpen = !incOpen; render(); });
+  $('incDays').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-i]'); if (!li || !e.target.closest('.incDel')) return;
+    const m = planMonth(), c = planCalc(), x = c.days[Number(li.dataset.i)]; if (!x) return;
+    if (!confirm(`${x.d}日の ${fmt(x.amt)}円を消しますか？`)) return;
+    m.days = (m.days || []).filter((y) => y !== x); persist(); render();
+  });
+  $('incAddBtn').addEventListener('click', () => {
+    const d = toNum($('incD').value), amt = toNum($('incA').value);
+    if (!Number.isFinite(d) || d < 1 || d > 31 || !Number.isFinite(amt)) { toast('日と金額を数字で入れてください'); return; }
+    const m = planMonth(); m.days = m.days || []; m.days.push({ d, amt });
+    $('incD').value = ''; $('incA').value = ''; persist(); render();
+  });
+  $('incBulkBtn').addEventListener('click', () => {
+    const list = [];
+    $('incBulkTxt').value.split(/\n/).forEach((ln) => {
+      const t = ln.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+      const nums = (t.match(/\d[\d,]*/g) || []).map((v) => Number(v.replace(/,/g, '')));
+      if (nums.length < 2) return;
+      const d = /[月/]/.test(t) ? nums[1] : nums[0], amt = nums[nums.length - 1];
+      if (d >= 1 && d <= 31 && nums.length >= (/[月/]/.test(t) ? 3 : 2)) list.push({ d, amt });
+    });
+    if (!list.length) { toast('「日 金額」の行が見つかりません'); return; }
+    if (!confirm(`${list.length}件（合計 ${fmt(list.reduce((a, x) => a + x.amt, 0))}円）で今月の分を入れ直しますか？`)) return;
+    planMonth().days = list; $('incBulkTxt').value = ''; persist(); render();
+  });
+  // 日ごとの入金がないときは、合計を手で入れる（空にすると家計簿の「未」の収入の合計に戻る）
+  $('incManual').addEventListener('click', () => {
     const m = planMonth(), c = planCalc();
     const v = prompt('今月の収入見込（空にすると家計簿の「未」の収入の合計）', m.incTotal != null ? String(m.incTotal) : c.incAuto ? String(c.incAuto) : '');
     if (v === null) return;

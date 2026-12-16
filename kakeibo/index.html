@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=91">
+  <link rel="stylesheet" href="style.css?v=92">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -78,6 +78,22 @@
       <div><span>所持金</span><b id="planHave">0</b></div>
       <div id="planIncBox" class="tapBox"><span>収入見込</span><b id="planInc">0</b><small id="planIncSub"></small></div>
       <div><span>支払い</span><b id="planPay">0</b></div>
+    </div>
+    <div id="incPanel" class="incPanel" hidden>
+      <p class="sub">入る日と金額です。その日になったら、その日の分は収入見込から外れます（家計簿に入金を記録してください）。×で消せます。</p>
+      <ul id="incDays"></ul>
+      <div class="incAdd">
+        <input id="incD" type="text" inputmode="numeric" placeholder="日">
+        <input id="incA" type="text" inputmode="numeric" placeholder="金額">
+        <button type="button" id="incAddBtn">追加</button>
+      </div>
+      <details class="incBulk">
+        <summary>まとめて入れる</summary>
+        <p class="sub">1行に「日 金額」で貼ってください（例：23 75035）。今月の分を入れ直します。</p>
+        <textarea id="incBulkTxt" rows="5" placeholder="2 142659&#10;9 208952"></textarea>
+        <button type="button" id="incBulkBtn">入れ直す</button>
+      </details>
+      <button type="button" id="incManual" class="incManual">日ごとではなく合計を手で入れる</button>
     </div>
     <p class="sub" id="planHaveSub"></p>
     <div class="planRest"><span>残り（あと使えるお金）</span><b id="planRest">0</b><small id="planPerDay"></small></div>
@@ -344,6 +360,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=91"></script>
+  <script src="app.js?v=92"></script>
 </body>
 </html>
