@@ -1,7 +1,7 @@
 // ふたりのシフトを Firebase（Firestore）で自動同期する
 // rooms/{合言葉} の1つのドキュメントに、日にちごとの予定を入れる。
 // 同じ日を両方が変えたときは、更新時刻 u が新しい方を使う。
-import { FIREBASE_CONFIG } from "./firebase-config.js?v=2026-12-17a";
+import { FIREBASE_CONFIG } from "./firebase-config.js?v=2026-12-17b";
 
 export const syncConfigured = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.projectId);
 
@@ -68,7 +68,14 @@ export function pushDiff(state, people) {
       }
     }
   }
+  // ふたりが使っている名前だけ（友達だけが使う名前は、このスマホの外に出さない）
+  const used = new Set();
+  for (const p of people) {
+    for (const l of Object.keys(state.types[p] || {})) used.add(l);
+    for (const e of Object.values(state.shifts[p] || {})) { if (e.label) used.add(e.label); if (e.extra?.label) used.add(e.extra.label); }
+  }
   for (const [label, c] of Object.entries(state.labelColors || {})) {
+    if (!used.has(label)) continue;
     if (remote.labelColors?.[label] !== c) put(["labelColors", label], c);
   }
   for (const p of people) {

@@ -1,13 +1,16 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-17a";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-17b";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-17a";
-const PEOPLE = ["him", "her"];
+const APP_VERSION = "2026-12-17b";
+const PEOPLE = ["him", "her"]; // 同期するふたり
+const FRIEND = "fr"; // 友達（このスマホの中だけに保存し、同期には送らない）
+const hasFriend = () => !!state.names.fr;
+const isPersonView = (v) => v === "him" || v === "her" || (v === FRIEND && hasFriend());
 const TYPES = [
   { id: "off", label: "休み" },
   { id: "work", label: "仕事" },
@@ -21,10 +24,10 @@ const WD = ["日", "月", "火", "水", "木", "金", "土"];
 // type "none" は「消した」記録（共有したときに相手側でも消えるように残しておく）
 const defaultState = () => ({
   names: { him: "彼氏", her: "彼女" },
-  shifts: { him: {}, her: {} },
+  shifts: { him: {}, her: {}, fr: {} },
   labelColors: {}, // シフト名 → 色（#rrggbb）。スクショの色や手で選んだ色
   avail: { him: {}, her: {} }, // avail[person][date] = { v: "ok"|"ng"|"", u }  会える○ / 無理✕
-  types: { him: {}, her: {} }, // シフトの種類 types[person][名前] = { start, end, u, del? }
+  types: { him: {}, her: {}, fr: {} }, // シフトの種類 types[person][名前] = { start, end, u, del? }
 });
 function load() {
   try {
@@ -34,10 +37,10 @@ function load() {
     const d = defaultState();
     return {
       names: { ...d.names, ...s.names },
-      shifts: { him: s.shifts?.him || {}, her: s.shifts?.her || {} },
+      shifts: { him: s.shifts?.him || {}, her: s.shifts?.her || {}, fr: s.shifts?.fr || {} },
       avail: { him: s.avail?.him || {}, her: s.avail?.her || {} },
       labelColors: s.labelColors || {},
-      types: { him: s.types?.him || {}, her: s.types?.her || {} },
+      types: { him: s.types?.him || {}, her: s.types?.her || {}, fr: s.types?.fr || {} },
     };
   } catch {
     return defaultState();
@@ -60,7 +63,7 @@ function typesFromShifts(p) {
     state.types[p][label] = { start, end, u: 1, ...(kind === "plan" ? { kind: "plan" } : {}) };
   }
 }
-for (const p of ["him", "her"]) typesFromShifts(p);
+for (const p of ["him", "her", "fr"]) typesFromShifts(p);
 // 一度入れた名前を「シフトの種類」に覚える（kind: 仕事 "work" か 予定 "plan"）
 function ensureType(p, label, start, end, kind = "work") {
   if (!label || OFF_WORD.test(label)) return;
@@ -280,7 +283,38 @@ function pillMain(e, parts = 1) {
   return `<span class="pill ${e.type} ${showTime ? "time" : ""} ${fit}" style="--pc:${color}">${esc(text)}</span>`;
 }
 
+let usPeople = (() => { try { return localStorage.getItem("shiftcal.usPeople") || "2"; } catch { return "2"; } })();
+function renderUs3() {
+  const today = todayStr();
+  const n = new Date(cur.y, cur.m, 0).getDate();
+  const shift = (p, date) => `<div class="us-shift">${pillHtml(getShift(p, date))}</div>`;
+  const off = (p, date) => getShift(p, date)?.type === "off";
+  let rows = "";
+  for (let d = 1; d <= n; d++) {
+    const date = ymd(cur.y, cur.m, d);
+    const dow = parseDate(date).getDay();
+    const meFr = off("him", date) && off(FRIEND, date);
+    const all = meFr && off("her", date);
+    const cls = [all ? "all-off" : meFr && "me-fr-off", date === today && "today", date < today && "past", dow === 0 && "sun", dow === 6 && "sat"].filter(Boolean).join(" ");
+    rows += `<div class="us-row three ${cls}">
+      <div class="us-date"><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
+      ${shift("him", date)}${shift(FRIEND, date)}${shift("her", date)}
+    </div>`;
+  }
+  $("usHead").innerHTML = `<div class="us-head three"><span></span><span><i class="dot him"></i>${esc(nm("him"))}</span><span><i class="dot fr"></i>${esc(nm(FRIEND))}</span><span><i class="dot her"></i>${esc(nm("her"))}</span></div>`;
+  $("usCal").innerHTML = `<div class="us-list">${rows}</div>`;
+}
 function renderUs() {
+  const three = hasFriend() && usPeople === "3";
+  $("usPeople").hidden = !hasFriend();
+  document.querySelectorAll("#usPeople button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.people === (three ? "3" : "2")));
+  $("legend2").hidden = three; $("legend3").hidden = !three;
+  $("us3Note").hidden = !three;
+  if (three) {
+    renderUs3();
+    document.querySelectorAll("#usMode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === usMode));
+    return;
+  }
   const today = todayStr();
   const n = new Date(cur.y, cur.m, 0).getDate();
   const ox = (p, date) => {
@@ -309,6 +343,13 @@ function renderUs() {
   $("usCal").innerHTML = `<div class="us-list">${rows}</div>`;
   document.querySelectorAll("#usMode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === usMode));
 }
+$("usPeople").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-people]");
+  if (!b) return;
+  usPeople = b.dataset.people;
+  try { localStorage.setItem("shiftcal.usPeople", usPeople); } catch {}
+  renderUs();
+});
 $("usMode").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-mode]");
   if (!b) return;
@@ -320,6 +361,7 @@ $("usMode").addEventListener("click", (ev) => {
 function renderNames() {
   document.querySelectorAll(".nm-him").forEach((el) => (el.textContent = nm("him")));
   document.querySelectorAll(".nm-her").forEach((el) => (el.textContent = nm("her")));
+  document.querySelectorAll(".nm-fr").forEach((el) => (el.textContent = state.names.fr || "友達"));
 }
 
 function render() {
@@ -327,18 +369,21 @@ function render() {
   { const t = new Date(); $("todayBtn").hidden = cur.y === t.getFullYear() && cur.m === t.getMonth() + 1; } // 今月以外を見ているときだけ出す
   renderNames();
   document.body.dataset.view = view;
-  $("view-person").hidden = !PEOPLE.includes(view);
+  if (view === FRIEND && !hasFriend()) view = "us";
+  $("view-person").hidden = !isPersonView(view);
   $("view-us").hidden = view !== "us";
   $("view-settings").hidden = view !== "settings";
   document.querySelectorAll(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
-  if (PEOPLE.includes(view)) renderPerson(view);
+  if (isPersonView(view)) renderPerson(view);
+  document.querySelector('.tabbar [data-view="fr"]').hidden = !hasFriend();
+  document.querySelector(".tabbar").classList.toggle("five", hasFriend());
   if (view === "us") renderUs();
 }
 
 // ---------- 日にちの編集 ----------
 let editing = null; // { date, who }
 function openDay(date, who) {
-  editing = { date, who, fixed: PEOPLE.includes(view) };
+  editing = { date, who, fixed: isPersonView(view) };
   $("dTitle").textContent = dateLabel(date);
   $("dWho").hidden = editing.fixed;
   $("dWho").innerHTML = PEOPLE.map((p) =>
@@ -513,7 +558,7 @@ document.querySelector("main").addEventListener("click", (ev) => {
   const tb = ev.target.closest("[data-tl], #typeAdd");
   if (tb) { openType(tb.dataset.tl || ""); return; }
   const b = ev.target.closest("[data-date]");
-  if (!b || !PEOPLE.includes(view)) return;
+  if (!b || !isPersonView(view)) return;
   openPicker(b.dataset.date);
 });
 
@@ -879,7 +924,7 @@ function openType(label) {
   updateTypeColorField();
   $("tDelete").hidden = !label;
   // 追加のときは、相手の種類のうち自分にまだないものを並べて、押すだけでコピーできるようにする
-  const other = PEOPLE.find((p) => p !== who);
+  const other = who === "her" ? "him" : "him" === who ? "her" : "him";
   const copyable = label ? [] : typeList(other).filter((t) => !state.types[who][t.label] || state.types[who][t.label].del);
   $("tCopyBox").hidden = !copyable.length;
   $("tCopyTitle").textContent = `${nm(other)}の種類から押して追加`;
@@ -891,7 +936,7 @@ $("tCopy").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-copy-l]");
   if (!b || !typeEditing) return;
   const { who } = typeEditing;
-  const other = PEOPLE.find((p) => p !== who);
+  const other = who === "her" ? "him" : "him" === who ? "her" : "him";
   const t = state.types[other][b.dataset.copyL];
   if (!t) return;
   state.types[who][b.dataset.copyL] = { start: t.start || "", end: t.end || "", u: Date.now(), ...(typeKind(t) === "plan" ? { kind: "plan" } : {}) };
@@ -985,7 +1030,7 @@ function openColor(label) {
     `<button type="button" class="swatch" data-c="${c}" style="--sw:${c}" aria-pressed="${c.toLowerCase() === curC.toLowerCase()}" aria-label="${c}"></button>`).join("");
   $("cOther").value = isHex(curC) ? curC : "#888888";
   $("cPreview").innerHTML = typeBtnHtml({ label, ...(state.types[view]?.[label] || {}) });
-  $("cEdit").hidden = !PEOPLE.includes(view) || !state.types[view]?.[label];
+  $("cEdit").hidden = !isPersonView(view) || !state.types[view]?.[label];
   $("colorDialog").returnValue = "";
   $("colorDialog").showModal();
 }
@@ -1054,6 +1099,13 @@ for (const p of PEOPLE) {
     save(); renderNames();
   });
 }
+$("nameFr").value = state.names.fr || "";
+$("nameFr").addEventListener("change", () => {
+  state.names.fr = $("nameFr").value.trim().slice(0, 20);
+  $("nameFr").value = state.names.fr;
+  saveLocal(); // 友達はこのスマホの中だけ（同期には送らない）
+  renderNames(); render();
+});
 let keyShared = false; // 合言葉の場所にAPIキーが共有されているか
 $("shareKey").addEventListener("change", () => {
   const on = $("shareKey").checked;

@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-17a">
+  <link rel="stylesheet" href="style.css?v=2026-12-17b">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -65,7 +65,14 @@
       <div class="card us-card">
         <div class="us-sticky">
         <div class="us-top">
-          <div class="legend">
+          <div class="seg people-seg" id="usPeople" hidden>
+            <button type="button" data-people="2">ふたり</button><button type="button" data-people="3">3人で照らし合わせ</button>
+          </div>
+          <div class="legend" id="legend3" hidden>
+            <span><i class="sw me-fr"></i><span class="nm-him"></span>と<span class="nm-fr"></span>が休み</span>
+            <span><i class="sw all3"></i>3人とも休み</span>
+          </div>
+          <div class="legend" id="legend2">
             <span><i class="sw both-off"></i>2人とも休み</span>
             <span><b class="ox-key">○</b>行ける<b class="ox-key ng">✕</b>無理</span>
             <span><b class="heart-key">♡</b>2人とも○</span>
@@ -78,6 +85,7 @@
         </div>
         <div id="usCal"></div>
         <p class="hint">ここは見るだけです。シフトの変更はそれぞれのカレンダーで行えます。</p>
+        <p class="hint" id="us3Note" hidden>友達のシフトはこのスマホの中だけにあり、相手のアプリには表示されません。</p>
         <p class="sync-line" id="usSyncLine" hidden></p>
       </div>
     </section>
@@ -90,6 +98,11 @@
           <label class="field"><span>彼氏</span><input id="nameHim"></label>
           <label class="field"><span>彼女</span><input id="nameHer"></label>
         </div>
+      </div>
+      <div class="card">
+        <h2><i class="dot fr"></i>友達（自分だけ）</h2>
+        <p class="hint">名前を入れると、下に友達のタブが増えます。友達のシフトは<b>このスマホの中だけ</b>に保存し、同期しないので相手のアプリには表示されません。ふたりタブの「3人で照らし合わせ」で、自分・友達・相手を並べて見られます。名前を消すとタブも消えます（入れたシフトはこのスマホに残ります）。</p>
+        <label class="field"><span>友達の名前</span><input id="nameFr" placeholder="例：たける" autocomplete="off"></label>
       </div>
       <div class="card">
         <h2>自動で同期する</h2>
@@ -150,6 +163,7 @@
   <nav class="tabbar">
     <button data-view="him"><i class="dot him"></i><span class="nm-him"></span></button>
     <button data-view="her"><i class="dot her"></i><span class="nm-her"></span></button>
+    <button data-view="fr" hidden><i class="dot fr"></i><span class="nm-fr"></span></button>
     <button data-view="us" class="active">ふたり</button>
     <button data-view="settings">設定</button>
   </nav>
@@ -236,6 +250,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-17a"></script>
+  <script type="module" src="app.js?v=2026-12-17b"></script>
 </body>
 </html>
