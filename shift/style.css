@@ -381,3 +381,6 @@ body.picking .toast { display: none; }
 .hist-main small { color: var(--muted); font-size: .72rem; }
 .hist-row button { min-height: 38px; padding: 4px 14px; color: var(--accent); border-color: var(--accent); font-weight: 700; flex: none; }
 .toast button[hidden] { display: none; }
+
+/* ふたりタブで分けて並べた予定：文字を上下まん中に（小さい文字のときに上に寄らないように） */
+.pill-split .pill { display: flex; align-items: center; justify-content: center; text-align: center; }
