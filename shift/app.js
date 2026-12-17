@@ -1,16 +1,25 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-17b";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-17c";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-17b";
+const APP_VERSION = "2026-12-17c";
 const PEOPLE = ["him", "her"]; // 同期するふたり
 const FRIEND = "fr"; // 友達（このスマホの中だけに保存し、同期には送らない）
 const hasFriend = () => !!state.names.fr;
-const isPersonView = (v) => v === "him" || v === "her" || (v === FRIEND && hasFriend());
+// 友達との共有（あなたと友達の2人だけの合言葉）。role: "owner"＝作った側 / "guest"＝友達から届いた合言葉でつないだ側
+const PAIR_KEY = "shiftcal.pair";
+function getPair() { try { return JSON.parse(localStorage.getItem(PAIR_KEY) || "null"); } catch { return null; } }
+function setPair(v) { try { v ? localStorage.setItem(PAIR_KEY, JSON.stringify(v)) : localStorage.removeItem(PAIR_KEY); } catch {} }
+const pairOn = () => !!getPair();
+// 友達から届いた合言葉だけで使っている（ふたりの合言葉はない）＝彼女の欄は出さない
+const guestOnly = () => getPair()?.role === "guest" && !localStorage.getItem("shiftcal.room");
+// 共有中は、相手（友達タブの人）のシフトは相手が入れる（こちらでは見るだけ）
+const readOnlyView = (v) => v === FRIEND && pairOn();
+const isPersonView = (v) => v === "him" || (v === "her" && !guestOnly()) || (v === FRIEND && hasFriend());
 const TYPES = [
   { id: "off", label: "休み" },
   { id: "work", label: "仕事" },
@@ -87,7 +96,7 @@ function save() {
   saveLocal();
   // 自動同期中なら、少しまとめてからサーバーに送る
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => pushDiff(state, PEOPLE), 300);
+  pushTimer = setTimeout(() => { pushDiff(state, PEOPLE); pairPush(); }, 300);
 }
 const SHARED_KEY_KEY = "shiftcal.sharedKey"; // 合言葉の場所で共有されたAPIキー
 function getKey() {
@@ -229,6 +238,11 @@ function renderTypes(p) {
 }
 function renderPerson(p) {
   renderTypes(p);
+  const ro = readOnlyView(p);
+  $("typesCard").hidden = ro; $("ocrCard").hidden = ro; $("histBtn").hidden = ro;
+  $("personHint").textContent = ro
+    ? `${nm(p)}が自分のスマホで入れたシフトが、ここに自動で反映されます（見るだけ）。`
+    : "日にちをタップすると下にボタンが出ます。押すとその日に入って、次の日へ進みます。";
   $("personTitle").innerHTML = `<i class="dot ${p}"></i>${esc(nm(p))}のシフト`;
   $("ocrWho").textContent = nm(p);
   $("personCal").innerHTML = calendarHtml((date) => {
@@ -284,7 +298,7 @@ function pillMain(e, parts = 1) {
 }
 
 let usPeople = (() => { try { return localStorage.getItem("shiftcal.usPeople") || "2"; } catch { return "2"; } })();
-function renderUs3() {
+function renderUs3(withHer = true) {
   const today = todayStr();
   const n = new Date(cur.y, cur.m, 0).getDate();
   const shift = (p, date) => `<div class="us-shift">${pillHtml(getShift(p, date))}</div>`;
@@ -294,24 +308,26 @@ function renderUs3() {
     const date = ymd(cur.y, cur.m, d);
     const dow = parseDate(date).getDay();
     const meFr = off("him", date) && off(FRIEND, date);
-    const all = meFr && off("her", date);
+    const all = withHer && meFr && off("her", date);
     const cls = [all ? "all-off" : meFr && "me-fr-off", date === today && "today", date < today && "past", dow === 0 && "sun", dow === 6 && "sat"].filter(Boolean).join(" ");
-    rows += `<div class="us-row three ${cls}">
+    rows += `<div class="us-row three ${withHer ? "" : "two"} ${cls}">
       <div class="us-date"><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
-      ${shift("him", date)}${shift(FRIEND, date)}${shift("her", date)}
+      ${shift("him", date)}${shift(FRIEND, date)}${withHer ? shift("her", date) : ""}
     </div>`;
   }
-  $("usHead").innerHTML = `<div class="us-head three"><span></span><span><i class="dot him"></i>${esc(nm("him"))}</span><span><i class="dot fr"></i>${esc(nm(FRIEND))}</span><span><i class="dot her"></i>${esc(nm("her"))}</span></div>`;
+  $("usHead").innerHTML = `<div class="us-head three ${withHer ? "" : "two"}"><span></span><span><i class="dot him"></i>${esc(nm("him"))}</span><span><i class="dot fr"></i>${esc(nm(FRIEND))}</span>${withHer ? `<span><i class="dot her"></i>${esc(nm("her"))}</span>` : ""}</div>`;
   $("usCal").innerHTML = `<div class="us-list">${rows}</div>`;
 }
 function renderUs() {
-  const three = hasFriend() && usPeople === "3";
-  $("usPeople").hidden = !hasFriend();
+  const solo = guestOnly(); // 友達から届いた合言葉だけ：自分と友達の2人を並べる
+  const three = solo || (hasFriend() && usPeople === "3");
+  $("usPeople").hidden = !hasFriend() || solo;
+  $("legendAll3").hidden = solo;
   document.querySelectorAll("#usPeople button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.people === (three ? "3" : "2")));
   $("legend2").hidden = three; $("legend3").hidden = !three;
-  $("us3Note").hidden = !three;
+  $("us3Note").hidden = !three || solo;
   if (three) {
-    renderUs3();
+    renderUs3(!solo);
     document.querySelectorAll("#usMode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === usMode));
     return;
   }
@@ -376,7 +392,9 @@ function render() {
   document.querySelectorAll(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   if (isPersonView(view)) renderPerson(view);
   document.querySelector('.tabbar [data-view="fr"]').hidden = !hasFriend();
-  document.querySelector(".tabbar").classList.toggle("five", hasFriend());
+  document.querySelector('.tabbar [data-view="her"]').hidden = guestOnly();
+  document.querySelector('.tabbar [data-view="us"]').textContent = guestOnly() ? "照らし合わせ" : "ふたり";
+  document.querySelector(".tabbar").classList.toggle("five", hasFriend() && !guestOnly());
   if (view === "us") renderUs();
 }
 
@@ -559,6 +577,7 @@ document.querySelector("main").addEventListener("click", (ev) => {
   if (tb) { openType(tb.dataset.tl || ""); return; }
   const b = ev.target.closest("[data-date]");
   if (!b || !isPersonView(view)) return;
+  if (readOnlyView(view)) { showToast(`${nm(view)}のシフトは${nm(view)}が自分で入れます`, null); return; }
   openPicker(b.dataset.date);
 });
 
@@ -1103,8 +1122,8 @@ $("nameFr").value = state.names.fr || "";
 $("nameFr").addEventListener("change", () => {
   state.names.fr = $("nameFr").value.trim().slice(0, 20);
   $("nameFr").value = state.names.fr;
-  saveLocal(); // 友達はこのスマホの中だけ（同期には送らない）
-  renderNames(); render();
+  saveLocal(); // 友達は相手（彼女）との同期には送らない
+  renderNames(); render(); renderPair(); pairPush();
 });
 let keyShared = false; // 合言葉の場所にAPIキーが共有されているか
 $("shareKey").addEventListener("change", () => {
@@ -1169,6 +1188,98 @@ $("checkKey").addEventListener("click", async () => {
   } finally {
     btn.disabled = false; btn.textContent = "キーが使えるか確認する";
   }
+});
+
+// ---------- 友達との共有（あなたと友達の2人だけの合言葉） ----------
+const pairSync = createSync();
+let pairStatus = { text: "", ok: false };
+// ローカルの人 → 合言葉の場所の人。作った側（owner）は自分＝him・友達＝fr。友達側（guest）は逆
+const pairMap = () => (getPair()?.role === "guest" ? { him: FRIEND, [FRIEND]: "him" } : { him: "him", [FRIEND]: FRIEND });
+function pairPush() {
+  if (!pairOn()) return;
+  pairSync.pushDiff(state, pairMap(), { kinds: ["shifts", "types"], names: true });
+}
+function pairApply(data) {
+  const map = pairMap();
+  for (const [p, rp] of Object.entries(map)) {
+    for (const [date, e] of Object.entries(data.shifts?.[rp] || {})) {
+      if (!e || typeof e !== "object") continue;
+      const mine = state.shifts[p][date];
+      if (!mine || (e.u || 0) > (mine.u || 0)) {
+        state.shifts[p][date] = {
+          type: TYPES.some((t) => t.id === e.type) ? e.type : "none",
+          label: String(e.label || ""), start: String(e.start || ""), end: String(e.end || ""), note: String(e.note || ""), u: e.u || 0,
+          ...(cleanExtra(e.extra) ? { extra: cleanExtra(e.extra) } : {}),
+        };
+      }
+    }
+    for (const [label, t] of Object.entries(data.types?.[rp] || {})) {
+      if (!t || typeof t !== "object") continue;
+      const mine = state.types[p][label];
+      if (!mine || (t.u || 0) > (mine.u || 0)) state.types[p][label] = { start: String(t.start || ""), end: String(t.end || ""), u: t.u || 0, ...(t.kind === "plan" ? { kind: "plan" } : {}), ...(t.del ? { del: true } : {}) };
+    }
+  }
+  // 名前は相手（友達タブの人）の分だけもらう
+  const otherName = data.names?.[map[FRIEND]];
+  if (otherName) { state.names[FRIEND] = String(otherName).slice(0, 20); $("nameFr").value = state.names[FRIEND]; }
+  for (const [label, c] of Object.entries(data.labelColors || {})) {
+    if (/^#[0-9a-f]{6}$/i.test(c) && !isHex(state.labelColors[label])) state.labelColors[label] = c;
+  }
+  typesFromShifts(FRIEND);
+  saveLocal();
+  pairPush(); // こちらにしかない・こちらの方が新しいものを送る
+  renderNames();
+  if (!$("dayDialog").open) render();
+}
+function connectPair() {
+  const pr = getPair();
+  if (!syncConfigured || !pr) { pairSync.stop(); renderPair(); return; }
+  pairSync.start(pr.code, { onRemote: pairApply, onStatus: (text, ok) => { pairStatus = { text, ok }; renderPair(); } });
+}
+function renderPair() {
+  const pr = getPair();
+  $("pairOff").hidden = !syncConfigured || !!pr;
+  $("pairOn").hidden = !pr;
+  $("pairCreate").hidden = !hasFriend();
+  if (pr) {
+    $("pairRoom").textContent = pr.code;
+    $("pairState").textContent = (pairStatus.ok ? "● " : "○ ") + (pairStatus.text || "接続中…") + `（${nm(FRIEND)}と共有）`;
+    $("pairState").className = "sync-state " + (pairStatus.ok ? "ok" : "");
+    $("pairInvite").hidden = pr.role !== "owner";
+  }
+}
+$("pairCreate").addEventListener("click", () => {
+  if (!hasFriend()) { alert("先に友達の名前を入れてください"); return; }
+  setPair({ code: newRoom(), role: "owner" });
+  connectPair(); renderPair(); render();
+  $("pairInvite").click();
+});
+$("pairJoin").addEventListener("click", () => {
+  const code = normRoom($("pairCode").value);
+  const me = $("pairMyName").value.trim().slice(0, 20);
+  if (!me) { alert("あなたの名前を入れてください"); return; }
+  if (code.length < 20) { alert("合言葉が短いようです。届いた合言葉をそのまま貼り付けてください。"); return; }
+  state.names.him = me;
+  $("nameHim").value = me;
+  if (!state.names[FRIEND]) state.names[FRIEND] = "友達"; // 相手の名前はつながると届く
+  saveLocal();
+  setPair({ code, role: "guest" });
+  $("pairCode").value = "";
+  connectPair(); renderPair(); renderNames();
+  view = "us"; render(); window.scrollTo(0, 0);
+});
+$("pairInvite").addEventListener("click", async () => {
+  const pr = getPair();
+  const url = `${location.origin}${location.pathname}`;
+  const text = `${nm("him")}とシフトを照らし合わせるアプリだよ。\n① Safariで開いて「ホーム画面に追加」：\n${url}\n② アプリの「設定」→「友達」の「友達から合言葉が届いた方」に、自分の名前とこの合言葉を入れて「つなぐ」：\n${pr.code}`;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); alert("友達に送る文をコピーしました。LINEなどに貼り付けて送ってください。"); }
+  catch { prompt("この文をコピーして友達に送ってください", text); }
+});
+$("pairStop").addEventListener("click", () => {
+  if (!confirm(`${nm(FRIEND)}との共有をやめますか？（このスマホのシフトは残ります）`)) return;
+  setPair(null); pairSync.stop(); pairStatus = { text: "", ok: false };
+  renderPair(); render();
 });
 
 // ---------- 自動同期（Firebase） ----------
@@ -1238,7 +1349,7 @@ function renderSync() {
   $("syncOff").hidden = !syncConfigured || !!room;
   $("syncOn").hidden = !on;
   $("usSyncLine").hidden = !on;
-  $("syncHint").hidden = !syncConfigured || !!room; // つながっていないときは、ふたりタブの上で知らせる
+  $("syncHint").hidden = !syncConfigured || !!room || guestOnly(); // つながっていないときは、ふたりタブの上で知らせる
   if (on) {
     $("syncRoom").textContent = room;
     $("syncState").textContent = syncStatus.text;
@@ -1289,6 +1400,8 @@ renderKeyStatus();
 render();
 renderSync();
 connectSync();
+renderPair();
+connectPair();
 
 // iPhoneが空き容量を作るためにアプリのデータを消さないよう、保存を続けてほしいとお願いする
 try { navigator.storage?.persist?.(); } catch {}
