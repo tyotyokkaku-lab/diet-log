@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-17d";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-18a";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-17d";
+const APP_VERSION = "2026-12-18a";
 const PEOPLE = ["him", "her"]; // 同期するふたり
 const FRIEND = "fr"; // 友達（このスマホの中だけに保存し、同期には送らない）
 const hasFriend = () => !!state.names.fr;

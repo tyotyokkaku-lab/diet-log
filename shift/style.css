@@ -419,3 +419,5 @@ body.picking .toast { display: none; }
 .tabbar.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tabbar button { min-width: 0; }
 .tabbar button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 彼氏・彼女・友達のカレンダー：マスの高さを「予定2つ分」で固定し、ページを切り替えても同じ日が同じ場所に出るようにする */
+#personCal .day { min-height: 72px; }
