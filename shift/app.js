@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-17c";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-17d";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-5";
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-17c";
+const APP_VERSION = "2026-12-17d";
 const PEOPLE = ["him", "her"]; // 同期するふたり
 const FRIEND = "fr"; // 友達（このスマホの中だけに保存し、同期には送らない）
 const hasFriend = () => !!state.names.fr;
@@ -1195,9 +1195,51 @@ const pairSync = createSync();
 let pairStatus = { text: "", ok: false };
 // ローカルの人 → 合言葉の場所の人。作った側（owner）は自分＝him・友達＝fr。友達側（guest）は逆
 const pairMap = () => (getPair()?.role === "guest" ? { him: FRIEND, [FRIEND]: "him" } : { him: "him", [FRIEND]: FRIEND });
+// 友達に送る「あなたの分」：仕事のシフトと休みだけ。
+// 予定（type plan）・2つ目の予定・メモは送らない（相手〈彼女〉の名前や、彼女との予定が入っていることがあるため）
+function forFriend(e) {
+  if (!e) return e;
+  if (e.type === "plan" || e.type === "none") return { type: "none", label: "", start: "", end: "", note: "", u: e.u || 0 };
+  if (e.type === "off") return { type: "off", label: "", start: "", end: "", note: "", u: e.u || 0 };
+  return { type: "work", label: e.label || "", start: e.start || "", end: e.end || "", note: "", u: e.u || 0 };
+}
+// 友達との合言葉の場所に送る。送るのは「あなたと友達の2人分」だけ。彼女（her）の分はここでは一切扱わない
 function pairPush() {
-  if (!pairOn()) return;
-  pairSync.pushDiff(state, pairMap(), { kinds: ["shifts", "types"], names: true });
+  const pr = getPair();
+  if (!pr || !pairSync.connected()) return;
+  const remote = pairSync.remote();
+  const map = pairMap(); // ローカル → 合言葉の場所（彼女の her は含まない）
+  const patch = {};
+  const put = (path, v) => { let o = patch; for (const k of path.slice(0, -1)) o = o[k] ||= {}; o[path[path.length - 1]] = v; };
+  const used = new Set();
+  for (const [p, rp] of Object.entries(map)) {
+    if (p !== "him" && p !== FRIEND) continue; // 念のため：自分と友達以外は送らない
+    const mine = p === "him"; // このスマホの持ち主の分
+    const filter = mine && pr.role === "owner"; // 作った側（彼女とも使っている人）の分は、仕事と休みだけにする
+    for (const [date, e0] of Object.entries(state.shifts[p] || {})) {
+      const e = filter ? forFriend(e0) : e0;
+      if (e.label) used.add(e.label);
+      if (e.extra?.label) used.add(e.extra.label);
+      const r = remote.shifts?.[rp]?.[date];
+      if (mine) {
+        // 自分の分は自分だけが書く：中身が違えば送る
+        if (!r || JSON.stringify(r) !== JSON.stringify(e)) put(["shifts", rp, date], e);
+      } else if (!r) {
+        put(["shifts", rp, date], e); // 友達の分は、まだ向こうにないものだけ（最初に手で入れていた分）
+      }
+    }
+    for (const [label, t] of Object.entries(state.types[p] || {})) {
+      if (filter && typeKind(t) === "plan") continue; // 予定の種類（旅行・結花ちゃんなど）は送らない
+      used.add(label);
+      const r = remote.types?.[rp]?.[label];
+      if (mine ? (!r || JSON.stringify(r) !== JSON.stringify(t)) : !r) put(["types", rp, label], t);
+    }
+    if (state.names[p] && !(p === "him" && state.names.him === "彼氏") && remote.names?.[rp] !== state.names[p]) put(["names", rp], state.names[p]);
+  }
+  for (const [label, c] of Object.entries(state.labelColors || {})) {
+    if (used.has(label) && remote.labelColors?.[label] !== c) put(["labelColors", label], c);
+  }
+  pairSync.pushPatch(patch);
 }
 function pairApply(data) {
   const map = pairMap();
