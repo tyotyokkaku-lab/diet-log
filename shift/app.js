@@ -1204,6 +1204,11 @@ function forFriend(e) {
   return { type: "work", label: e.label || "", start: e.start || "", end: e.end || "", note: "", u: e.u || 0 };
 }
 // 友達との合言葉の場所に送る。送るのは「あなたと友達の2人分」だけ。彼女（her）の分はここでは一切扱わない
+// 中身が同じかを、項目の並び順に関係なく比べる（Firebaseから戻る内容は並び順が変わるため）
+const sameJSON = (a, b) => {
+  const norm = (v) => v && typeof v === "object" ? Object.keys(v).sort().reduce((o, k) => (v[k] === undefined ? o : ((o[k] = norm(v[k])), o)), Array.isArray(v) ? [] : {}) : v;
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+};
 function pairPush() {
   const pr = getPair();
   if (!pr || !pairSync.connected()) return;
@@ -1223,7 +1228,7 @@ function pairPush() {
       const r = remote.shifts?.[rp]?.[date];
       if (mine) {
         // 自分の分は自分だけが書く：中身が違えば送る
-        if (!r || JSON.stringify(r) !== JSON.stringify(e)) put(["shifts", rp, date], e);
+        if (!r || !sameJSON(r, e)) put(["shifts", rp, date], e);
       } else if (!r) {
         put(["shifts", rp, date], e); // 友達の分は、まだ向こうにないものだけ（最初に手で入れていた分）
       }
@@ -1232,7 +1237,7 @@ function pairPush() {
       if (filter && typeKind(t) === "plan") continue; // 予定の種類（旅行・結花ちゃんなど）は送らない
       used.add(label);
       const r = remote.types?.[rp]?.[label];
-      if (mine ? (!r || JSON.stringify(r) !== JSON.stringify(t)) : !r) put(["types", rp, label], t);
+      if (mine ? (!r || !sameJSON(r, t)) : !r) put(["types", rp, label], t);
     }
     if (state.names[p] && !(p === "him" && state.names.him === "彼氏") && remote.names?.[rp] !== state.names[p]) put(["names", rp], state.names[p]);
   }
