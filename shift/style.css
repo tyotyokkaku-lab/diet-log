@@ -405,3 +405,17 @@ body.picking .toast { display: none; }
 .us-row.three.me-fr-off { background: var(--mefr); }
 .us-row.three.all-off { background: var(--maybe); }
 .us-row.three.today { box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* 友達との共有 */
+.pair-box { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.pair-box h3 { margin: 0 0 6px; font-size: 1rem; }
+.pair-box[hidden] { display: none; }
+#pairRoom { word-break: break-all; user-select: all; -webkit-user-select: all; }
+.us-head.three.two, .us-row.three.two { grid-template-columns: 50px repeat(2, minmax(0, 1fr)); }
+#typesCard[hidden], #ocrCard[hidden], .hist-btn[hidden] { display: none; }
+#legendAll3[hidden] { display: none; }
+/* 下のタブ：名前が長くても重ならないように（はみ出す分は…で省略） */
+.tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tabbar.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabbar button { min-width: 0; }
+.tabbar button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

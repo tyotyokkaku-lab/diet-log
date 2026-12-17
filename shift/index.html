@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-17b">
+  <link rel="stylesheet" href="style.css?v=2026-12-17c">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -32,17 +32,17 @@
       <div class="card">
         <h2 id="personTitle"></h2>
         <div id="personCal"></div>
-        <p class="hint">日にちをタップすると下にボタンが出ます。押すとその日に入って、次の日へ進みます。</p>
+        <p class="hint" id="personHint">日にちをタップすると下にボタンが出ます。押すとその日に入って、次の日へ進みます。</p>
         <button type="button" class="hist-btn" id="histBtn">↶ 最近の変更・戻す</button>
       </div>
 
-      <div class="card">
+      <div class="card" id="typesCard">
         <h2>シフトの種類</h2>
         <p class="hint">一度入れた仕事・予定の名前がここに増えていきます。タップすると名前・時間を、<b>長押しすると色</b>を変えられます（下の入力欄のボタンも長押しで色を変えられます）。</p>
         <div class="type-list" id="typeList"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="ocrCard">
         <h2>スクショから読み取る</h2>
         <p class="hint">シフト表や他のカレンダーアプリのスクリーンショットを選ぶと、AIが読み取って<b id="ocrWho"></b>のカレンダーに入れます。</p>
         <label class="photo-btn" id="shotBtn">スクショを選ぶ（複数OK）<input type="file" id="shotInput" accept="image/*" multiple hidden></label>
@@ -70,7 +70,7 @@
           </div>
           <div class="legend" id="legend3" hidden>
             <span><i class="sw me-fr"></i><span class="nm-him"></span>と<span class="nm-fr"></span>が休み</span>
-            <span><i class="sw all3"></i>3人とも休み</span>
+            <span id="legendAll3"><i class="sw all3"></i>3人とも休み</span>
           </div>
           <div class="legend" id="legend2">
             <span><i class="sw both-off"></i>2人とも休み</span>
@@ -100,9 +100,30 @@
         </div>
       </div>
       <div class="card">
-        <h2><i class="dot fr"></i>友達（自分だけ）</h2>
-        <p class="hint">名前を入れると、下に友達のタブが増えます。友達のシフトは<b>このスマホの中だけ</b>に保存し、同期しないので相手のアプリには表示されません。ふたりタブの「3人で照らし合わせ」で、自分・友達・相手を並べて見られます。名前を消すとタブも消えます（入れたシフトはこのスマホに残ります）。</p>
+        <h2><i class="dot fr"></i>友達</h2>
+        <p class="hint">名前を入れると、下に友達のタブが増えます。友達のシフトは、相手（彼女）との同期には乗らないので、相手のアプリには表示されません。ふたりタブの「3人で照らし合わせ」で、自分・友達・相手を並べて見られます。名前を消すとタブも消えます（入れたシフトはこのスマホに残ります）。</p>
         <label class="field"><span>友達の名前</span><input id="nameFr" placeholder="例：たける" autocomplete="off"></label>
+        <div class="pair-box" id="pairOff" hidden>
+          <h3>友達と共有する</h3>
+          <p class="hint">合言葉を作って友達に送ると、友達が自分のスマホで入れたシフトがここに自動で反映されます。友達に見えるのは<b>あなたと友達の2人分だけ</b>で、相手（彼女）のシフトは見えません。</p>
+          <button type="button" class="primary wide" id="pairCreate">友達と共有する（合言葉を作る）</button>
+          <p class="hint" style="margin-top:14px"><b>友達から合言葉が届いた方</b>は、自分の名前と合言葉を入れて「つなぐ」を押してください。</p>
+          <label class="field"><span>あなたの名前</span><input id="pairMyName" placeholder="例：たける" autocomplete="off"></label>
+          <div class="row">
+            <label class="field"><input id="pairCode" placeholder="合言葉" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <button type="button" id="pairJoin">つなぐ</button>
+          </div>
+        </div>
+        <div class="pair-box" id="pairOn" hidden>
+          <h3>友達と共有中</h3>
+          <p><span class="sync-state" id="pairState"></span></p>
+          <p class="hint">合言葉：<code id="pairRoom"></code></p>
+          <p class="hint">あなたのカレンダー（2つ目の予定も含む）は友達にも見えます。相手（彼女）のシフトは見えません。</p>
+          <div class="stack">
+            <button type="button" id="pairInvite">合言葉を友達に送る</button>
+            <button type="button" class="danger" id="pairStop">共有をやめる</button>
+          </div>
+        </div>
       </div>
       <div class="card">
         <h2>自動で同期する</h2>
@@ -250,6 +271,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-17b"></script>
+  <script type="module" src="app.js?v=2026-12-17c"></script>
 </body>
 </html>
