@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21h';
+  const APP_VERSION = '2026-12-21i';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -679,10 +679,33 @@
     else pickDefault();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pickDefault(); });
+  // 経費を押したら、その下で勘定科目を選べるようにする（前に同じ項目で使った科目か、項目から思いつく科目を選んでおく）
+  let qCat = '', qCatKey = '';
+  function updQCats() {
+    const on = quick.st.kind === 'out' && quick.st.keihi, item = $('qItem').value.trim();
+    const box = $('qCats'), was = !box.hidden;
+    if (!on) { box.hidden = true; qCatKey = ''; if (was) fitDock(); return; }
+    const key = 'k:' + item;
+    if (key !== qCatKey) { qCatKey = key; qCat = lastCat(item) || guessCat(item); }
+    const used = new Set(CATS); db.entries.forEach((x) => { if (x.cat) used.add(x.cat); });
+    if (qCat) used.add(qCat);
+    box.innerHTML = '<span class="qcLbl">勘定科目</span>' + [...used].map((c) => `<button type="button" data-cat="${esc(c)}" class="${c === qCat ? 'on' : ''}">${esc(c)}</button>`).join('');
+    box.hidden = false;
+    if (!was) { fitDock(); const b = box.querySelector('.on'); if (b) box.scrollLeft = b.offsetLeft - 70; }
+  }
+  $('qCats').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    qCat = qCat === b.dataset.cat ? '' : b.dataset.cat;
+    $('qCats').querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('on', x.dataset.cat === qCat));
+  });
+  // 経費・支出収入・候補を押したとき、項目を打ったときに出し直す
+  ['qKeihi', 'qKind', 'qChips'].forEach((id) => $(id).addEventListener('click', () => setTimeout(updQCats, 0)));
+  $('qItem').addEventListener('input', () => setTimeout(updQCats, 0));
   $('quick').addEventListener('submit', (e) => {
     e.preventDefault();
     syncQDate(); // 0時を過ぎていたら今日の日付で記録する
     const data = quick.read(); if (!data) return;
+    if (data.keihi && !$('qCats').hidden) { if (qCat) data.cat = qCat; else delete data.cat; }
     if (data.fee === undefined) delete data.fee;
     if (data.keihi === undefined) delete data.keihi;
     if (data.pend === undefined) delete data.pend;
@@ -693,6 +716,7 @@
     $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0); quick.setKeihi(false); quick.setPend(false);
     if (data.kind === 'atm' || data.kind === 'dep') quick.setKind('out'); else quick.renderChips();
     quick.setWallet('bank'); pickDefault();
+    updQCats();
     document.activeElement && document.activeElement.blur();
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
     toast(same.length ? `前の「${data.item}」と合わせて ${fmt(data.amount)}円にしました` : '記録しました');
