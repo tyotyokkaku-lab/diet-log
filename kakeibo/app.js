@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21c';
+  const APP_VERSION = '2026-12-21d';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -28,7 +28,7 @@
   const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const today = () => ymd(new Date());
   const KIND_LABEL = { out: '支出', in: '収入', atm: '引出', dep: '預入' };
-  const WALLET_LABEL = { bank: '口座', cash: '現金', card: 'カード', pay: 'PayPay' };
+  const WALLET_LABEL = { bank: '口座', cash: '現金', card: 'カード', pay: 'PayPay', none: '記帳のみ' };
   const wl = (w) => WALLET_LABEL[w] || '口座';
   // 勘定科目（cat）があれば一覧などはそちらで出す。中身の項目は記録をタップすると見える
   const lbl = (r) => r.cat || r.item;
@@ -64,7 +64,8 @@
     if (e.kind === 'atm') return [-a - fee, a];
     if (e.kind === 'dep') return [a - fee, -a];
     const s = e.kind === 'in' ? a : -a;
-    if (e.wallet === 'card' || e.wallet === 'pay') return [0, 0]; // カード払い・PayPay払い（チャージのときに引いてある）は残高から引かない
+    if (e.wallet === 'card' || e.wallet === 'pay' || e.wallet === 'none') return [0, 0]; // 記帳のみ（経費に入れるためだけの記録）も残高を動かさない
+    if (false) return [0, 0]; // カード払い・PayPay払い（チャージのときに引いてある）は残高から引かない
     return e.wallet === 'cash' ? [0, s] : [s, 0];
   };
 
@@ -134,6 +135,23 @@
     render();
     if (v === 'list') scrollEnd(); else $('scroller').scrollTop = 0;
   }
+  // 長くて切れている項目の名前は、電光掲示板のように右から左へ流して全部見せる
+  function marquee() {
+    document.querySelectorAll('#rows .itc .nm, #latest .itc .nm').forEach((nm) => {
+      if (nm.dataset.mq) { nm.textContent = nm.dataset.mq; delete nm.dataset.mq; nm.classList.remove('mq'); }
+      const over = nm.scrollWidth - nm.clientWidth;
+      if (over <= 1) return;
+      const txt = nm.textContent;
+      nm.dataset.mq = txt;
+      nm.classList.add('mq');
+      nm.innerHTML = `<span class="mqIn"><span>${esc(txt)}</span><span>${esc(txt)}</span></span>`;
+      const w = nm.querySelector('.mqIn span').offsetWidth;
+      const inner = nm.querySelector('.mqIn');
+      inner.style.setProperty('--mqw', `-${w}px`);
+      inner.style.animationDuration = `${Math.max(5, w / 28 + 1.5)}s`;
+    });
+  }
+  window.addEventListener('resize', () => { if (view === 'list') marquee(); });
   // 一覧はいちばん下（新しい記録）を見せる
   const scrollEnd = () => requestAnimationFrame(() => { fitDock(); const sc = $('scroller'); sc.scrollTop = sc.scrollHeight; });
   tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
@@ -188,7 +206,7 @@
     else cls = 'amtMove';
     // 引出・預入は向き（口座→現金など）。手数料があるときは手数料を出す
     const many = r.parts && r.parts.length > 1 ? `<span class="tag">${r.parts.length}回分</span>` : '';
-    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→現金' : r.kind === 'dep' ? '現金→口座' : r.wallet === 'cash' ? '現金' : r.wallet === 'card' ? 'カード' : r.wallet === 'pay' ? 'PayPay払い' : '';
+    const tag = r.fee ? `手数料${fmt(r.fee)}` : r.kind === 'atm' ? '口座→現金' : r.kind === 'dep' ? '現金→口座' : r.wallet === 'cash' ? '現金' : r.wallet === 'card' ? 'カード' : r.wallet === 'pay' ? 'PayPay払い' : r.wallet === 'none' ? '記帳のみ' : '';
     const sm = (v) => (Math.abs(v) >= 1e6 ? 'sm' : '');
     const n = (v) => `<span class="${v < 0 ? 'neg' : ''} ${sm(v)}">${fmt(v)}</span>`;
     // 未の行：実際に引かれた（入った）ときの残高を下に小さく
@@ -208,7 +226,7 @@
 
     const inMonth = rows.filter((r) => r.date.startsWith(ymKey()));
     let out = 0, inc = 0;
-    const done = inMonth.filter((r) => !r.pend && r.wallet !== 'pay'); // 未は集計に入れない。PayPay払いはチャージ（paypay）で支出に入っているので入れない
+    const done = inMonth.filter((r) => !r.pend && r.wallet !== 'pay' && r.wallet !== 'none'); // 記帳のみも月の支出・収入には入れない（申告の経費には入る） // 未は集計に入れない。PayPay払いはチャージ（paypay）で支出に入っているので入れない
     done.forEach((r) => { if (r.kind === 'out') out += r.amount; if (r.kind === 'in') inc += r.amount; out += r.fee || 0; });
 
     if (view === 'list') {
@@ -227,6 +245,7 @@
       const b0 = db.start?.bank || 0, c0 = db.start?.cash || 0;
       $('latest').innerHTML = `<tr class="latestRow"><td></td><td>今の残高</td><td></td><td>${fmt(b0)}</td><td>${fmt(c0)}</td><td>${fmt(b0 + c0)}</td></tr>`;
     }
+    if (view === 'list') requestAnimationFrame(marquee);
 
     if (view === 'sum') {
       setNum($('sumOut'), out); setNum($('sumIn'), inc); setNum($('sumNet'), inc - out);
@@ -436,6 +455,7 @@
         walletBtn('bank').textContent = k === 'in' ? '口座に' : '口座から';
         walletBtn('cash').textContent = k === 'in' ? '現金に' : '現金から';
         walletBtn('card').textContent = k === 'in' ? 'カードに' : 'カードで';
+        walletBtn('none').textContent = '記帳のみ';
       }
       if (els.hint) els.hint.textContent = KIND_HINT[k];
       if (els.keihi) { els.keihi.hidden = k !== 'out'; if (k !== 'out') setKeihi(false); }
@@ -1358,7 +1378,7 @@
     const cpByName = {};
     carried.forEach((c) => { cpByName[c.name] = (cpByName[c.name] || 0) + (m.cpaid[c.ckey] || 0); });
     // その月にもう記録した分（未・カードは除く）は払ったものとして引く
-    const paid = (name) => Math.max(0, mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.wallet !== 'pay' && e.item === name).reduce((a, e) => a + e.amount, 0) - (cpByName[name] || 0));
+    const paid = (name) => Math.max(0, mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.wallet !== 'pay' && e.wallet !== 'none' && e.item === name).reduce((a, e) => a + e.amount, 0) - (cpByName[name] || 0));
     const rows = carried.map((c) => {
       const done = !!m.done[c.ckey], cp = m.cpaid[c.ckey] || 0;
       return { key: c.ckey, when: prevYm(ym) === c.src ? '前月' : `${+c.src.slice(5)}月`, name: c.name, wallet: c.wallet, amt: c.amt, rem: done ? 0 : Math.max(0, c.amt - cp), done, carried: true, src: c.src, paidSoFar: cp };

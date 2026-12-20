@@ -522,3 +522,9 @@ body.rowDragging #scroller { overflow-y: hidden; }
 .incBulk summary { font-size: 14px; color: var(--accent); padding: 4px 0; }
 .incBulk textarea { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .incManual { margin-top: 8px; width: 100%; }
+/* 長い項目名を流す */
+.sheet .itc .nm.mq { text-overflow: clip; flex: 1 1 auto; }
+.sheet .itc .nm .mqIn { display: inline-flex; animation: mq linear infinite; will-change: transform; }
+.sheet .itc .nm .mqIn > span { padding-right: 2em; }
+@keyframes mq { 0%, 18% { transform: translateX(0); } 100% { transform: translateX(var(--mqw)); } }
+@media (prefers-reduced-motion: reduce) { .sheet .itc .nm .mqIn { animation: none; } }
