@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21f';
+  const APP_VERSION = '2026-12-21g';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -15,13 +15,27 @@
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
 
   // 全角数字・カンマ・全角マイナスも受け付ける
+  // 金額の欄に「962/2」「=1200+350」「500*3」のような式を入れたら計算する（端数は四捨五入）
+  const calc = (src) => {
+    const t = src.replace(/^=/, '').replace(/[×xX＊]/g, '*').replace(/[÷／]/g, '/').replace(/＋/g, '+').replace(/[（]/g, '(').replace(/[）]/g, ')');
+    if (!/^[\d+\-*/().]+$/.test(t)) return NaN;
+    let i = 0;
+    const num = () => {
+      if (t[i] === '(') { i++; const v = add(); if (t[i] !== ')') throw 0; i++; return v; }
+      if (t[i] === '-') { i++; return -num(); }
+      const m = /^\d+(\.\d+)?/.exec(t.slice(i)); if (!m) throw 0; i += m[0].length; return Number(m[0]);
+    };
+    const mul = () => { let v = num(); while (t[i] === '*' || t[i] === '/') { const o = t[i++], w = num(); if (o === '/' && w === 0) throw 0; v = o === '*' ? v * w : v / w; } return v; };
+    const add = () => { let v = mul(); while (t[i] === '+' || t[i] === '-') { const o = t[i++], w = mul(); v = o === '+' ? v + w : v - w; } return v; };
+    try { const v = add(); return i === t.length && Number.isFinite(v) ? Math.round(v) : NaN; } catch { return NaN; }
+  };
   const toNum = (s) => {
     const t = String(s ?? '')
       .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
       .replace(/[−ー－‐]/g, '-')
       .replace(/[,，\s円¥￥]/g, '');
-    if (!/^-?\d+$/.test(t)) return NaN;
-    return Number(t);
+    if (/^-?\d+$/.test(t)) return Number(t);
+    return calc(t);
   };
   const fmt = (n) => n.toLocaleString('ja-JP');
   const pad = (n) => String(n).padStart(2, '0');
