@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21j';
+  const APP_VERSION = '2026-12-21k';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -63,6 +63,8 @@
     [/研修|セミナー|講座/, '研修費'],
     [/消耗|文具|工具|事務用品|日用品|生活用品|シール|ダイソー|ホームセンター|コーナン|インク|用紙|電池|ケーブル|安全靴|作業着|軍手|手袋/i, '消耗品費'],
   ];
+  // 経費に入れる金額（家事按分の割合 ratio があればその分だけ。端数は四捨五入）
+  const kAmt = (r) => (r.ratio != null && r.ratio < 100 ? Math.round(r.amount * r.ratio / 100) : r.amount);
   const guessCat = (item) => { const g = CAT_GUESS.find(([re]) => re.test(item || '')); return g ? g[1] : ''; };
   const CATS = ['旅費交通費', '通信費', '水道光熱費', '交際費', '車両費', '消耗品費', '損害保険料', '地代家賃', '広告宣伝費', '支払手数料', '新聞図書費', '研修費', '雑費'];
 
@@ -227,7 +229,7 @@
     const pv = (v, p) => (r.pend && p !== undefined && p !== v ? `<div class="pbal${p < 0 ? ' neg' : ''}">(${fmt(p)})</div>` : '');
     return `<tr data-id="${r.id}" class="${trClass}">
       <td class="${dayText ? dayClass(r.date) : ''}">${dayText}</td>
-      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}${many}</div>${needLog(r) ? `<div class="lrow"><span class="lbadge${r.logged ? ' done' : ''}">${r.logged ? '記載済' : '要記載'}</span></div>` : ''}</td>
+      <td><div class="itc">${r.keihi ? '<span class="kbadge">経</span>' : ''}<span class="nm">${esc(r.item || r.cat || KIND_LABEL[r.kind])}</span>${r.pend ? '<span class="pbadge">未</span>' : ''}${tag ? `<span class="tag">${tag}</span>` : ''}${r.keihi && r.ratio != null && r.ratio < 100 ? `<span class="tag">経費${r.ratio}%</span>` : ''}${many}</div>${needLog(r) ? `<div class="lrow"><span class="lbadge${r.logged ? ' done' : ''}">${r.logged ? '記載済' : '要記載'}</span></div>` : ''}</td>
       <td class="${cls} ${sm(r.amount)}${r.pend ? ' pendAmt' : ''}">${fmt(r.amount)}</td><td>${n(r.bank)}${pv(r.bank, r.pbank)}</td><td>${n(r.cash)}${pv(r.cash, r.pcash)}</td><td>${n(r.bank + r.cash)}${pv(r.bank + r.cash, r.pbank + r.pcash)}</td></tr>`;
   }
   function render() {
@@ -266,7 +268,7 @@
       const endRow = inMonth[inMonth.length - 1];
       $('sumEnd').textContent = endRow ? `この月の終わり：口座 ${fmt(endRow.bank)} ／ 現金 ${fmt(endRow.cash)} ／ 合計 ${fmt(endRow.bank + endRow.cash)}` : '';
       const salM = done.filter(isSalary).reduce((x, r) => x + r.amount, 0);
-      const keiM = done.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + r.amount, 0);
+      const keiM = done.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + kAmt(r), 0);
       const cardM = done.filter((r) => r.kind === 'out' && r.wallet === 'card').reduce((x, r) => x + r.amount, 0);
       $('sumMore').textContent = `この月の給料 ${fmt(salM)}円 ／ 経費 ${fmt(keiM)}円` + (cardM ? ` ／ カード払い ${fmt(cardM)}円` : '');
       const group = (kind) => {
@@ -308,7 +310,7 @@
       const inYear = rows.filter((r) => !r.pend && r.date.startsWith(year + '-'));
       const kRows = inYear.filter((r) => r.kind === 'out' && r.keihi);
       const mK = Array(13).fill(0), mS = Array(13).fill(0);
-      kRows.forEach((r) => { mK[+r.date.slice(5, 7)] += r.amount; });
+      kRows.forEach((r) => { mK[+r.date.slice(5, 7)] += kAmt(r); });
       inYear.filter(isSalary).forEach((r) => { mS[+r.date.slice(5, 7)] += r.amount; });
       const totK = mK.reduce((a, b) => a + b, 0), totS = mS.reduce((a, b) => a + b, 0);
       setNum($('taxKeihi'), totK); setNum($('taxSalary'), totS); setNum($('taxIncome'), totS - totK); // 所得＝給料−経費
@@ -344,9 +346,9 @@
       const g = new Map(), gi = new Map();
       kRows.forEach((r) => {
         const k = r.cat || guessCat(r.item) || '勘定科目なし';
-        g.set(k, (g.get(k) || 0) + r.amount);
+        g.set(k, (g.get(k) || 0) + kAmt(r));
         if (!gi.has(k)) gi.set(k, new Map());
-        const it = r.item || '（項目なし）', m = gi.get(k); m.set(it, (m.get(it) || 0) + r.amount);
+        const it = r.item || '（項目なし）', m = gi.get(k); m.set(it, (m.get(it) || 0) + kAmt(r));
       });
       const list = [...g].sort((a, b) => b[1] - a[1]);
       const max = Math.max(1, ...list.map((x) => x[1]));
@@ -358,7 +360,7 @@
           ? `<li class="kItem kFix"><span class="name">${esc(it)}</span><span class="kHint">科目を選ぶ ›</span><span class="val">${fmt(iv)}</span><select class="kCatSel" data-item="${esc(it === '（項目なし）' ? '' : it)}" aria-label="${esc(it)}の勘定科目"><option value="">選んでください</option>${catOptions()}<option value="__new">その他（入力する）</option></select></li>`
           : `<li class="kItem"><span class="name">${esc(it)}</span><span></span><span class="val">${fmt(iv)}</span></li>`).join('') : '')).join('')
         : '<li class="sub">まだありません（支出を記録するときに「経費」を押すとここに入ります）</li>';
-      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(lbl(r))}</td><td>${wl(r.wallet)}</td><td>${fmt(r.amount)}</td></tr>`).join('');
+      $('keihiList').innerHTML = kRows.map((r) => `<tr data-id="${r.id}"><td class="${dayClass(r.date)}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(lbl(r))}</td><td>${wl(r.wallet)}</td><td>${fmt(kAmt(r))}${kAmt(r) !== r.amount ? `<small class="ratioNote">${fmt(r.amount)}の${r.ratio}%</small>` : ''}</td></tr>`).join('');
       $('keihiCsv').hidden = !kRows.length;
       renderBulk();
       renderCatFix();
@@ -368,7 +370,7 @@
     if (view === 'plan') renderPlan();
 
     if (view === 'set') {
-      renderAmz(); renderSearch();
+      renderAmz(); renderSearch(); renderRent();
       const custom = (db.custom && db.custom[candKind]) || [];
       document.querySelectorAll('#candKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === candKind));
       $('candList').innerHTML = candidates(candKind).map((c) =>
@@ -735,6 +737,9 @@
   });
   // 新しく記録する（下の入力欄から入れたとき・未を外したとき）
   function addEntry(data) {
+    // 決まりのある項目（家賃→地代家賃・経費50% など）は、入れたときに同じ設定にする
+    const rule = data.kind === 'out' && db.rules && db.rules[data.item];
+    if (rule) { data.keihi = true; if (!data.cat) data.cat = rule.cat; data.ratio = rule.ratio; }
     // 同じ日・同じ項目・同じ口座／現金（経費・未も同じ）がもうあれば、前の行を消して今回の行に足す（カードは別の支払いなのでそのまま）
     const same = (data.kind === 'out' || data.kind === 'in') && data.item && data.wallet !== 'card'
       ? db.entries.filter((e) => e.date === data.date && e.kind === data.kind && e.wallet === data.wallet && e.item === data.item && !!e.keihi === !!data.keihi && !!e.pend === !!data.pend)
@@ -918,6 +923,43 @@
   });
   $('fCancel').addEventListener('click', closeEditor);
   $('sheetBg').addEventListener('click', closeEditor);
+  // 設定：家事按分（家賃に地代家賃・経費50%をまとめて付ける。元に戻せる）
+  const RENT = { item: '家賃', cat: '地代家賃', ratio: 50 };
+  function renderRent() {
+    const t = db.entries.filter((e) => e.item === RENT.item && e.kind === 'out');
+    const done = t.filter((e) => e.kind === 'out' && e.keihi && e.cat === RENT.cat && e.ratio === RENT.ratio).length;
+    const ruleOn = !!(db.rules && db.rules[RENT.item]);
+    $('rentInfo').innerHTML = `項目が「${RENT.item}」の支出：<b>${fmt(t.length)}件</b>（そのうち設定済み ${fmt(done)}件）<br>これから入れる「${RENT.item}」：${ruleOn ? `<b>自動で${RENT.cat}・経費${RENT.ratio}%</b>` : 'まだ自動にしていません'}`;
+    const all = done === t.length && ruleOn;
+    $('rentApply').disabled = all;
+    $('rentApply').textContent = all ? 'すべて付けてあります' : `${fmt(t.length)}件に付ける（これからも自動）`;
+    $('rentUndo').hidden = !db.rentUndo;
+    if (db.rentUndo) $('rentUndo').textContent = `元に戻す（${fmt(db.rentUndo.list.length)}件・${db.rentUndo.at}に付けた分）`;
+  }
+  $('rentApply').addEventListener('click', () => {
+    const t = db.entries.filter((e) => e.item === RENT.item && e.kind === 'out');
+    if (!confirm(`項目が「${RENT.item}」の記録 ${t.length}件に、\n勘定科目「${RENT.cat}」・経費の割合${RENT.ratio}%（経費として付ける）を付けます。\nこれから入れる「${RENT.item}」も自動で同じにします。\n（あとで「元に戻す」で今の状態に戻せます）\n\n付けていいですか？`)) return;
+    const pick = (e) => ({ id: e.id, keihi: e.keihi, cat: e.cat, ratio: e.ratio });
+    // 2回押したときは、最初に押す前の状態を残しておく
+    const old = db.rentUndo ? new Map(db.rentUndo.list.map((x) => [x.id, x])) : new Map();
+    const list = t.map((e) => old.get(e.id) || pick(e));
+    db.rentUndo = { at: today(), list, hadRule: db.rentUndo ? db.rentUndo.hadRule : !!(db.rules && db.rules[RENT.item]) };
+    t.forEach((e) => { if (e.kind === 'out') { e.keihi = true; e.cat = RENT.cat; e.ratio = RENT.ratio; } });
+    db.rules = db.rules || {}; db.rules[RENT.item] = { cat: RENT.cat, ratio: RENT.ratio };
+    persist(); render(); toast(`${t.length}件に付けました`);
+  });
+  $('rentUndo').addEventListener('click', () => {
+    const u = db.rentUndo; if (!u) return;
+    if (!confirm(`${u.list.length}件を付ける前の状態に戻して、「${RENT.item}」の自動の設定もやめますか？`)) return;
+    const byId = new Map(db.entries.map((e) => [e.id, e]));
+    u.list.forEach((x) => {
+      const e = byId.get(x.id); if (!e) return;
+      ['keihi', 'cat', 'ratio'].forEach((k) => { if (x[k] === undefined) delete e[k]; else e[k] = x[k]; });
+    });
+    if (!u.hadRule && db.rules) delete db.rules[RENT.item];
+    delete db.rentUndo;
+    persist(); render(); toast('元に戻しました');
+  });
   // 設定：項目の検索（名前の一部・勘定科目で探して、日付順に並べて合計を出す）
   function renderSearch() {
     const q = $('srchQ').value.trim().toLowerCase();
@@ -1814,13 +1856,13 @@
 
   $('keihiCsv').addEventListener('click', async () => {
     const q = (s) => `"${String(s).replace(/"/g, '""')}"`;
-    const lines = [['日付', '勘定科目', '項目', '口座/現金', '金額'].join(',')];
+    const lines = [['日付', '勘定科目', '項目', '口座/現金', '支払った金額', '経費の割合', '経費の金額'].join(',')];
     let tot = 0;
     ledger().filter((r) => !r.pend && r.kind === 'out' && r.keihi && r.date.startsWith(year + '-')).forEach((r) => {
-      tot += r.amount;
-      lines.push([r.date, q(lbl(r)), q(r.item), wl(r.wallet), r.amount].join(','));
+      tot += kAmt(r);
+      lines.push([r.date, q(lbl(r)), q(r.item), wl(r.wallet), r.amount, `${r.ratio ?? 100}%`, kAmt(r)].join(','));
     });
-    lines.push(['合計', '', '', '', tot].join(','));
+    lines.push(['合計', '', '', '', '', '', tot].join(','));
     shareCsv(lines, `経費_${year}年.csv`);
   });
 
