@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21i';
+  const APP_VERSION = '2026-12-21j';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -679,27 +679,39 @@
     else pickDefault();
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pickDefault(); });
-  // 経費を押したら、その下で勘定科目を選べるようにする（前に同じ項目で使った科目か、項目から思いつく科目を選んでおく）
+  // 経費を押したら、勘定科目を縦に並んだ一覧から選ぶ（前に同じ項目で使った科目か、項目から思いつく科目を選んでおく）
   let qCat = '', qCatKey = '';
+  const catList = () => { const used = new Set(CATS); db.entries.forEach((x) => { if (x.cat) used.add(x.cat); }); if (qCat) used.add(qCat); return [...used]; };
   function updQCats() {
     const on = quick.st.kind === 'out' && quick.st.keihi, item = $('qItem').value.trim();
     const box = $('qCats'), was = !box.hidden;
-    if (!on) { box.hidden = true; qCatKey = ''; if (was) fitDock(); return; }
+    if (!on) { box.hidden = true; qCatKey = ''; closeCatMenu(); if (was) fitDock(); return; }
     const key = 'k:' + item;
     if (key !== qCatKey) { qCatKey = key; qCat = lastCat(item) || guessCat(item); }
-    const used = new Set(CATS); db.entries.forEach((x) => { if (x.cat) used.add(x.cat); });
-    if (qCat) used.add(qCat);
-    box.innerHTML = '<span class="qcLbl">勘定科目</span>' + [...used].map((c) => `<button type="button" data-cat="${esc(c)}" class="${c === qCat ? 'on' : ''}">${esc(c)}</button>`).join('');
+    box.innerHTML = `<button type="button" class="qcSel"><span>勘定科目</span><b>${qCat ? esc(qCat) : 'なし'}</b><i>▾</i></button>`;
     box.hidden = false;
-    if (!was) { fitDock(); const b = box.querySelector('.on'); if (b) box.scrollLeft = b.offsetLeft - 70; }
+    if (!was) fitDock();
   }
-  $('qCats').addEventListener('click', (e) => {
+  function openCatMenu() {
+    const menu = $('qCatMenu');
+    menu.innerHTML = ['', ...catList()].map((c) => `<button type="button" data-cat="${esc(c)}" class="${c === qCat ? 'on' : ''}">${c ? esc(c) : '勘定科目なし'}</button>`).join('');
+    const r = $('qKeihi').getBoundingClientRect();
+    menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
+    menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    menu.style.maxHeight = `${Math.max(160, r.top - 70)}px`;
+    menu.hidden = false; $('qCatBg').hidden = false;
+    const on = menu.querySelector('.on'); if (on) on.scrollIntoView({ block: 'center' });
+  }
+  function closeCatMenu() { $('qCatMenu').hidden = true; $('qCatBg').hidden = true; }
+  $('qCatMenu').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]'); if (!b) return;
-    qCat = qCat === b.dataset.cat ? '' : b.dataset.cat;
-    $('qCats').querySelectorAll('[data-cat]').forEach((x) => x.classList.toggle('on', x.dataset.cat === qCat));
+    qCat = b.dataset.cat; closeCatMenu(); updQCats();
   });
-  // 経費・支出収入・候補を押したとき、項目を打ったときに出し直す
-  ['qKeihi', 'qKind', 'qChips'].forEach((id) => $(id).addEventListener('click', () => setTimeout(updQCats, 0)));
+  $('qCatBg').addEventListener('click', closeCatMenu);
+  $('qCats').addEventListener('click', (e) => { if (e.target.closest('.qcSel')) openCatMenu(); });
+  // 経費を押してオンにしたら、すぐに一覧を出す
+  $('qKeihi').addEventListener('click', () => setTimeout(() => { updQCats(); if (quick.st.keihi && quick.st.kind === 'out') openCatMenu(); }, 0));
+  ['qKind', 'qChips'].forEach((id) => $(id).addEventListener('click', () => setTimeout(updQCats, 0)));
   $('qItem').addEventListener('input', () => setTimeout(updQCats, 0));
   $('quick').addEventListener('submit', (e) => {
     e.preventDefault();
