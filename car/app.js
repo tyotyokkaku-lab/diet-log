@@ -1,7 +1,7 @@
 // 社用車メンテナンス
 // サーバー未接続:データはこの端末のブラウザ内(IndexedDB)だけに保存
 // サーバー接続中:サーバー(Cloudflare Workers + D1)が正。この端末には表示用の控えを保存
-const APP_VERSION = "1.2.6";
+const APP_VERSION = "1.2.7";
 
 const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, "0");
@@ -506,6 +506,27 @@ function renderChart() {
 document.querySelectorAll("#chSeg button").forEach(b => b.onclick = () => { chN = +b.dataset.n; renderChart(); });
 let chRT = null, chW = window.innerWidth;
 window.addEventListener("resize", () => { if (window.innerWidth === chW) return; chW = window.innerWidth; clearTimeout(chRT); chRT = setTimeout(renderChart, 200); });
+
+// ---- アプリの更新(設定タブ) ----
+// 公開中の index.html を見て、最新のバージョンを調べる
+window.checkUpdate = async () => {
+  $("updState").textContent = "今のバージョン " + APP_VERSION + " ・ 最新を確認中…";
+  try {
+    const r = await fetch("index.html?t=" + Date.now(), { cache: "no-store" });
+    const m = (await r.text()).match(/app\.js\?v=([\d.]+)/);
+    if (!m) throw new Error();
+    $("updState").textContent = "今のバージョン " + APP_VERSION + (m[1] === APP_VERSION ? " ・ 最新です" : " ・ 新しいバージョン " + m[1] + " があります");
+  } catch (e) { $("updState").textContent = "今のバージョン " + APP_VERSION + " ・ 最新を確認できませんでした(電波を確認してください)"; }
+};
+// 保存しておいた画面を消して、最新を読み込み直す(記録は IndexedDB・localStorage にあるので消えない)
+$("updBtn").onclick = async () => {
+  $("updBtn").disabled = true; $("updMsg").textContent = "更新中…";
+  try {
+    if ("serviceWorker" in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(g => g.update().catch(() => {}))); }
+    if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith("car-")).map(k => caches.delete(k))); }
+  } catch (e) {}
+  location.replace(location.pathname + "?u=" + Date.now());
+};
 
 // ---- オフライン対応(Service Worker) ----
 if ("serviceWorker" in navigator) {
