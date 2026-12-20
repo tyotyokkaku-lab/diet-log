@@ -1,7 +1,7 @@
 // 社用車メンテナンス
 // サーバー未接続:データはこの端末のブラウザ内(IndexedDB)だけに保存
 // サーバー接続中:サーバー(Cloudflare Workers + D1)が正。この端末には表示用の控えを保存
-const APP_VERSION = "1.2.7";
+const APP_VERSION = "1.2.8";
 
 const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, "0");
@@ -152,7 +152,9 @@ function render() {
   const dl = dailyList(), last = dl[0];
   $("status").innerHTML = `<div class="stat"><div><div class="k">現在の総走行距離</div><div class="v">${last ? fmt(last.odo) + " km" : "—"}</div></div><div><div class="k">${last && last.diff != null ? (last.date === today() ? "今日の走行" : "直近の走行(" + last.date.slice(5) + ")") : "今日の走行"}</div><div class="v">${last && last.diff != null ? fmt(last.diff) + " km" : "—"}</div></div></div>`
     + statusBlock("オイル", S.oil, S.set.oilKm, S.set.oilMo) + statusBlock("タイヤ", S.tire, S.set.tireKm, S.set.tireMo);
-  $("kmList").innerHTML = dl.length ? (kmAll ? dl : dl.slice(0, 60)).map(r => `<div class="row"><div><div class="big">${fmt(r.odo)} km</div><div class="d">${esc(r.date)}${r.diff != null && r.days > 1 ? `(${r.days}日間)` : ""}</div></div><div style="text-align:right"><div class="big">${r.diff != null ? "+" + fmt(r.diff) + " km" : "初回"}</div><button class="del" data-d="km" data-id="${esc(r.id)}">削除</button></div></div>`).join("") : '<div class="d">まだ記録がありません</div>';
+  $("kmList").innerHTML = dl.length ? (kmAll ? dl : dl.slice(0, 60)).map(r => r.id === kmEditId
+    ? `<div class="row kedit"><div class="two"><div><label for="keDate">日付</label><input type="date" id="keDate" value="${esc(r.date)}"></div><div><label for="keOdo">総走行距離 (km)</label><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="keOdo" value="${r.odo}"></div></div><div class="two"><button class="btn" id="keSave">保存</button><button class="btn sec" id="keCancel">やめる</button></div><div class="msg" id="keMsg"></div></div>`
+    : `<div class="row"><div class="kmTap" data-id="${esc(r.id)}" role="button" tabindex="0"><div class="big">${fmt(r.odo)} km</div><div class="d">${esc(r.date)}${r.diff != null && r.days > 1 ? `(${r.days}日間)` : ""} <span class="edh">✎ 修正</span></div></div><div style="text-align:right"><div class="big">${r.diff != null ? "+" + fmt(r.diff) + " km" : "初回"}</div><button class="del" data-d="km" data-id="${esc(r.id)}">削除</button></div></div>`).join("") : '<div class="d">まだ記録がありません</div>';
   for (const k of ["oil", "tire"]) {
     const l = sortAsc(S[k]).reverse();
     $(k + "List").innerHTML = l.length ? l.map(r => `<div class="row"><div><div class="big">${esc(r.date)}${r.type ? " " + esc(r.type) : ""}</div><div class="d">${fmt(r.odo)} km${r.note ? " / " + esc(r.note) : ""}</div></div><button class="del" data-d="${k}" data-id="${esc(r.id)}">削除</button></div>`).join("") : '<div class="d">まだ記録がありません</div>';
@@ -170,8 +172,32 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
 });
 
 // 削除は「もう一度タップ」方式
+// 走行距離の履歴:日付や距離をタップすると、その場で直せる
+let kmEditId = null, keArm = null;
+async function saveKmEdit() {
+  const r = S.km.find(x => x.id === kmEditId); if (!r) { kmEditId = null; render(); return; }
+  const msg = $("keMsg"), date = $("keDate").value, odo = parseInt(String($("keOdo").value).replace(/[^\d]/g, ""), 10);
+  if (!date || isNaN(odo)) { msg.textContent = "日付と距離を入れてください。"; return; }
+  if (date === r.date && odo === r.odo) { kmEditId = null; render(); return; }
+  const other = S.km.find(x => x.date === date && x.id !== r.id);
+  if (other && keArm !== date) { keArm = date; msg.textContent = `${date} にはすでに ${fmt(other.odo)}km の記録があります。置き換えるなら、もう一度「保存」を押してください。`; return; }
+  $("keSave").disabled = true;
+  try {
+    await remote(async () => {
+      await api("POST", "/api/odometer", { id: r.id, date, odo, force: true });
+      if (date !== r.date) await api("DELETE", "/api/odometer/" + r.date);
+    });
+  } catch (e) { $("keSave").disabled = false; msg.textContent = "直せませんでした:" + e.message; return; }
+  S.km = S.km.filter(x => x.id !== r.id && x.date !== date);
+  S.km.push({ id: r.id, date, odo });
+  kmEditId = null; keArm = null; save(); render(); toast("直しました");
+}
 document.addEventListener("click", e => {
   if (e.target.id === "kmMore") { kmAll = true; render(); return; }
+  const kt = e.target.closest(".kmTap");
+  if (kt) { kmEditId = kt.dataset.id; keArm = null; render(); const o = $("keOdo"); if (o) o.scrollIntoView({ block: "center" }); return; }
+  if (e.target.id === "keCancel") { kmEditId = null; render(); return; }
+  if (e.target.id === "keSave") { saveKmEdit(); return; }
   const b = e.target.closest(".del"); if (!b) return;
   if (b.dataset.arm !== "1") {
     b.dataset.arm = "1"; b.textContent = "もう一度タップで削除";

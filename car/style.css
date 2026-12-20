@@ -132,3 +132,8 @@ html, body, button, input, select, textarea, label, a { touch-action: manipulati
 
 /* 下3桁から直した6桁の距離 */
 .kmfull{font-size:15px;font-weight:600;color:var(--ac);margin-top:6px;min-height:22px}
+
+/* 走行距離の履歴をタップして直す */
+.kmTap{cursor:pointer;flex:1;min-width:0}
+.kmTap .edh{color:var(--ac);font-size:12px;margin-left:4px;white-space:nowrap}
+.row.kedit{display:block;background:var(--bg);margin:6px -8px;padding:4px 8px 12px;border-radius:10px;border:1px solid var(--ac)}
