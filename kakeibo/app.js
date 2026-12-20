@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21d';
+  const APP_VERSION = '2026-12-21e';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -542,13 +542,17 @@
     els.chips.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (longPressed) { longPressed = false; return; }
-      els.item.value = b.textContent; fromChip = true;
-      let lastSame = null;
-      db.entries.forEach((x) => { if (x.item === b.textContent && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
-      if (lastSame) { setWallet(lastSame.wallet); setKeihi(st.kind === 'out' && lastSame.keihi); if (els.cat) fillCats(lastSame.cat || ''); }
-      renderChips();
+      pick(b.textContent);
       els.amount.focus();
     });
+    // 項目を選んだ状態にする（前回と同じ口座／現金・経費にする）
+    function pick(name) {
+      els.item.value = name; fromChip = true;
+      let lastSame = null;
+      db.entries.forEach((x) => { if (x.item === name && x.kind === st.kind && (!lastSame || x.id > lastSame.id)) lastSame = x; });
+      if (lastSame) { setWallet(lastSame.wallet); setKeihi(st.kind === 'out' && lastSame.keihi); if (els.cat) fillCats(lastSame.cat || ''); }
+      renderChips();
+    }
     els.item.addEventListener('input', () => { fromChip = false; renderChips(); });
     // 項目を入れたら、前に同じ項目で付けた勘定科目を入れておく
     if (els.cat) els.item.addEventListener('change', () => { if (!els.cat.value) fillCats(lastCat(els.item.value.trim())); });
@@ -587,7 +591,7 @@
       els.feeBox.addEventListener('click', (e) => { const b = e.target.closest('[data-fee]'); if (b) setFee(Number(b.dataset.fee)); });
       els.fee.addEventListener('input', markFee);
     }
-    return { st, setKind, setWallet, renderChips, read, setFee, setKeihi, setPend };
+    return { st, setKind, setWallet, renderChips, read, setFee, setKeihi, setPend, pick };
   }
   function lastCat(item) {
     let c = '';
@@ -651,6 +655,16 @@
   $('qDate').addEventListener('change', showQDate);
   $('qDate').addEventListener('click', () => { try { $('qDate').showPicker && $('qDate').showPicker(); } catch {} });
   quick.setWallet('bank'); quick.setKind('out');
+  // いちばんよく入れる「食費」を最初から選んでおく（金額だけ入れればいい。ほかの項目は今までどおり選び直す）
+  const DEFAULT_ITEM = '食費';
+  const pickDefault = () => { if (quick.st.kind === 'out' && !$('qItem').value && !$('qAmount').value && document.activeElement !== $('qItem')) quick.pick(DEFAULT_ITEM); };
+  pickDefault();
+  // 収入などに切りかえたら、最初に選んでおいた「食費」は消す（支出に戻したらまた選ぶ）
+  $('qKind').addEventListener('click', () => {
+    if (quick.st.kind !== 'out' && $('qItem').value === DEFAULT_ITEM) { $('qItem').value = ''; quick.renderChips(); }
+    else pickDefault();
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pickDefault(); });
   $('quick').addEventListener('submit', (e) => {
     e.preventDefault();
     const data = quick.read(); if (!data) return;
@@ -663,6 +677,7 @@
     persist();
     $('qItem').value = ''; $('qAmount').value = ''; quick.setFee(0); quick.setKeihi(false); quick.setPend(false);
     if (data.kind === 'atm' || data.kind === 'dep') quick.setKind('out'); else quick.renderChips();
+    quick.setWallet('bank'); pickDefault();
     document.activeElement && document.activeElement.blur();
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
     toast(same.length ? `前の「${data.item}」と合わせて ${fmt(data.amount)}円にしました` : '記録しました');
