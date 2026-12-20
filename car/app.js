@@ -1,7 +1,7 @@
 // 社用車メンテナンス
 // サーバー未接続:データはこの端末のブラウザ内(IndexedDB)だけに保存
 // サーバー接続中:サーバー(Cloudflare Workers + D1)が正。この端末には表示用の控えを保存
-const APP_VERSION = "1.2.8";
+const APP_VERSION = "1.2.9";
 
 const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, "0");
@@ -154,7 +154,7 @@ function render() {
     + statusBlock("オイル", S.oil, S.set.oilKm, S.set.oilMo) + statusBlock("タイヤ", S.tire, S.set.tireKm, S.set.tireMo);
   $("kmList").innerHTML = dl.length ? (kmAll ? dl : dl.slice(0, 60)).map(r => r.id === kmEditId
     ? `<div class="row kedit"><div class="two"><div><label for="keDate">日付</label><input type="date" id="keDate" value="${esc(r.date)}"></div><div><label for="keOdo">総走行距離 (km)</label><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="keOdo" value="${r.odo}"></div></div><div class="two"><button class="btn" id="keSave">保存</button><button class="btn sec" id="keCancel">やめる</button></div><div class="msg" id="keMsg"></div></div>`
-    : `<div class="row"><div class="kmTap" data-id="${esc(r.id)}" role="button" tabindex="0"><div class="big">${fmt(r.odo)} km</div><div class="d">${esc(r.date)}${r.diff != null && r.days > 1 ? `(${r.days}日間)` : ""} <span class="edh">✎ 修正</span></div></div><div style="text-align:right"><div class="big">${r.diff != null ? "+" + fmt(r.diff) + " km" : "初回"}</div><button class="del" data-d="km" data-id="${esc(r.id)}">削除</button></div></div>`).join("") : '<div class="d">まだ記録がありません</div>';
+    : `<div class="row"><div class="kmTap" data-id="${esc(r.id)}" role="button" tabindex="0"><div class="big">${fmt(r.odo)} km</div><div class="d">${esc(r.date)}${r.diff != null && r.days > 1 ? `(${r.days}日間)` : ""} <span class="edh" aria-label="修正">✎</span></div></div><div style="text-align:right"><div class="big">${r.diff != null ? "+" + fmt(r.diff) + " km" : "初回"}</div><button class="del" data-d="km" data-id="${esc(r.id)}">削除</button></div></div>`).join("") : '<div class="d">まだ記録がありません</div>';
   for (const k of ["oil", "tire"]) {
     const l = sortAsc(S[k]).reverse();
     $(k + "List").innerHTML = l.length ? l.map(r => `<div class="row"><div><div class="big">${esc(r.date)}${r.type ? " " + esc(r.type) : ""}</div><div class="d">${fmt(r.odo)} km${r.note ? " / " + esc(r.note) : ""}</div></div><button class="del" data-d="${k}" data-id="${esc(r.id)}">削除</button></div>`).join("") : '<div class="d">まだ記録がありません</div>';
