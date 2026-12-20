@@ -811,12 +811,15 @@ function setMode(m) {
   document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
   $("modeMaint").classList.toggle("hide", m !== "maint");
   $("modeSafe").classList.toggle("hide", m !== "safe");
-  $("appTitle").textContent = m === "safe" ? "🛡 安全管理(軽貨物)" : "🚗 社用車メンテナンス";
+  $("modeSet").classList.toggle("hide", m !== "set");
+  $("appTitle").textContent = m === "safe" ? "🛡 安全管理(軽貨物)" : m === "set" ? "⚙ 設定" : "🚗 社用車メンテナンス";
+  if (m === "set" && window.checkUpdate) window.checkUpdate();
   try { localStorage.setItem("carMode", m); } catch (e) {}
 }
 document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { setMode(b.dataset.m); $("modes").closest(".wrap").scrollTop = 0; });
 let m0 = "maint"; try { m0 = localStorage.getItem("carMode") || "maint"; } catch (e) {}
-setMode(m0 === "safe" ? "safe" : "maint");
+// 更新ボタンで読み込み直したときは設定タブに戻る
+setMode(m0 === "safe" ? "safe" : m0 === "set" && /[?&]u=/.test(location.search) ? "set" : "maint");
 
 // 1分ごとに「今日」の表示を更新(休憩・期限の残り時間など)
 setInterval(() => { if (!draft && document.visibilityState === "visible") renderHome(); }, 60000);
