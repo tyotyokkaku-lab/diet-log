@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=100">
+  <link rel="stylesheet" href="style.css?v=101">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -180,6 +180,13 @@
   <!-- 設定 -->
   <main id="view-set" class="view" hidden>
     <h1>設定</h1>
+    <section class="card" id="rentCard">
+      <h2>家賃の家事按分</h2>
+      <p class="sub">項目が「家賃」の支出に、勘定科目「地代家賃」と経費の割合50%を付けます。申告では金額の50%だけを経費として数えます。</p>
+      <p class="rentInfo" id="rentInfo"></p>
+      <button type="button" class="primary" id="rentApply">付ける</button>
+      <button type="button" id="rentUndo" class="rentUndo" hidden>元に戻す</button>
+    </section>
     <section class="card" id="searchCard">
       <h2>項目の検索</h2>
       <p class="sub">項目の名前（一部でもOK）や勘定科目で探して、日付ごとに並べて合計を出します。行を押すと直せます。</p>
@@ -366,6 +373,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=100"></script>
+  <script src="app.js?v=101"></script>
 </body>
 </html>

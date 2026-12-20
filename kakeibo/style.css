@@ -541,3 +541,6 @@ body.rowDragging #scroller { overflow-y: hidden; }
 .qCatMenu button { border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; padding: 12px 14px; font-size: 16px; color: inherit; }
 .qCatMenu button:last-child { border-bottom: 0; }
 .qCatMenu button.on { background: #ea580c; color: #fff; font-weight: 700; }
+.rentInfo { font-size: 14px; line-height: 1.7; margin: 6px 0 10px; }
+.rentUndo { margin-top: 8px; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--box); font-size: 15px; color: inherit; }
+.ratioNote { display: block; font-size: 10px; color: var(--muted); }
