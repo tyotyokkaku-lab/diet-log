@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=95">
+  <link rel="stylesheet" href="style.css?v=96">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -124,9 +124,10 @@
       <h1 id="yearLabel"></h1>
       <button type="button" class="ynext" aria-label="次の年">›</button>
     </nav>
-    <div class="kpis two">
-      <div><span>経費（年）</span><b id="taxKeihi">0</b></div>
+    <div class="kpis">
       <div><span>給料（年）</span><b id="taxSalary">0</b></div>
+      <div><span>経費（年）</span><b id="taxKeihi">0</b></div>
+      <div><span>所得（年）</span><b id="taxIncome">0</b></div>
     </div>
     <h2>月ごと</h2>
     <table class="ytable">
@@ -362,6 +363,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=95"></script>
+  <script src="app.js?v=96"></script>
 </body>
 </html>
