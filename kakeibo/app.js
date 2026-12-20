@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21e';
+  const APP_VERSION = '2026-12-21f';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -297,7 +297,7 @@
       kRows.forEach((r) => { mK[+r.date.slice(5, 7)] += r.amount; });
       inYear.filter(isSalary).forEach((r) => { mS[+r.date.slice(5, 7)] += r.amount; });
       const totK = mK.reduce((a, b) => a + b, 0), totS = mS.reduce((a, b) => a + b, 0);
-      setNum($('taxKeihi'), totK); setNum($('taxSalary'), totS);
+      setNum($('taxKeihi'), totK); setNum($('taxSalary'), totS); setNum($('taxIncome'), totS - totK); // 所得＝給料−経費
       $('yRows').innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
         `<tr data-m="${m}"><td>${m}月</td><td>${mK[m] ? fmt(mK[m]) : '–'}</td><td>${mS[m] ? fmt(mS[m]) : '–'}</td></tr>`).join('');
       $('yFoot').innerHTML = `<tr><td>合計</td><td>${fmt(totK)}</td><td>${fmt(totS)}</td></tr>`;
