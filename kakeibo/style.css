@@ -528,3 +528,8 @@ body.rowDragging #scroller { overflow-y: hidden; }
 .sheet .itc .nm .mqIn > span { padding-right: 2em; }
 @keyframes mq { 0%, 18% { transform: translateX(0); } 100% { transform: translateX(var(--mqw)); } }
 @media (prefers-reduced-motion: reduce) { .sheet .itc .nm .mqIn { animation: none; } }
+/* 経費のときの勘定科目 */
+.chips.line.qCats { align-items: center; }
+.chips.line.qCats[hidden] { display: none; }
+.qCats .qcLbl { flex: 0 0 auto; font-size: 12px; color: #c2410c; font-weight: 700; margin-right: 2px; }
+.qCats button.on { background: #ea580c; border-color: #ea580c; color: #fff; }
