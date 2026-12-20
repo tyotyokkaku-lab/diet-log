@@ -1,7 +1,7 @@
 // 社用車メンテナンス
 // サーバー未接続:データはこの端末のブラウザ内(IndexedDB)だけに保存
 // サーバー接続中:サーバー(Cloudflare Workers + D1)が正。この端末には表示用の控えを保存
-const APP_VERSION = "1.2.5";
+const APP_VERSION = "1.2.6";
 
 const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, "0");
@@ -187,11 +187,42 @@ document.addEventListener("click", e => {
 });
 
 let busy = false;
+// 下3桁だけの入力を、前回の記録から6桁に直す(下3桁が前回より小さければ、上の桁が1つ繰り上がったとみなす)
+// 例:前回159,999 → 「2」で160,002 / 前回160,982 → 「50」で161,050。4桁以上ならそのままの値
+const prevKm = date => S.km.filter(r => r.date < date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+function expandOdo(raw, date) {
+  const t = String(raw || "").replace(/[^\d]/g, "");
+  if (!t) return null;
+  const n = parseInt(t, 10);
+  if (t.length > 3) return { odo: n, short: false };
+  const prev = prevKm(date);
+  if (!prev) return { err: "前の記録がないので、メーターの数字をすべて(6桁)入れてください。" };
+  let odo = Math.floor(prev.odo / 1000) * 1000 + n;
+  if (odo < prev.odo) odo += 1000;
+  return { odo, short: true };
+}
+function showFull() {
+  const date = $("kmDate").value, x = expandOdo($("kmVal").value, date), el = $("kmFull");
+  if (!x) { el.textContent = ""; return; }
+  if (x.err) { el.textContent = x.err; return; }
+  const prev = prevKm(date);
+  el.textContent = `→ ${fmt(x.odo)} km` + (prev ? `(前回から ${x.odo - prev.odo >= 0 ? "+" : ""}${fmt(x.odo - prev.odo)} km)` : "");
+}
+$("kmVal").addEventListener("input", showFull);
+$("kmDate").addEventListener("change", showFull);
+
 $("kmSave").onclick = async () => {
   if (busy) return;
-  const date = $("kmDate").value, odo = parseInt($("kmVal").value, 10);
-  if (!date || isNaN(odo)) { $("kmMsg").textContent = "日付と距離を入力してください。"; return; }
-  const prev = S.km.filter(r => r.date < date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  const date = $("kmDate").value, x = expandOdo($("kmVal").value, date);
+  if (!date || !x) { $("kmMsg").textContent = "日付と距離を入力してください。"; return; }
+  if (x.err) { $("kmMsg").textContent = x.err; return; }
+  const odo = x.odo;
+  const prev = prevKm(date);
+  if (x.short && prev && odo - prev.odo > 500 && kmWarn !== odo) {
+    kmWarn = odo;
+    $("kmMsg").textContent = `${fmt(odo)}km(前回から ${fmt(odo - prev.odo)}km)として記録します。合っていれば、もう一度「記録する」を押してください。`;
+    return;
+  }
   if (prev && odo < prev.odo && kmWarn !== odo) {
     kmWarn = odo;
     $("kmMsg").textContent = `前回(${fmt(prev.odo)}km)より小さい値です。このままなら、もう一度「記録する」を押してください。`;
@@ -213,7 +244,7 @@ $("kmSave").onclick = async () => {
   S.km.push({ id, date, odo });
   save();
   $("kmMsg").textContent = prev ? `記録しました。前回から ${fmt(odo - prev.odo)} km 走行。` : "記録しました。";
-  $("kmVal").value = ""; $("oilKm").value = ""; $("tireKm").value = "";
+  $("kmVal").value = ""; $("oilKm").value = ""; $("tireKm").value = ""; $("kmFull").textContent = "";
   $("photoCam").value = ""; $("photoLib").value = ""; $("prev").style.display = "none"; $("readMsg").textContent = "";
   render();
 };
@@ -283,7 +314,7 @@ const onPhoto = async e => {
     msg.textContent = "メーターを読み取り中…";
     const r = await api("POST", "/api/read-meter", { image: dataUrl, date: $("kmDate").value });
     if (r && r.odometer != null) {
-      $("kmVal").value = r.odometer; kmWarn = null;
+      $("kmVal").value = r.odometer; kmWarn = null; showFull();
       msg.textContent = r.confidence === "low" ? "読み取りに自信がありません。写真と見比べて確認してください。" : "読み取り結果を確認して「記録する」を押してください。";
     } else msg.textContent = "数字を読み取れませんでした。手入力してください。";
   } catch (err) { msg.textContent = (err && err.message ? err.message : "読み取りに失敗しました。") + " 数字を手入力してください。"; }

@@ -129,3 +129,6 @@ html, body, button, input, select, textarea, label, a { touch-action: manipulati
 /* オイル・タイヤの「あと何km」を大きく */
 .st .rem{font-size:16px;color:var(--tx);margin-top:2px}
 .st .rem em{font-style:normal;font-size:24px;font-weight:700}
+
+/* 下3桁から直した6桁の距離 */
+.kmfull{font-size:15px;font-weight:600;color:var(--ac);margin-top:6px;min-height:22px}
