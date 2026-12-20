@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21g';
+  const APP_VERSION = '2026-12-21h';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -681,6 +681,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pickDefault(); });
   $('quick').addEventListener('submit', (e) => {
     e.preventDefault();
+    syncQDate(); // 0時を過ぎていたら今日の日付で記録する
     const data = quick.read(); if (!data) return;
     if (data.fee === undefined) delete data.fee;
     if (data.keihi === undefined) delete data.keihi;
@@ -713,12 +714,18 @@
     return same;
   }
   // 日付が変わったら（日をまたいで開きっぱなしのとき）今日に合わせる
+  // （開いたまま0時を過ぎたときも、記録する前・入力欄を押したとき・1分ごとに確かめる）
   let qToday = today();
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden || today() === qToday) return;
+  function syncQDate() {
+    if (today() === qToday) return;
     if ($('qDate').value === qToday) { $('qDate').value = today(); showQDate(); }
     qToday = today();
-  });
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncQDate(); });
+  window.addEventListener('pageshow', syncQDate);
+  window.addEventListener('focus', syncQDate);
+  $('quick').addEventListener('focusin', syncQDate);
+  setInterval(syncQDate, 60000);
 
   // 行をタップしたときの修正シート
   const editor = makeForm({ kind: $('kindSeg'), wallet: $('walletSeg'), date: $('fDate'), item: $('fItem'), chips: $('itemChips'), amount: $('fAmount'), hint: $('kindHint'), fee: $('fFee'), feeBox: $('fFeeBox'), keihi: $('fKeihi'), pend: $('fPend'), cat: $('fCat') }, { long: true });
