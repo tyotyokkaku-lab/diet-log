@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=99">
+  <link rel="stylesheet" href="style.css?v=100">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -309,6 +309,8 @@
 
 
   <!-- 下にいつも出す：最新の行・入力欄・タブ -->
+  <div id="qCatBg" class="qCatBg" hidden></div>
+  <div id="qCatMenu" class="qCatMenu" hidden></div>
   <div id="dock" class="dock">
     <div class="latestWrap"><table class="sheet latest"><tbody id="latest"></tbody></table></div>
     <form id="quick" class="quick" autocomplete="off">
@@ -329,7 +331,7 @@
         <button type="button" class="pendBtn" id="qPend">未</button>
       </div>
       <div class="chips line" id="qChips"></div>
-      <div class="chips line qCats" id="qCats" hidden></div>
+      <div class="qCats" id="qCats" hidden></div>
       <div class="feeBox" id="qFeeBox" hidden>
         <span>手数料</span>
         <button type="button" data-fee="0">なし</button>
@@ -364,6 +366,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=99"></script>
+  <script src="app.js?v=100"></script>
 </body>
 </html>
