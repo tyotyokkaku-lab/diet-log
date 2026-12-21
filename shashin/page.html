@@ -539,7 +539,7 @@ $("jumpSel").addEventListener("change", (e) => {
   window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 60, behavior: "smooth" });
   const sp = t.querySelector("span"); sp.classList.remove("flash"); void sp.offsetWidth; sp.classList.add("flash");
 });
-$("tabChat").onclick = () => setTab("chat", true);
+$("tabChat").onclick = () => setTab("chat");
 $("tabGrid").onclick = () => setTab("grid");
 const hm = (t) => { const d = new Date(t); return d.getHours() + ":" + pad(d.getMinutes()); };
 function renderChat() {
