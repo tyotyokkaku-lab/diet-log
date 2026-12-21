@@ -169,7 +169,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
   <div class="vi" id="vImgBox"><span class="ld" id="vLoad">読み込み中…</span><img id="vImg" alt=""></div>
   <div class="vb">
     <input id="vMemo" type="text" placeholder="メモ（例：回収前・残なし）" maxlength="200" enterkeyhint="done">
-    <div class="r"><button id="vDateBtn">日付</button><button id="vShare">保存・共有</button><button class="del" id="vDel">削除</button></div>
+    <div class="r"><button id="vDateBtn">日付</button><button id="vShare">保存</button><button class="del" id="vDel">削除</button></div>
   </div>
 </div>
 
@@ -878,7 +878,7 @@ async function deletePhoto(p) {
 function photoMenu(p, chat) {
   sheet((sh, done) => {
     sh.append(el("h2", null, "写真（" + dayLabel(ymd(new Date(p.at))) + "）"));
-    const mn = el("div", "menu"), op = el("button", null, "開く"), dt = el("button", null, "日付を変える"), sv = el("button", null, "保存・共有"), dl = el("button", "del", "削除");
+    const mn = el("div", "menu"), op = el("button", null, "開く"), dt = el("button", null, "日付を変える"), sv = el("button", null, "保存"), dl = el("button", "del", "削除");
     op.onclick = () => { done(); openViewer(p.id, chat); };
     dt.onclick = () => { done(); changePhotoDate(p); };
     sv.onclick = () => { done(); sharePhoto(p); };
