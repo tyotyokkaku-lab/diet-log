@@ -92,6 +92,8 @@ export default {
     // ciphertext (name/text NULL, plain=0); the app converts them once and sends them back plain.
     const str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+    // Post time chosen in the app (the user can post for an earlier day). Falls back to now.
+    const atOk = (v) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 946684800000 && n < Date.now() + 3 * 864e5 ? n : null; };
     if (api[0] === "pending" && req.method === "GET") {
       const r = await db.batch([
         db.prepare("SELECT COUNT(*) AS n FROM clients WHERE name IS NULL"),
@@ -138,13 +140,13 @@ export default {
         if (!thumb || !full) return json({ error: "bad" }, 400);
         if (!(await db.prepare("SELECT 1 AS x FROM clients WHERE id=?").bind(b.cid).first("x"))) return json({ error: "noclient" }, 404);
         await db.prepare("INSERT INTO photos (id,cid,meta,thumb,full,at,date,memo,w,h,plain) VALUES (?,?,'',?,?,?,?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET meta='',thumb=excluded.thumb,full=excluded.full,date=excluded.date,memo=excluded.memo,w=excluded.w,h=excluded.h,plain=1")
-          .bind(id, b.cid, thumb, full, Date.now(), b.date, str(b.memo, 500), Math.floor(Number(b.w)) || 0, Math.floor(Number(b.h)) || 0).run();
+          .bind(id, b.cid, thumb, full, atOk(b.at) || Date.now(), b.date, str(b.memo, 500), Math.floor(Number(b.w)) || 0, Math.floor(Number(b.h)) || 0).run();
         return json({ ok: true });
       }
       if (api.length === 2 && req.method === "PATCH") {
         const b = await req.json().catch(() => null);
         if (!b || !DATE_RE.test(b.date || "")) return json({ error: "bad" }, 400);
-        await db.prepare("UPDATE photos SET date=?,memo=? WHERE id=? AND plain=1").bind(b.date, str(b.memo, 500), id).run();
+        await db.prepare("UPDATE photos SET date=?,memo=?,at=COALESCE(?,at) WHERE id=? AND plain=1").bind(b.date, str(b.memo, 500), atOk(b.at), id).run();
         return json({ ok: true });
       }
       if (api.length === 2 && req.method === "DELETE") {
@@ -170,7 +172,7 @@ export default {
         const text = str(b && b.text, 5000).trim();
         if (!text || !ID_RE.test(b.cid || "")) return json({ error: "bad" }, 400);
         if (!(await db.prepare("SELECT 1 AS x FROM clients WHERE id=?").bind(b.cid).first("x"))) return json({ error: "noclient" }, 404);
-        await db.prepare("INSERT INTO msgs (id,cid,data,text,at) VALUES (?,?,'',?,?) ON CONFLICT(id) DO UPDATE SET text=excluded.text, data=''").bind(id, b.cid, text, Date.now()).run();
+        await db.prepare("INSERT INTO msgs (id,cid,data,text,at) VALUES (?,?,'',?,?) ON CONFLICT(id) DO UPDATE SET text=excluded.text, data='', at=COALESCE(?,at)").bind(id, b.cid, text, atOk(b.at) || Date.now(), atOk(b.at)).run();
         return json({ ok: true });
       }
       if (req.method === "DELETE") {
