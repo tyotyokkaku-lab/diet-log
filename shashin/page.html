@@ -120,7 +120,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 <section id="vLock" class="lock" hidden>
   <h1>取引先フォト</h1>
   <p id="lockLead">パスワードを入れて開いてください。</p>
-  <div id="setupWarn" class="warn" hidden>はじめにパスワードを決めます。写真と取引先名はこの端末の中でこのパスワードの鍵で暗号化してから送るので、サーバーにも中身は見えません。<b>パスワードを忘れると誰にも（作った人にも）元に戻せません。</b>12文字以上の、ほかで使っていないものにしてください。</div>
+  <div id="setupWarn" class="warn" hidden>はじめにパスワードを決めます。このURLとパスワードの両方がないと開けません。12文字以上の、ほかで使っていないものにしてください。</div>
   <label class="fld"><span>パスワード</span><input id="pw1" type="password" autocomplete="current-password" enterkeyhint="go"></label>
   <label class="fld" id="pw2wrap" hidden><span>もう一度</span><input id="pw2" type="password" autocomplete="new-password" enterkeyhint="go"></label>
   <label class="chk"><input id="remember" type="checkbox" checked><span>この端末ではパスワードを省略する（鍵は取り出せない形でこの端末にだけ保存。あとで設定から消せます）</span></label>
@@ -212,21 +212,27 @@ async function cget(k) { try { const db = await idb(); return await new Promise(
 async function cput(k, v) { try { const db = await idb(); await new Promise((res) => { const t = db.transaction("c", "readwrite"); t.objectStore("c").put(v, k); t.oncomplete = res; t.onerror = res; t.onabort = res; }); } catch {} }
 async function cdel(...ks) { try { const db = await idb(); await new Promise((res) => { const t = db.transaction("c", "readwrite"); for (const k of ks) t.objectStore("c").delete(k); t.oncomplete = res; t.onerror = res; }); } catch {} }
 const FULL_KEEP = 400;
-async function noteFull(id) {
-  const idx = (await cget("idx:full")) || []; const i = idx.indexOf(id); if (i >= 0) idx.splice(i, 1); idx.push(id);
+async function noteFull(k) {
+  const idx = ((await cget("idx:full")) || []).map(x => x.includes(":") ? x : "f:" + x);
+  const i = idx.indexOf(k); if (i >= 0) idx.splice(i, 1); idx.push(k);
   const drop = idx.length > FULL_KEEP ? idx.splice(0, idx.length - FULL_KEEP) : [];
-  await cput("idx:full", idx); if (drop.length) await cdel(...drop.map(x => "f:" + x));
+  await cput("idx:full", idx); if (drop.length) await cdel(...drop);
 }
 const inflight = new Map();
-function getEnc(kind, id) {
-  const k = kind[0] + ":" + id; if (inflight.has(k)) return inflight.get(k);
+// Returns the JPEG bytes. Photos saved before encryption was dropped come back encrypted and are opened here.
+function getImg(kind, p) {
+  const k = (p.plain ? "p" : "") + kind[0] + ":" + p.id; if (inflight.has(k)) return inflight.get(k);
   const pr = (async () => {
-    let enc = await cget(k);
-    if (!enc) { enc = await api("photos/" + id + "/" + kind, { raw: true }); await cput(k, enc); if (kind === "full") noteFull(id); }
-    return enc;
+    let b = await cget(k);
+    if (!b) { b = await api("photos/" + p.id + "/" + kind, { raw: true }); await cput(k, b); if (kind === "full") noteFull(k); }
+    return p.plain ? b : await open_(S.dek, b, kind[0] + ":" + p.id);
   })().finally(() => inflight.delete(k));
   inflight.set(k, pr); return pr;
 }
+const decClient = async (r) => ({ id: r.id, n: r.n, m: r.m || 0, last: r.last || r.at, ...(r.name != null ? { name: r.name } : await openJ(r.data, "c:" + r.id)) });
+const decPhoto = async (r) => r.plain ? { id: r.id, at: r.at, date: r.date, memo: r.memo || "", w: r.w, h: r.h, plain: true } : { id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)), plain: false };
+const decMsg = async (r) => r.text != null ? { id: r.id, at: r.at, text: r.text } : { id: r.id, at: r.at, ...(await openJ(r.data, "x:" + r.id)) };
+
 async function memGet() { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction("k").objectStore("k").get("main"); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
 async function memSet(v) { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction("k", "readwrite"); v ? t.objectStore("k").put(v, "main") : t.objectStore("k").delete("main"); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 
@@ -249,7 +255,7 @@ function sheet(build) {
   const sh = $("sheet"); sh.replaceChildren(); $("ov").hidden = false;
   return new Promise((res) => { const done = (v) => { $("ov").hidden = true; sh.replaceChildren(); res(v); }; build(sh, done); });
 }
-$("ov").addEventListener("click", (e) => { if (e.target === $("ov")) { $("ov").hidden = true; $("sheet").replaceChildren(); } });
+$("ov").addEventListener("click", (e) => { if (e.target === $("ov") && !migrating) { $("ov").hidden = true; $("sheet").replaceChildren(); } });
 function ask(title, value, okText, note) {
   return sheet((sh, done) => {
     sh.append(el("h2", null, title));
@@ -332,14 +338,45 @@ document.addEventListener("visibilitychange", () => {
   else if (S.dek && !S.remembered && Date.now() - hiddenAt > 180000) lockNow(false);
 });
 
+// ---- one-time conversion of data saved while encryption was on ----
+let migrating = false, migrateTried = false;
+async function migrate() {
+  if (migrating || migrateTried || !S.dek) return;
+  let pend; try { pend = await api("pending"); } catch { return; }
+  const total = pend.clients + pend.photos + pend.msgs; if (!total) return;
+  migrating = true; migrateTried = true;
+  const sh = $("sheet"); $("ov").hidden = false; sh.replaceChildren(el("h2", null, "暗号化を外しています"));
+  const pg = el("p", "note"); sh.append(pg, el("p", "note", "終わるまでこの画面を閉じないでください。"));
+  let done = 0, failed = 0; const tick = () => { pg.textContent = done + " / " + total + (failed ? "（失敗 " + failed + "）" : ""); }; tick();
+  const step = async (f) => { try { await f(); done++; } catch (e) { failed++; if (e.status === 401) throw e; } tick(); };
+  try {
+    for (const r of await api("clients")) {
+      if (r.name == null) await step(async () => { const c = await decClient(r); await api("clients/" + r.id, { method: "PUT", body: { name: c.name } }); });
+      const q = "?cid=" + encodeURIComponent(r.id);
+      const [ps, ms] = await Promise.all([api("photos" + q), api("msgs" + q)]);
+      for (const x of ms) if (x.text == null) await step(async () => { const d = await decMsg(x); await api("msgs/" + x.id, { method: "PUT", body: { cid: r.id, text: d.text } }); });
+      for (const x of ps) if (!x.plain) await step(async () => {
+        const p = await decPhoto(x), th = await getImg("thumb", p), fu = await getImg("full", p);
+        await api("photos/" + p.id, { method: "PUT", body: { cid: r.id, date: p.date, memo: p.memo || "", w: p.w, h: p.h, thumb: toB64(th), full: toB64(fu) } });
+        await cput("pt:" + p.id, th); await cput("pf:" + p.id, fu); await cdel("t:" + p.id, "f:" + p.id);
+      });
+    }
+  } catch {}
+  migrating = false; $("ov").hidden = true; sh.replaceChildren();
+  toast(failed ? "外せなかったものが " + failed + " 件あります。開き直すともう一度試します" : "暗号化を外しました");
+  if (!failed && S.dek) { if (!$("vHome").hidden) goHome(); else if (cur) openClient(cur.id, true); }
+  else migrateTried = false;
+}
+
 // ---- home ----
 async function goHome() {
   show("vHome"); history.replaceState({ v: "home" }, "");
-  const dec = (rows) => Promise.all(rows.map(async (r) => ({ id: r.id, n: r.n, m: r.m || 0, last: r.last || r.at, ...(await openJ(r.data, "c:" + r.id)) })));
+  const dec = (rows) => Promise.all(rows.map(decClient));
   const cached = await cget("l:clients"); let shown = "";
   if (cached) { try { clients = await dec(cached); renderHome(); shown = JSON.stringify(cached); } catch {} }
   try {
     const rows = await api("clients");
+    setTimeout(migrate, 0);
     if (JSON.stringify(rows) === shown) return;
     cput("l:clients", rows); clients = await dec(rows);
   } catch (e) { if (e.status !== 401 && !shown) toast("読み込めませんでした"); return; }
@@ -358,7 +395,7 @@ $("q").addEventListener("input", renderHome);
 $("addClient").onclick = async () => {
   const name = await ask("取引先を追加", "", "追加", "例：航空集配サービス様"); if (!name) return;
   const id = rid();
-  try { await api("clients/" + id, { method: "PUT", body: { data: await sealJ({ name }, "c:" + id) } }); }
+  try { await api("clients/" + id, { method: "PUT", body: { name } }); }
   catch { toast("追加できませんでした"); return; }
   clients.push({ id, name, n: 0, m: 0, last: Date.now() }); renderHome(); openClient(id);
 };
@@ -371,7 +408,7 @@ $("setBtn").onclick = () => sheet((sh, done) => {
   fg.onclick = async () => { if (S.remembered) { await memSet(null); S.remembered = false; toast("次からパスワードが必要です"); } else { await memSet({ dek: S.dek, token: S.token }); S.remembered = true; toast("この端末ではパスワードを省略します"); } done(); };
   const lk = el("button", null, "🔒 ロックする"); lk.onclick = () => { done(); lockNow(false); };
   m.append(pw, fg, lk); sh.append(m);
-  sh.append(el("p", "note", "写真・取引先名・メモはこの端末で暗号化してからサーバーに送っています（AES-256）。鍵はパスワードからこの端末の中だけで作るので、サーバーや管理者を含めて誰も中身を見られません。写真の位置情報（GPS）は送る前に消しています。パスワードを忘れると元に戻せません。"));
+  sh.append(el("p", "note", "開けるのはこの秘密のURLとパスワードの両方を持っている人だけです。パスワードはサーバーに送らず、この端末で計算した合図だけを送っています。写真やチャットは暗号化せずにサーバー（Cloudflare）に保存しています。写真の位置情報（GPS）は送る前に消しています。"));
   const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
 });
 function changePassword() {
@@ -414,8 +451,8 @@ async function openClient(id, noPush) {
   openFind(false); show("vClient"); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
   const client = cur, ck = "l:" + id;
   const apply = async (d) => {
-    const p = await Promise.all(d.p.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)) })));
-    const m = await Promise.all(d.m.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.data, "x:" + r.id)) })));
+    const p = await Promise.all(d.p.map(decPhoto));
+    const m = await Promise.all(d.m.map(decMsg));
     if (cur !== client || $("vClient").hidden) return false;
     photos = p; msgs = m; sortPhotos(); renderPhotos(); return true;
   };
@@ -469,6 +506,7 @@ function renderChat() {
     else {
       const p = it.p, b = el("button", "pb"); b.dataset.id = p.id; const im = el("img"); im.alt = "";
       im.style.aspectRatio = p.w && p.h ? (p.w + "/" + p.h) : "4/3"; b.append(im);
+      if (!(p.w && p.h)) im.onload = () => { if (im.naturalWidth) im.style.aspectRatio = im.naturalWidth + "/" + im.naturalHeight; };
       if (p.memo) b.append(el("span", "pm", p.memo));
       b.onclick = () => openViewer(photos.findIndex(x => x.id === p.id)); w.append(b);
       if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
@@ -549,7 +587,7 @@ function editMsg(m) {
     c.onclick = () => done();
     o.onclick = async () => {
       const v = t.value.trim(); if (!v) return; done(); if (v === m.text) return;
-      try { await api("msgs/" + m.id, { method: "PUT", body: { cid: cur.id, data: await sealJ({ text: v }, "x:" + m.id) } }); m.text = v; renderChat(); fillJump(); }
+      try { await api("msgs/" + m.id, { method: "PUT", body: { cid: cur.id, text: v } }); m.text = v; renderChat(); fillJump(); }
       catch { toast("保存できませんでした"); }
     };
     row.append(c, o); sh.append(row); setTimeout(() => t.focus(), 50);
@@ -563,7 +601,7 @@ $("send").onclick = async () => {
   const text = msgBox.value.trim(); if (!text || !cur) return;
   const client = cur, id = rid(); $("send").disabled = true;
   try {
-    await api("msgs/" + id, { method: "PUT", body: { cid: client.id, data: await sealJ({ text }, "x:" + id) } });
+    await api("msgs/" + id, { method: "PUT", body: { cid: client.id, text } });
     if (cur === client) { msgs.push({ id, at: Date.now(), text }); msgBox.value = ""; fitMsg(); renderChat(); setTab("chat", true); }
     client.m = (client.m || 0) + 1; client.last = Date.now();
   } catch (e) { if (e.status !== 401) toast("送れませんでした"); $("send").disabled = !msgBox.value.trim(); }
@@ -597,8 +635,9 @@ async function pumpThumbs() {
     const b = thumbQ.shift(); const id = b.dataset.id; thumbRunning++;
     (async () => {
       try {
-        if (!thumbs.has(id)) { const enc = await getEnc("thumb", id); const raw = await open_(S.dek, enc, "t:" + id); thumbs.set(id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); }
-        for (const im of document.querySelectorAll('[data-id="' + id + '"] img')) im.src = thumbs.get(id);
+        const p = photos.find(x => x.id === id);
+        if (!thumbs.has(id) && p) { const raw = await getImg("thumb", p); thumbs.set(id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); }
+        if (thumbs.has(id)) for (const im of document.querySelectorAll('[data-id="' + id + '"] img')) im.src = thumbs.get(id);
       } catch {} finally { thumbRunning--; pumpThumbs(); }
     })();
   }
@@ -616,7 +655,7 @@ $("editClient").onclick = () => sheet((sh, done) => {
   const m = el("div", "menu"), rn = el("button", null, "名前を変える"), dl = el("button", "del", "この取引先を削除");
   rn.onclick = async () => {
     done(); const name = await ask("名前を変える", cur.name, "保存"); if (!name || name === cur.name) return;
-    try { await api("clients/" + cur.id, { method: "PUT", body: { data: await sealJ({ name }, "c:" + cur.id) } }); cur.name = name; $("cName").textContent = name; }
+    try { await api("clients/" + cur.id, { method: "PUT", body: { name } }); cur.name = name; $("cName").textContent = name; }
     catch { toast("保存できませんでした"); }
   };
   dl.onclick = async () => {
@@ -654,16 +693,15 @@ $("file").addEventListener("change", async (e) => {
       let full = await jpeg(img, 1800, 0.8);
       if (full.length > 1000000) full = await jpeg(img, 1600, 0.7);
       const thumb = await jpeg(img, 400, 0.7);
+      const W = img.width, H = img.height;
       if (img.close) img.close();
       const id = rid();
-      const meta = { date: ymd(new Date(files[i].lastModified || Date.now())), memo: "", w: img.width, h: img.height };
+      const meta = { date: ymd(new Date(files[i].lastModified || Date.now())), memo: "", w: W, h: H };
       if (meta.date > ymd(new Date())) meta.date = ymd(new Date());
-      const encT = await seal(S.dek, thumb, "t:" + id), encF = await seal(S.dek, full, "f:" + id);
-      const body = { cid: client.id, meta: await sealJ(meta, "m:" + id), thumb: toB64(encT), full: toB64(encF) };
-      await api("photos/" + id, { method: "PUT", body });
-      await cput("t:" + id, encT); await cput("f:" + id, encF); noteFull(id);
+      await api("photos/" + id, { method: "PUT", body: { cid: client.id, ...meta, thumb: toB64(thumb), full: toB64(full) } });
+      await cput("pt:" + id, thumb); await cput("pf:" + id, full); noteFull("pf:" + id);
       thumbs.set(id, URL.createObjectURL(new Blob([thumb], { type: "image/jpeg" })));
-      if (cur === client) { photos.push({ id, at: Date.now(), ...meta }); sortPhotos(); renderPhotos(); if (tab === "chat") setTab("chat", true); }
+      if (cur === client) { photos.push({ id, at: Date.now(), ...meta, plain: true }); sortPhotos(); renderPhotos(); if (tab === "chat") setTab("chat", true); }
       client.n++; client.last = Date.now(); ok++;
     } catch (err) { if (err.status === 401) break; toast((i + 1) + "枚目を送れませんでした"); }
   }
@@ -688,18 +726,17 @@ async function showPhoto() {
   if (!$("vImg").src) $("vImg").removeAttribute("src");
   const lt = setTimeout(() => { if (t === vToken) $("vLoad").hidden = false; }, 250);
   try {
-    const enc = await getEnc("full", p.id);
-    const raw = await open_(S.dek, enc, "f:" + p.id);
+    const raw = await getImg("full", p);
     if (t !== vToken) return;
     if (vUrl) URL.revokeObjectURL(vUrl);
     vUrl = URL.createObjectURL(new Blob([raw], { type: "image/jpeg" })); $("vImg").src = vUrl; $("vLoad").hidden = true;
     // Fetch the neighbours in the background so swiping is instant.
-    for (const n of [vIdx + 1, vIdx - 1]) if (photos[n]) getEnc("full", photos[n].id).catch(() => {});
+    for (const n of [vIdx + 1, vIdx - 1]) if (photos[n]) getImg("full", photos[n]).catch(() => {});
   } catch { if (t === vToken) { $("vLoad").textContent = "読み込めませんでした"; $("vLoad").hidden = false; } }
   finally { clearTimeout(lt); }
 }
 $("vClose").onclick = () => closeViewer();
-async function saveMeta(p) { await api("photos/" + p.id, { method: "PATCH", body: { meta: await sealJ({ date: p.date, memo: p.memo || "", w: p.w, h: p.h }, "m:" + p.id) } }); }
+async function saveMeta(p) { await api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "" } }); }
 async function saveMemo() {
   const p = photos[vIdx]; if (!p) return; const v = $("vMemo").value.trim();
   if (v === (p.memo || "")) return; p.memo = v;
@@ -728,7 +765,7 @@ $("vDel").onclick = async () => {
   const p = photos[vIdx]; if (!p) return;
   if (!(await confirmDel("この写真を削除", "元に戻せません。"))) return;
   try {
-    await api("photos/" + p.id, { method: "DELETE" }); cdel("t:" + p.id, "f:" + p.id);
+    await api("photos/" + p.id, { method: "DELETE" }); cdel("t:" + p.id, "f:" + p.id, "pt:" + p.id, "pf:" + p.id);
     photos.splice(vIdx, 1); if (cur) cur.n = Math.max(0, cur.n - 1);
     if (thumbs.has(p.id)) { URL.revokeObjectURL(thumbs.get(p.id)); thumbs.delete(p.id); }
     renderPhotos();
