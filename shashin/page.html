@@ -823,7 +823,7 @@ const chatOrder = () => [...photos].sort((a, b) => a.at - b.at);
 function openViewer(id, chat) { vChat = chat; vList = chat ? chatOrder() : photos; vIdx = vList.findIndex(x => x.id === id); $("viewer").hidden = false; history.pushState({ v: "viewer" }, ""); showPhoto(); }
 function closeViewer(fromPop) {
   if ($("viewer").hidden) return;
-  saveMemo(); $("viewer").hidden = true; $("vImg").removeAttribute("src");
+  saveMemo(); if (window.resetZoom) resetZoom(); $("viewer").hidden = true; $("vImg").removeAttribute("src");
   if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = null; }
   if (!fromPop) history.back();
 }
@@ -831,7 +831,7 @@ async function showPhoto() {
   const p = vList[vIdx]; if (!p) return closeViewer();
   const t = ++vToken;
   $("vDate").textContent = dayLabel(p.date); $("vPos").textContent = (vIdx + 1) + "/" + vList.length; $("vMemo").value = p.memo || "";
-  $("vLoad").hidden = true; $("vLoad").textContent = "高画質を読み込み中…"; $("vImg").src = thumbs.get(p.id) || "";
+  if (window.resetZoom) resetZoom(); $("vLoad").hidden = true; $("vLoad").textContent = "高画質を読み込み中…"; $("vImg").src = thumbs.get(p.id) || "";
   if (!$("vImg").src) $("vImg").removeAttribute("src");
   const lt = setTimeout(() => { if (t === vToken) $("vLoad").hidden = false; }, 250);
   try {
@@ -999,23 +999,61 @@ $("vDel").onclick = async () => {
 };
 // swipe left/right to move, drag down or tap outside the photo to close
 (() => { let x0 = null, y0 = 0, mode = null; const b = $("vImgBox"), im = $("vImg"), vw = $("viewer");
+  // Zoom: two-finger pinch (up to 6x), one finger moves the zoomed photo, double tap zooms in or back out.
+  let z = 1, tx = 0, ty = 0, pz = null, pan = null;
+  const fit = () => { const bw = b.clientWidth, bh = b.clientHeight, nw = im.naturalWidth || bw, nh = im.naturalHeight || bh, s = Math.min(1, bw / nw, bh / nh); return { bw, bh, w: nw * s, h: nh * s }; };
+  const clamp = () => { const f = fit(), mx = Math.max(0, (f.w * z - f.bw) / 2), my = Math.max(0, (f.h * z - f.bh) / 2); tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty)); };
+  const apply = (anim) => { im.style.transition = anim ? "transform .2s" : ""; im.style.transform = z === 1 && !tx && !ty ? "" : "translate(" + tx + "px," + ty + "px) scale(" + z + ")"; };
+  window.resetZoom = () => { z = 1; tx = ty = 0; pz = pan = null; apply(false); };
+  const ctr = () => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const zoomAt = (nz, mx, my, z0, tx0, ty0, mx0, my0) => { const [cx, cy] = ctr(); z = nz; tx = mx - cx - (mx0 - cx - tx0) * z / z0; ty = my - cy - (my0 - cy - ty0) * z / z0; clamp(); };
   const reset = (anim) => { im.style.transition = anim ? "transform .2s" : ""; im.style.transform = ""; vw.style.background = ""; };
-  b.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; mode = null; im.style.transition = ""; } }, { passive: true });
+  b.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) {
+      x0 = null; mode = null; vw.style.background = "";
+      const [a, c] = e.touches; pz = { d: Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY) || 1, z, tx, ty, mx: (a.clientX + c.clientX) / 2, my: (a.clientY + c.clientY) / 2 };
+      im.style.transition = ""; return;
+    }
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (z > 1) { pan = { x: t.clientX, y: t.clientY, tx, ty, moved: false }; x0 = null; return; }
+    x0 = t.clientX; y0 = t.clientY; mode = null; im.style.transition = "";
+  }, { passive: true });
   b.addEventListener("touchmove", (e) => {
+    if (pz && e.touches.length === 2) {
+      e.preventDefault(); const [a, c] = e.touches, d = Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY);
+      zoomAt(Math.min(6, Math.max(1, pz.z * d / pz.d)), (a.clientX + c.clientX) / 2, (a.clientY + c.clientY) / 2, pz.z, pz.tx, pz.ty, pz.mx, pz.my); apply(false); return;
+    }
+    if (pan && e.touches.length === 1) {
+      e.preventDefault(); const t = e.touches[0]; if (Math.abs(t.clientX - pan.x) + Math.abs(t.clientY - pan.y) > 6) pan.moved = true;
+      tx = pan.tx + t.clientX - pan.x; ty = pan.ty + t.clientY - pan.y; clamp(); apply(false); return;
+    }
     if (x0 == null || e.touches.length !== 1) return; const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
     if (!mode && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) mode = dy > 0 && Math.abs(dy) > Math.abs(dx) ? "down" : "side";
     if (mode === "down") { const d = Math.max(0, dy); im.style.transform = "translateY(" + d + "px) scale(" + Math.max(.8, 1 - d / 1500) + ")"; vw.style.background = "rgba(0,0,0," + Math.max(.3, 1 - d / 400) + ")"; }
-  }, { passive: true });
-  b.addEventListener("touchend", (e) => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+  }, { passive: false });
+  b.addEventListener("touchend", (e) => {
+    if (pz) { if (e.touches.length < 2) { if (z < 1.05) { z = 1; tx = ty = 0; apply(true); } pz = null; if (e.touches.length === 1 && z > 1) { const t = e.touches[0]; pan = { x: t.clientX, y: t.clientY, tx, ty, moved: true }; } } return; }
+    if (pan) { if (!e.touches.length) { if (!pan.moved) { const t = e.changedTouches[0]; tapAt(t.clientX, t.clientY); } pan = null; } return; }
+    if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (!mode && Math.abs(dx) < 10 && Math.abs(dy) < 10) tapAt(t.clientX, t.clientY);
     if (mode === "down") { if (dy > 90) { reset(false); closeViewer(); } else reset(true); mode = null; return; }
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { const n = vIdx + (dx < 0 ? 1 : -1); if (n >= 0 && n < vList.length) { saveMemo(); vIdx = n; showPhoto(); } } mode = null; });
-  b.addEventListener("touchcancel", () => { x0 = null; mode = null; reset(true); });
-  // A tap on the black area around the photo closes it.
+  b.addEventListener("touchcancel", () => { x0 = null; mode = null; pz = pan = null; if (z === 1) reset(true); });
+  // Double tap on the photo: zoom in there, or back out.
+  let tapT = 0, dblAt = 0;
+  const tapAt = (x, y) => {
+    const now = Date.now();
+    if (now - tapT < 300) { tapT = 0; dblAt = now; if (z > 1) { z = 1; tx = ty = 0; } else zoomAt(2.5, x, y, 1, 0, 0, x, y); apply(true); }
+    else tapT = now;
+  };
+  // A tap on the black area around the photo closes it (not while zoomed in).
   b.addEventListener("click", (e) => {
+    if (z > 1) return;
     if (e.target === im) { const r = im.getBoundingClientRect(), nw = im.naturalWidth, nh = im.naturalHeight;
       if (nw && nh) { const sc = Math.min(r.width / nw, r.height / nh), w = nw * sc, h = nh * sc, l = r.left + (r.width - w) / 2, tp = r.top + (r.height - h) / 2;
         if (e.clientX >= l && e.clientX <= l + w && e.clientY >= tp && e.clientY <= tp + h) return; } else return; }
-    closeViewer();
+    const at = Date.now(); setTimeout(() => { if (dblAt < at - 400 && z === 1 && !$("viewer").hidden) closeViewer(); }, 320);
   });
 })();
 
