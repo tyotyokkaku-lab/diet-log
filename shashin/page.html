@@ -99,6 +99,11 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .send{flex:none;height:48px;border:0;border-radius:999px;padding:0 18px;background:var(--navy);color:#fff;font-weight:800}
 .send:disabled{background:#a9b4c0}
 .sheet textarea{min-height:120px;resize:vertical}
+.jump{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:5;display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:15px;font-weight:700;color:var(--navy);margin:10px 0 -48px;box-shadow:0 1px 5px rgba(0,0,0,.1)}
+.jump select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none}
+#photos{padding-top:42px}
+.flash{animation:flash 1.6s}
+@keyframes flash{0%,40%{background:var(--brown);color:#fff}100%{}}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
 </style></head><body>
 
@@ -123,6 +128,7 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 <section id="vClient" class="wrap" hidden>
   <div class="top"><button class="back" id="backBtn" aria-label="戻る">‹</button><h1 id="cName"></h1><button class="ib" id="editClient">編集</button></div>
   <div class="tabs"><button id="tabChat" class="on">チャット</button><button id="tabGrid">写真一覧</button></div>
+  <label class="jump" id="jump" hidden>🔍 日付<select id="jumpSel" aria-label="日付で探す"></select></label>
   <div id="chat"></div>
   <div id="photos" hidden></div>
   <div id="prog" class="prog" hidden></div>
@@ -374,10 +380,23 @@ async function openClient(id, noPush) {
 }
 function setTab(t, scroll) {
   padBar(); tab = t; $("tabChat").classList.toggle("on", t === "chat"); $("tabGrid").classList.toggle("on", t === "grid");
-  $("chat").hidden = t !== "chat"; $("photos").hidden = t !== "grid";
+  $("chat").hidden = t !== "chat"; $("photos").hidden = t !== "grid"; fillJump();
   if (t === "chat" && scroll) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
   else if (t === "grid") window.scrollTo(0, 0);
 }
+function fillJump() {
+  const box = tab === "chat" ? $("chat") : $("photos"), sel = $("jumpSel");
+  const days = [...box.querySelectorAll("[data-day]")].map(e => e.dataset.day).filter((d, i, a) => a.indexOf(d) === i).sort().reverse();
+  $("jump").hidden = !days.length; sel.replaceChildren();
+  const o0 = el("option", null, "日付を選ぶ"); o0.value = ""; o0.disabled = true; o0.selected = true; sel.append(o0);
+  for (const d of days) { const o = el("option", null, dayLabel(d)); o.value = d; sel.append(o); }
+}
+$("jumpSel").addEventListener("change", (e) => {
+  const d = e.target.value; e.target.value = ""; if (!d) return;
+  const box = tab === "chat" ? $("chat") : $("photos"), t = box.querySelector('[data-day="' + d + '"]'); if (!t) return;
+  window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 60, behavior: "smooth" });
+  const sp = t.querySelector("span"); sp.classList.remove("flash"); void sp.offsetWidth; sp.classList.add("flash");
+});
 $("tabChat").onclick = () => setTab("chat", true);
 $("tabGrid").onclick = () => setTab("grid");
 const hm = (t) => { const d = new Date(t); return d.getHours() + ":" + pad(d.getMinutes()); };
@@ -388,7 +407,7 @@ function renderChat() {
   let day = null;
   for (const it of items) {
     const d = ymd(new Date(it.t));
-    if (d !== day) { day = d; const sp = el("div", "sep"); sp.append(el("span", null, dayLabel(d))); box.append(sp); }
+    if (d !== day) { day = d; const sp = el("div", "sep"); sp.dataset.day = d; sp.append(el("span", null, dayLabel(d))); box.append(sp); }
     const w = el("div", "it");
     if (it.k === "m") { const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); w.append(b); }
     else {
@@ -409,7 +428,7 @@ function msgMenu(m) {
     ed.onclick = () => { done(); editMsg(m); };
     dl.onclick = async () => {
       done(); if (!(await confirmDel("このメッセージを削除", "元に戻せません。"))) return;
-      try { await api("msgs/" + m.id, { method: "DELETE" }); msgs = msgs.filter(x => x !== m); if (cur) cur.m = Math.max(0, (cur.m || 0) - 1); renderChat(); }
+      try { await api("msgs/" + m.id, { method: "DELETE" }); msgs = msgs.filter(x => x !== m); if (cur) cur.m = Math.max(0, (cur.m || 0) - 1); renderChat(); fillJump(); }
       catch { toast("削除できませんでした"); }
     };
     mn.append(cp, ed, dl); sh.append(mn);
@@ -424,7 +443,7 @@ function editMsg(m) {
     c.onclick = () => done();
     o.onclick = async () => {
       const v = t.value.trim(); if (!v) return; done(); if (v === m.text) return;
-      try { await api("msgs/" + m.id, { method: "PUT", body: { cid: cur.id, data: await sealJ({ text: v }, "x:" + m.id) } }); m.text = v; renderChat(); }
+      try { await api("msgs/" + m.id, { method: "PUT", body: { cid: cur.id, data: await sealJ({ text: v }, "x:" + m.id) } }); m.text = v; renderChat(); fillJump(); }
       catch { toast("保存できませんでした"); }
     };
     row.append(c, o); sh.append(row); setTimeout(() => t.focus(), 50);
@@ -454,10 +473,11 @@ function renderPhotos() {
   if (thumbObs) thumbObs.disconnect();
   thumbObs = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }, { rootMargin: "300px" });
   renderChat();
+  setTimeout(fillJump);
   if (!photos.length) { box.append(el("div", "empty", "まだ写真がありません。下の 📷 から撮るか選んでください。")); return; }
   let day = null, grid = null;
   photos.forEach((p, i) => {
-    if (p.date !== day) { day = p.date; box.append(el("div", "day", dayLabel(day))); grid = el("div", "grid"); box.append(grid); }
+    if (p.date !== day) { day = p.date; const h = el("div", "day"); h.dataset.day = day; h.append(el("span", null, dayLabel(day))); box.append(h); grid = el("div", "grid"); box.append(grid); }
     const b = el("button", "th"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
     if (p.memo) b.append(el("span", "mm", p.memo));
     b.onclick = () => openViewer(i); grid.append(b);
