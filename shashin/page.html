@@ -918,15 +918,13 @@ function swapPhoto(p, grp) {
 }
 // Photo tile: hold, then move the finger to drag it to a new place in its group; hold and let go without moving to open the menu.
 function dragTile(b, menu, chat) {
-  let t = null, x0 = 0, y0 = 0, lifted = false, dragging = false, eat = false, gx = 0, gy = 0, box = null, start = null, auto = 0, fx = 0, fy = 0;
+  // The dragged tile never moves in the DOM (iPhone stops sending touch events to a moved node); only CSS order changes.
+  let t = null, x0 = 0, y0 = 0, lifted = false, dragging = false, eat = false, gx = 0, gy = 0, box = null, ord = [], start = "", auto = 0, fx = 0, fy = 0;
   const sc = SC();
   const place = () => { b.style.transform = ""; const r = b.getBoundingClientRect(); b.style.transform = "translate(" + (fx - gx - r.left) + "px," + (fy - gy - r.top) + "px) scale(1.05)"; };
   const reorder = () => {
-    const o = document.elementFromPoint(fx, fy), s = o && o.closest(".pt,.th");
-    if (s && s !== b && s.parentNode === box) {
-      const kids = [...box.children], i = kids.indexOf(b), j = kids.indexOf(s);
-      box.insertBefore(b, i < j ? s.nextSibling : s);
-    }
+    const o = document.elementFromPoint(fx, fy), s = o && o.closest && o.closest(".pt,.th"), j = s ? ord.indexOf(s) : -1;
+    if (j >= 0 && s !== b) { ord.splice(ord.indexOf(b), 1); ord.splice(j, 0, b); ord.forEach((x, i) => x.style.order = i); }
     place();
   };
   const tick = () => {
@@ -935,12 +933,22 @@ function dragTile(b, menu, chat) {
     if (d) { sc.scrollTop += d; reorder(); }
     auto = requestAnimationFrame(tick);
   };
+  const onMove = (e) => {
+    const q = e.touches[0]; if (!q || !lifted) return;
+    if (e.cancelable) e.preventDefault(); fx = q.clientX; fy = q.clientY;
+    if (!dragging && (Math.abs(fx - x0) > 8 || Math.abs(fy - y0) > 8) && ord.length > 1) {
+      dragging = true; box.classList.add("dragging"); auto = requestAnimationFrame(tick);
+    }
+    if (dragging) reorder(); else place();
+  };
+  const onEnd = (e) => { if (e && e.cancelable) e.preventDefault(); end(); };
+  const unhook = () => { document.removeEventListener("touchmove", onMove, { passive: false }); document.removeEventListener("touchend", onEnd); document.removeEventListener("touchcancel", onEnd); };
   const end = async () => {
     clearTimeout(t); t = null; if (!lifted) return;
-    lifted = false; b.classList.remove("lift"); b.style.transform = ""; if (box) box.classList.remove("dragging"); cancelAnimationFrame(auto);
+    unhook(); lifted = false; b.classList.remove("lift"); b.style.transform = ""; if (box) box.classList.remove("dragging"); cancelAnimationFrame(auto);
     if (!dragging) { menu(); return; }
     dragging = false;
-    const ids = [...box.children].map(x => x.dataset.id).filter(Boolean);
+    const ids = ord.map(x => x.dataset.id);
     if (ids.join() === start) return;
     const list = ids.map(id => photos.find(p => p.id === id)).filter(Boolean);
     const ats = list.map(p => p.at).sort((a, c) => chat ? a - c : c - a);
@@ -949,6 +957,7 @@ function dragTile(b, menu, chat) {
     try {
       await Promise.all(ch.map(([p, a]) => api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "", at: a } })));
       for (const [p, a] of ch) p.at = a;
+      if (cur) cdel("l:" + cur.id);
     } catch (e) { if (e.status !== 401) toast("並べ替えられませんでした"); }
     const keep = sc.scrollTop; sortPhotos(); renderPhotos(); setTab(tab); sc.scrollTop = keep;
   };
@@ -956,23 +965,15 @@ function dragTile(b, menu, chat) {
     if (e.touches.length !== 1) { clearTimeout(t); t = null; return; }
     eat = false; x0 = fx = e.touches[0].clientX; y0 = fy = e.touches[0].clientY; clearTimeout(t);
     t = setTimeout(() => {
-      t = null; lifted = true; eat = true; box = b.parentNode;
+      t = null; lifted = true; eat = true; box = b.parentNode; ord = [...box.children].filter(x => x.dataset.id); start = ord.map(x => x.dataset.id).join();
       const r = b.getBoundingClientRect(); gx = x0 - r.left; gy = y0 - r.top;
       b.classList.add("lift"); place(); if (navigator.vibrate) navigator.vibrate(15);
+      document.addEventListener("touchmove", onMove, { passive: false }); document.addEventListener("touchend", onEnd); document.addEventListener("touchcancel", onEnd);
     }, 450);
   }, { passive: true });
-  b.addEventListener("touchmove", (e) => {
-    const q = e.touches[0]; if (!q) return;
-    if (!lifted) { if (t && (Math.abs(q.clientX - x0) > 10 || Math.abs(q.clientY - y0) > 10)) { clearTimeout(t); t = null; } return; }
-    e.preventDefault(); fx = q.clientX; fy = q.clientY;
-    if (!dragging && (Math.abs(fx - x0) > 8 || Math.abs(fy - y0) > 8)) {
-      if (box.querySelectorAll(".pt,.th").length < 2) return;
-      dragging = true; start = [...box.children].map(x => x.dataset.id).filter(Boolean).join(); box.classList.add("dragging"); auto = requestAnimationFrame(tick);
-    }
-    if (dragging) reorder(); else place();
-  }, { passive: false });
-  b.addEventListener("touchend", (e) => { if (lifted) e.preventDefault(); end(); });
-  b.addEventListener("touchcancel", () => { if (!dragging) { clearTimeout(t); t = null; if (lifted) { lifted = false; b.classList.remove("lift"); b.style.transform = ""; } return; } end(); });
+  b.addEventListener("touchmove", (e) => { const q = e.touches[0]; if (!lifted && t && q && (Math.abs(q.clientX - x0) > 10 || Math.abs(q.clientY - y0) > 10)) { clearTimeout(t); t = null; } }, { passive: true });
+  b.addEventListener("touchend", () => { if (!lifted) { clearTimeout(t); t = null; } });
+  b.addEventListener("touchcancel", () => { if (!lifted) { clearTimeout(t); t = null; } });
   b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!lifted && !eat) menu(); });
   b.addEventListener("click", (e) => { if (eat) { eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
