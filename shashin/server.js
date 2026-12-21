@@ -28,6 +28,8 @@ async function sha(s) {
 async function same(a, b) { return (await sha("x" + a)) === (await sha("x" + b)); }
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const blob = (v, max) => { if (typeof v !== "string" || v.length > max) return null; try { const u = b64(v); return u.length >= 28 ? u : null; } catch { return null; } };
+// Photos are stored as base64 text so reading them back costs the worker no CPU.
+const b64ok = (v, max) => typeof v === "string" && v.length >= 40 && v.length <= max && /^[A-Za-z0-9+/]+={0,2}$/.test(v) ? v : null;
 const toB64 = (u) => { u = new Uint8Array(u); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 
 async function failCount(db) { return (await db.prepare("SELECT n FROM fails WHERE day=?").bind(today()).first("n")) || 0; }
@@ -120,8 +122,8 @@ export default {
       if (api.length === 2 && req.method === "PUT") {
         const b = await req.json().catch(() => null);
         if (!b || !ID_RE.test(b.cid || "")) return json({ error: "bad" }, 400);
-        const meta = blob(b.meta, 20000), thumb = blob(b.thumb, 400000), full = blob(b.full, 2600000);
-        if (!meta || !thumb || !full || full.length > 1900000) return json({ error: "bad" }, 400);
+        const meta = blob(b.meta, 20000), thumb = b64ok(b.thumb, 600000), full = b64ok(b.full, 2600000);
+        if (!meta || !thumb || !full) return json({ error: "bad" }, 400);
         if (!(await db.prepare("SELECT 1 AS x FROM clients WHERE id=?").bind(b.cid).first("x"))) return json({ error: "noclient" }, 404);
         await db.prepare("INSERT OR IGNORE INTO photos (id,cid,meta,thumb,full,at) VALUES (?,?,?,?,?,?)").bind(id, b.cid, meta, thumb, full, Date.now()).run();
         return json({ ok: true });
@@ -138,7 +140,8 @@ export default {
       }
       if (api.length === 3 && (api[2] === "thumb" || api[2] === "full") && req.method === "GET") {
         const v = await db.prepare(`SELECT ${api[2]} AS b FROM photos WHERE id=?`).bind(id).first("b");
-        return v ? bin(v) : json({ error: "none" }, 404);
+        if (!v) return json({ error: "none" }, 404);
+        return typeof v === "string" ? new Response(v, { headers: hdr({ "content-type": "text/plain; charset=us-ascii" }) }) : bin(v);
       }
     }
     if (api[0] === "msgs" && api.length === 1 && req.method === "GET") {
