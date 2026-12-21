@@ -99,7 +99,7 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .send{flex:none;height:48px;border:0;border-radius:999px;padding:0 18px;background:var(--navy);color:#fff;font-weight:800}
 .send:disabled{background:#a9b4c0}
 .sheet textarea{min-height:120px;resize:vertical}
-.tools{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:5;display:flex;gap:8px;margin:10px 0 -48px;pointer-events:none}
+.tools{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:5;display:flex;gap:8px;margin:10px 0 0;pointer-events:none}
 .tools>*{pointer-events:auto}
 .tools.open{margin-bottom:6px}
 .jump{position:relative;display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:15px;font-weight:700;color:var(--navy);box-shadow:0 1px 5px rgba(0,0,0,.1)}
@@ -111,9 +111,14 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .it.cur .bub,.it.cur .pb{outline:3px solid var(--brown);background:var(--brownbg)}
 mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 .jump select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none}
-#photos{padding-top:42px}
+
 .flash{animation:flash 1.6s}
 @keyframes flash{0%,40%{background:var(--brown);color:#fff}100%{}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;margin:0 -16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 18px;font-size:16px;font-weight:600;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip.cadd{color:var(--navy);border-style:dashed}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
 </style></head><body>
 
@@ -137,6 +142,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 
 <section id="vClient" class="wrap" hidden>
   <div class="top"><button class="back" id="backBtn" aria-label="戻る">‹</button><h1 id="cName"></h1><button class="ib" id="editClient">編集</button></div>
+  <div class="chips" id="chips"></div>
   <div class="tabs"><button id="tabChat" class="on">チャット</button><button id="tabGrid">写真一覧</button></div>
   <div class="tools" id="tools"><label class="jump" id="jump" hidden>🔍 日付<select id="jumpSel" aria-label="日付で探す"></select></label><button class="jump" id="findBtn">🔎 文字</button><div class="find" id="find" hidden><input id="findQ" type="search" placeholder="文字で探す" autocomplete="off" enterkeyhint="search"><span id="findN"></span><button id="findUp" aria-label="前（古い方）">▲</button><button id="findDn" aria-label="次（新しい方）">▼</button><button id="findX" aria-label="閉じる">✕</button></div></div>
   <div id="chat"></div>
@@ -229,7 +235,7 @@ function getImg(kind, p) {
   })().finally(() => inflight.delete(k));
   inflight.set(k, pr); return pr;
 }
-const decClient = async (r) => ({ id: r.id, n: r.n, m: r.m || 0, last: r.last || r.at, ...(r.name != null ? { name: r.name } : await openJ(r.data, "c:" + r.id)) });
+const decClient = async (r) => ({ id: r.id, at: r.at, n: r.n, m: r.m || 0, last: r.last || r.at, ...(r.name != null ? { name: r.name } : await openJ(r.data, "c:" + r.id)) });
 const decPhoto = async (r) => r.plain ? { id: r.id, at: r.at, date: r.date, memo: r.memo || "", w: r.w, h: r.h, plain: true } : { id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)), plain: false };
 const decMsg = async (r) => r.text != null ? { id: r.id, at: r.at, text: r.text } : { id: r.id, at: r.at, ...(await openJ(r.data, "x:" + r.id)) };
 
@@ -392,12 +398,23 @@ function renderHome() {
   }
 }
 $("q").addEventListener("input", renderHome);
+function renderChips() {
+  const box = $("chips"), keep = box.scrollLeft; box.replaceChildren(); let on = null;
+  for (const c of [...clients].sort((a, b) => (a.at || 0) - (b.at || 0))) {
+    const b = el("button", "chip" + (cur && c.id === cur.id ? " on" : ""), c.name);
+    b.onclick = () => { if (cur && c.id === cur.id) return; history.replaceState({ v: "client", id: c.id }, ""); openClient(c.id, true); };
+    if (cur && c.id === cur.id) on = b; box.append(b);
+  }
+  const add = el("button", "chip cadd", "＋ 追加"); add.onclick = () => $("addClient").click(); box.append(add);
+  box.scrollLeft = keep;
+  if (on) requestAnimationFrame(() => { const l = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth || !keep) box.scrollTo({ left: l, behavior: keep ? "smooth" : "auto" }); });
+}
 $("addClient").onclick = async () => {
   const name = await ask("取引先を追加", "", "追加", "例：航空集配サービス様"); if (!name) return;
   const id = rid();
   try { await api("clients/" + id, { method: "PUT", body: { name } }); }
   catch { toast("追加できませんでした"); return; }
-  clients.push({ id, name, n: 0, m: 0, last: Date.now() }); renderHome(); openClient(id);
+  clients.push({ id, at: Date.now(), name, n: 0, m: 0, last: Date.now() }); renderHome(); if (!$("vClient").hidden) { history.replaceState({ v: "client", id }, ""); openClient(id, true); } else openClient(id);
 };
 $("setBtn").onclick = () => sheet((sh, done) => {
   sh.append(el("h2", null, "設定"));
@@ -448,7 +465,8 @@ let thumbObs = null;
 async function openClient(id, noPush) {
   cur = clients.find(c => c.id === id); if (!cur) return;
   if (!noPush) history.pushState({ v: "client", id }, "");
-  openFind(false); show("vClient"); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
+  const wasOpen = !$("vClient").hidden;
+  openFind(false); show("vClient"); if (!wasOpen) $("chips").scrollLeft = 0; renderChips(); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
   const client = cur, ck = "l:" + id;
   const apply = async (d) => {
     const p = await Promise.all(d.p.map(decPhoto));
@@ -655,7 +673,7 @@ $("editClient").onclick = () => sheet((sh, done) => {
   const m = el("div", "menu"), rn = el("button", null, "名前を変える"), dl = el("button", "del", "この取引先を削除");
   rn.onclick = async () => {
     done(); const name = await ask("名前を変える", cur.name, "保存"); if (!name || name === cur.name) return;
-    try { await api("clients/" + cur.id, { method: "PUT", body: { name } }); cur.name = name; $("cName").textContent = name; }
+    try { await api("clients/" + cur.id, { method: "PUT", body: { name } }); cur.name = name; $("cName").textContent = name; renderChips(); }
     catch { toast("保存できませんでした"); }
   };
   dl.onclick = async () => {
