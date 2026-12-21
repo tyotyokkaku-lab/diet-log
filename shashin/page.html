@@ -186,7 +186,7 @@ const WD = "日月火水木金土";
 const dayLabel = (s) => { const d = new Date(s + "T00:00:00"); return isNaN(d) ? s : (d.getMonth() + 1) + "/" + d.getDate() + "(" + WD[d.getDay()] + ")" + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() + "年" : ""); };
 
 let S = { token: null, dek: null, remembered: false };
-let clients = [], cur = null, photos = [], vIdx = -1;
+let clients = [], cur = null, photos = [], vIdx = -1, vList = [], vChat = false;
 const thumbs = new Map();
 let msgs = [], tab = "chat";
 
@@ -531,7 +531,7 @@ function renderChat() {
     for (const p of run) {
       const b = el("button", "pt"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
       if (p.memo) b.append(el("span", "mm", p.memo));
-      b.onclick = () => openViewer(photos.findIndex(x => x.id === p.id)); g.append(b);
+      b.onclick = () => openViewer(p.id, true); g.append(b);
       if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
     }
     w.append(g, el("div", "tm", hm(run[run.length - 1].at))); box.append(w); run = [];
@@ -657,7 +657,7 @@ function renderPhotos() {
     if (p.date !== day) { day = p.date; const h = el("div", "day"); h.dataset.day = day; h.append(el("span", null, dayLabel(day))); box.append(h); grid = el("div", "grid"); box.append(grid); }
     const b = el("button", "th"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
     if (p.memo) b.append(el("span", "mm", p.memo));
-    b.onclick = () => openViewer(i); grid.append(b);
+    b.onclick = () => openViewer(p.id, false); grid.append(b);
     if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
   });
 }
@@ -744,7 +744,10 @@ $("file").addEventListener("change", async (e) => {
 
 // ---- viewer ----
 let vUrl = null, vToken = 0;
-function openViewer(i) { vIdx = i; $("viewer").hidden = false; history.pushState({ v: "viewer" }, ""); showPhoto(); }
+// The viewer steps through photos in the order of the screen it was opened from:
+// chat = oldest first (as in the chat), photo list = newest date first.
+const chatOrder = () => [...photos].sort((a, b) => a.at - b.at);
+function openViewer(id, chat) { vChat = chat; vList = chat ? chatOrder() : photos; vIdx = vList.findIndex(x => x.id === id); $("viewer").hidden = false; history.pushState({ v: "viewer" }, ""); showPhoto(); }
 function closeViewer(fromPop) {
   if ($("viewer").hidden) return;
   saveMemo(); $("viewer").hidden = true; $("vImg").removeAttribute("src");
@@ -752,9 +755,9 @@ function closeViewer(fromPop) {
   if (!fromPop) history.back();
 }
 async function showPhoto() {
-  const p = photos[vIdx]; if (!p) return closeViewer();
+  const p = vList[vIdx]; if (!p) return closeViewer();
   const t = ++vToken;
-  $("vDate").textContent = dayLabel(p.date); $("vPos").textContent = (vIdx + 1) + "/" + photos.length; $("vMemo").value = p.memo || "";
+  $("vDate").textContent = dayLabel(p.date); $("vPos").textContent = (vIdx + 1) + "/" + vList.length; $("vMemo").value = p.memo || "";
   $("vLoad").hidden = true; $("vLoad").textContent = "高画質を読み込み中…"; $("vImg").src = thumbs.get(p.id) || "";
   if (!$("vImg").src) $("vImg").removeAttribute("src");
   const lt = setTimeout(() => { if (t === vToken) $("vLoad").hidden = false; }, 250);
@@ -764,45 +767,45 @@ async function showPhoto() {
     if (vUrl) URL.revokeObjectURL(vUrl);
     vUrl = URL.createObjectURL(new Blob([raw], { type: "image/jpeg" })); $("vImg").src = vUrl; $("vLoad").hidden = true;
     // Fetch the neighbours in the background so swiping is instant.
-    for (const n of [vIdx + 1, vIdx - 1]) if (photos[n]) getImg("full", photos[n]).catch(() => {});
+    for (const n of [vIdx + 1, vIdx - 1]) if (vList[n]) getImg("full", vList[n]).catch(() => {});
   } catch { if (t === vToken) { $("vLoad").textContent = "読み込めませんでした"; $("vLoad").hidden = false; } }
   finally { clearTimeout(lt); }
 }
 $("vClose").onclick = () => closeViewer();
 async function saveMeta(p) { await api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "" } }); }
 async function saveMemo() {
-  const p = photos[vIdx]; if (!p) return; const v = $("vMemo").value.trim();
+  const p = vList[vIdx]; if (!p) return; const v = $("vMemo").value.trim();
   if (v === (p.memo || "")) return; p.memo = v;
   try { await saveMeta(p); renderPhotos(); } catch { toast("メモを保存できませんでした"); }
 }
 $("vMemo").addEventListener("change", saveMemo);
 $("vMemo").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
 $("vDateBtn").onclick = () => sheet((sh, done) => {
-  const p = photos[vIdx]; sh.append(el("h2", null, "日付を変える"));
+  const p = vList[vIdx]; sh.append(el("h2", null, "日付を変える"));
   const i = el("input"); i.type = "date"; i.value = p.date; sh.append(i);
   const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", "保存");
   c.onclick = () => done(); o.onclick = async () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(i.value)) return; const id = p.id; p.date = i.value; done();
-    try { await saveMeta(p); sortPhotos(); renderPhotos(); vIdx = photos.findIndex(x => x.id === id); showPhoto(); } catch { toast("保存できませんでした"); }
+    try { await saveMeta(p); sortPhotos(); renderPhotos(); if (!vChat) vList = photos; vIdx = vList.findIndex(x => x.id === id); showPhoto(); } catch { toast("保存できませんでした"); }
   };
   row.append(c, o); sh.append(row);
 });
 $("vShare").onclick = async () => {
-  const p = photos[vIdx]; if (!p || !vUrl) { toast("読み込み中です"); return; }
+  const p = vList[vIdx]; if (!p || !vUrl) { toast("読み込み中です"); return; }
   const blob = await (await fetch(vUrl)).blob();
   const f = new File([blob], (cur ? cur.name : "photo").replace(/[\\/:*?"<>|]/g, "") + "_" + p.date + ".jpg", { type: "image/jpeg" });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch {} }
   else { const a = document.createElement("a"); a.href = vUrl; a.download = f.name; a.click(); }
 };
 $("vDel").onclick = async () => {
-  const p = photos[vIdx]; if (!p) return;
+  const p = vList[vIdx]; if (!p) return;
   if (!(await confirmDel("この写真を削除", "元に戻せません。"))) return;
   try {
     await api("photos/" + p.id, { method: "DELETE" }); cdel("t:" + p.id, "f:" + p.id, "pt:" + p.id, "pf:" + p.id);
-    photos.splice(vIdx, 1); if (cur) cur.n = Math.max(0, cur.n - 1);
+    photos.splice(photos.indexOf(p), 1); if (vList !== photos) vList.splice(vIdx, 1); if (cur) cur.n = Math.max(0, cur.n - 1);
     if (thumbs.has(p.id)) { URL.revokeObjectURL(thumbs.get(p.id)); thumbs.delete(p.id); }
     renderPhotos();
-    if (!photos.length) closeViewer(); else { vIdx = Math.min(vIdx, photos.length - 1); showPhoto(); }
+    if (!vList.length) closeViewer(); else { vIdx = Math.min(vIdx, vList.length - 1); showPhoto(); }
   } catch { toast("削除できませんでした"); }
 };
 // swipe left/right to move, drag down or tap outside the photo to close
@@ -816,7 +819,7 @@ $("vDel").onclick = async () => {
   }, { passive: true });
   b.addEventListener("touchend", (e) => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
     if (mode === "down") { if (dy > 90) { reset(false); closeViewer(); } else reset(true); mode = null; return; }
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { const n = vIdx + (dx < 0 ? 1 : -1); if (n >= 0 && n < photos.length) { saveMemo(); vIdx = n; showPhoto(); } } mode = null; });
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { const n = vIdx + (dx < 0 ? 1 : -1); if (n >= 0 && n < vList.length) { saveMemo(); vIdx = n; showPhoto(); } } mode = null; });
   b.addEventListener("touchcancel", () => { x0 = null; mode = null; reset(true); });
   // A tap on the black area around the photo closes it.
   b.addEventListener("click", (e) => {
