@@ -888,11 +888,28 @@ function photoMenu(p, chat) {
     const mn = el("div", "menu"), dt = el("button", null, "日付を変える"), sv = el("button", null, "保存"), dl = el("button", "del", "削除");
     const grp = (chat ? runOf(p.id) : photos.filter(x => x.date === p.date)).filter(x => x.id !== p.id);
     if (grp.length) { const sw = el("button", null, "順番を入れ替える"); sw.onclick = () => { done(); swapPhoto(p, grp); }; mn.append(sw); }
+    const mm = el("button", null, p.memo ? "メモを直す" : "メモを書く"); mm.onclick = () => { done(); editMemo(p); };
     dt.onclick = () => { done(); changePhotoDate(p); };
     sv.onclick = () => { done(); sharePhoto(p); };
     dl.onclick = () => { done(); deletePhoto(p); };
-    mn.append(dt, sv, dl); sh.append(mn);
+    mn.append(mm, dt, sv, dl); sh.append(mn);
     const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+  });
+}
+function editMemo(p) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "メモ"));
+    const i = el("input"); i.type = "text"; i.value = p.memo || ""; i.maxLength = 200; i.placeholder = "例：回収前・残なし"; i.enterKeyHint = "done"; sh.append(i);
+    sh.append(el("p", "note", "空にして保存するとメモを消します。"));
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", "保存");
+    c.onclick = () => done();
+    o.onclick = async () => {
+      const v = i.value.trim(); done(); if (v === (p.memo || "")) return;
+      const old = p.memo; p.memo = v;
+      try { await saveMeta(p); if (cur) cdel("l:" + cur.id); renderPhotos(); setTab(tab); } catch (e) { p.memo = old; if (e.status !== 401) toast("メモを保存できませんでした"); }
+    };
+    i.addEventListener("keydown", (e) => { if (e.key === "Enter") o.click(); });
+    row.append(c, o); sh.append(row); setTimeout(() => i.focus(), 50);
   });
 }
 // Swap the order of two photos in the same group by exchanging their post times.
