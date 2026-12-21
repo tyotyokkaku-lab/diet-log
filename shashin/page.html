@@ -130,6 +130,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 .pt .mm{position:absolute;left:4px;right:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .it.hit .pg .pt{outline:2px solid #e0a43c}
 .pressed{transform:scale(.96);transition:transform .15s}
+.noclient .tabs,.noclient #tools,.noclient #cbar,.noclient #photos,.noclient #prog{display:none!important}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
 </style></head><body>
 
@@ -145,7 +146,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 </section>
 
 <section id="vHome" class="wrap" hidden>
-  <div class="top"><h1>取引先フォト</h1><button class="ib" id="lockBtn" aria-label="ロック">🔒</button><button class="ib" id="setBtn" aria-label="設定">⚙</button></div>
+  <div class="top"><h1>取引先フォト</h1></div>
   <div class="chips" id="homeChips"></div>
   <input id="q" class="search" type="search" placeholder="取引先をさがす" autocomplete="off">
   <div id="clientList" class="list"></div>
@@ -153,7 +154,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 </section>
 
 <section id="vClient" class="wrap" hidden>
-  <div class="top"><button class="back" id="backBtn" aria-label="戻る">‹</button><h1 id="cName"></h1><button class="ib" id="editClient">編集</button></div>
+  <div class="top"><h1 id="cName"></h1><button class="ib" id="lockBtn" aria-label="ロック">🔒</button><button class="ib" id="setBtn" aria-label="設定">⚙</button></div>
   <div class="chips" id="chips"></div>
   <div class="tabs"><button id="tabChat" class="on">チャット</button><button id="tabGrid">写真一覧</button></div>
   <div class="tools" id="tools"><label class="jump" id="jump" hidden>🔍 日付<select id="jumpSel" aria-label="日付で探す"></select></label><button class="jump" id="findBtn">🔎 文字</button><div class="find" id="find" hidden><input id="findQ" type="search" placeholder="文字で探す" autocomplete="off" enterkeyhint="search"><span id="findN"></span><button id="findUp" aria-label="前（古い方）">▲</button><button id="findDn" aria-label="次（新しい方）">▼</button><button id="findX" aria-label="閉じる">✕</button></div></div>
@@ -382,23 +383,33 @@ async function migrate() {
   } catch {}
   migrating = false; $("ov").hidden = true; sh.replaceChildren();
   toast(failed ? "外せなかったものが " + failed + " 件あります。開き直すともう一度試します" : "暗号化を外しました");
-  if (!failed && S.dek) { if (!$("vHome").hidden) goHome(); else if (cur) openClient(cur.id, true); }
+  if (!failed && S.dek) goHome();
   else migrateTried = false;
 }
 
 // ---- home ----
+// There is no separate list screen: open the client used last (or the first one).
+const LAST = "torihiki-photo-last";
 async function goHome() {
-  show("vHome"); history.replaceState({ v: "home" }, "");
   const dec = (rows) => Promise.all(rows.map(decClient));
   const cached = await cget("l:clients"); let shown = "";
-  if (cached) { try { clients = await dec(cached); renderHome(); shown = JSON.stringify(cached); } catch {} }
+  if (cached) { try { clients = await dec(cached); openStart(); shown = JSON.stringify(cached); } catch {} }
   try {
     const rows = await api("clients");
     setTimeout(migrate, 0);
     if (JSON.stringify(rows) === shown) return;
     cput("l:clients", rows); clients = await dec(rows);
-  } catch (e) { if (e.status !== 401 && !shown) toast("読み込めませんでした"); return; }
-  if (!$("vHome").hidden) renderHome();
+  } catch (e) { if (e.status !== 401 && !shown) toast("読み込めませんでした"); if (!shown && e.status !== 401) openStart(); return; }
+  if (shown && cur && clients.some(c => c.id === cur.id)) { cur = clients.find(c => c.id === cur.id); renderChips(); $("cName").textContent = cur.name; }
+  else openStart();
+}
+function openStart() {
+  let last = null; try { last = localStorage.getItem(LAST); } catch {}
+  const c = clients.find(x => x.id === last) || [...clients].sort((a, b) => (a.at || 0) - (b.at || 0))[0];
+  if (c) { openClient(c.id, true); return; }
+  cur = null; photos = []; msgs = []; show("vClient"); $("vClient").classList.add("noclient");
+  $("cName").textContent = "取引先フォト"; renderChips();
+  $("chat").replaceChildren(el("div", "empty", "上の「＋ 追加」から取引先を作ってください。"));
 }
 function renderHome() {
   renderChips(true);
@@ -433,6 +444,11 @@ $("addClient").onclick = async () => {
 $("setBtn").onclick = () => sheet((sh, done) => {
   sh.append(el("h2", null, "設定"));
   const m = el("div", "menu");
+  if (cur) {
+    const rn = el("button", null, "「" + cur.name + "」の名前を変える"), dl = el("button", "del", "「" + cur.name + "」を削除");
+    rn.onclick = () => { done(); renameClient(); }; dl.onclick = () => { done(); deleteClient(); };
+    m.append(rn, dl);
+  }
   const pw = el("button", null, "パスワードを変える");
   pw.onclick = async () => { done(); changePassword(); };
   const fg = el("button", null, S.remembered ? "この端末のパスワード省略をやめる" : "この端末でパスワードを省略する");
@@ -478,7 +494,8 @@ function changePassword() {
 let thumbObs = null;
 async function openClient(id, noPush) {
   cur = clients.find(c => c.id === id); if (!cur) return;
-  if (!noPush) history.pushState({ v: "client", id }, "");
+  history.replaceState({ v: "client", id }, ""); try { localStorage.setItem(LAST, id); } catch {}
+  $("vClient").classList.remove("noclient");
   const wasOpen = !$("vClient").hidden;
   openFind(false); show("vClient"); showPostDay(); if (!wasOpen) $("chips").scrollLeft = 0; renderChips(); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
   const client = cur, ck = "l:" + id;
@@ -731,30 +748,22 @@ async function pumpThumbs() {
     })();
   }
 }
-$("backBtn").onclick = () => history.back();
 window.addEventListener("popstate", (e) => {
   if (!S.dek) return;
   if (!$("viewer").hidden) { closeViewer(true); return; }
   const st = e.state || {};
-  if (st.v === "client") openClient(st.id, true);
-  else { show("vHome"); renderHome(); }
+  if (st.v === "client" && (!cur || cur.id !== st.id)) openClient(st.id, true);
 });
-$("editClient").onclick = () => sheet((sh, done) => {
-  sh.append(el("h2", null, cur.name));
-  const m = el("div", "menu"), rn = el("button", null, "名前を変える"), dl = el("button", "del", "この取引先を削除");
-  rn.onclick = async () => {
-    done(); const name = await ask("名前を変える", cur.name, "保存"); if (!name || name === cur.name) return;
-    try { await api("clients/" + cur.id, { method: "PUT", body: { name } }); cur.name = name; $("cName").textContent = name; renderChips(); }
-    catch { toast("保存できませんでした"); }
-  };
-  dl.onclick = async () => {
-    done(); if (!(await confirmDel("「" + cur.name + "」を削除", "写真 " + photos.length + " 枚とチャット " + msgs.length + " 件もすべて消えます。元に戻せません。"))) return;
-    try { await api("clients/" + cur.id, { method: "DELETE" }); clients = clients.filter(c => c !== cur); history.back(); }
-    catch { toast("削除できませんでした"); }
-  };
-  m.append(rn, dl); sh.append(m);
-  const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
-});
+async function renameClient() {
+  const name = await ask("名前を変える", cur.name, "保存"); if (!name || name === cur.name) return;
+  try { await api("clients/" + cur.id, { method: "PUT", body: { name } }); cur.name = name; $("cName").textContent = name; renderChips(); }
+  catch { toast("保存できませんでした"); }
+}
+async function deleteClient() {
+  if (!(await confirmDel("「" + cur.name + "」を削除", "写真 " + photos.length + " 枚とチャット " + msgs.length + " 件もすべて消えます。元に戻せません。"))) return;
+  try { await api("clients/" + cur.id, { method: "DELETE" }); const gone = cur; clients = clients.filter(c => c !== gone); cur = null; try { localStorage.removeItem(LAST); } catch {} openStart(); toast("「" + gone.name + "」を削除しました"); }
+  catch { toast("削除できませんでした"); }
+}
 
 // ---- adding photos ----
 async function loadImage(file) {
