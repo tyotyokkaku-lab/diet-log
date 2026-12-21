@@ -99,7 +99,17 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .send{flex:none;height:48px;border:0;border-radius:999px;padding:0 18px;background:var(--navy);color:#fff;font-weight:800}
 .send:disabled{background:#a9b4c0}
 .sheet textarea{min-height:120px;resize:vertical}
-.jump{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:5;display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:15px;font-weight:700;color:var(--navy);margin:10px 0 -48px;box-shadow:0 1px 5px rgba(0,0,0,.1)}
+.tools{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:5;display:flex;gap:8px;margin:10px 0 -48px;pointer-events:none}
+.tools>*{pointer-events:auto}
+.tools.open{margin-bottom:6px}
+.jump{position:relative;display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:15px;font-weight:700;color:var(--navy);box-shadow:0 1px 5px rgba(0,0,0,.1)}
+.find{flex:1;display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 12px;box-shadow:0 1px 5px rgba(0,0,0,.1)}
+.find input{flex:1;border:0;background:none;padding:6px 0;outline:none;-webkit-appearance:none;appearance:none}
+.find span{font-size:13px;color:var(--sub);white-space:nowrap}
+.find button{border:0;background:#efebe4;border-radius:50%;width:36px;height:36px;flex:none;font-size:14px;color:var(--navy)}
+.it.hit .bub,.it.hit .pb{outline:2px solid #e0a43c}
+.it.cur .bub,.it.cur .pb{outline:3px solid var(--brown);background:var(--brownbg)}
+mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 .jump select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none}
 #photos{padding-top:42px}
 .flash{animation:flash 1.6s}
@@ -128,7 +138,7 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 <section id="vClient" class="wrap" hidden>
   <div class="top"><button class="back" id="backBtn" aria-label="戻る">‹</button><h1 id="cName"></h1><button class="ib" id="editClient">編集</button></div>
   <div class="tabs"><button id="tabChat" class="on">チャット</button><button id="tabGrid">写真一覧</button></div>
-  <label class="jump" id="jump" hidden>🔍 日付<select id="jumpSel" aria-label="日付で探す"></select></label>
+  <div class="tools" id="tools"><label class="jump" id="jump" hidden>🔍 日付<select id="jumpSel" aria-label="日付で探す"></select></label><button class="jump" id="findBtn">🔎 文字</button><div class="find" id="find" hidden><input id="findQ" type="search" placeholder="文字で探す" autocomplete="off" enterkeyhint="search"><span id="findN"></span><button id="findUp" aria-label="前（古い方）">▲</button><button id="findDn" aria-label="次（新しい方）">▼</button><button id="findX" aria-label="閉じる">✕</button></div></div>
   <div id="chat"></div>
   <div id="photos" hidden></div>
   <div id="prog" class="prog" hidden></div>
@@ -369,7 +379,7 @@ let thumbObs = null;
 async function openClient(id, noPush) {
   cur = clients.find(c => c.id === id); if (!cur) return;
   if (!noPush) history.pushState({ v: "client", id }, "");
-  show("vClient"); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
+  openFind(false); show("vClient"); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
   try {
     const q = "?cid=" + encodeURIComponent(id);
     const [rows, mrows] = await Promise.all([api("photos" + q), api("msgs" + q)]);
@@ -380,14 +390,16 @@ async function openClient(id, noPush) {
 }
 function setTab(t, scroll) {
   padBar(); tab = t; $("tabChat").classList.toggle("on", t === "chat"); $("tabGrid").classList.toggle("on", t === "grid");
-  $("chat").hidden = t !== "chat"; $("photos").hidden = t !== "grid"; fillJump();
+  $("chat").hidden = t !== "chat"; $("photos").hidden = t !== "grid";
+  if (t !== "chat" && !$("find").hidden) openFind(false);
+  fillJump(); $("findBtn").hidden = t !== "chat" || !$("find").hidden;
   if (t === "chat" && scroll) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
   else if (t === "grid") window.scrollTo(0, 0);
 }
 function fillJump() {
   const box = tab === "chat" ? $("chat") : $("photos"), sel = $("jumpSel");
   const days = [...box.querySelectorAll("[data-day]")].map(e => e.dataset.day).filter((d, i, a) => a.indexOf(d) === i).sort().reverse();
-  $("jump").hidden = !days.length; sel.replaceChildren();
+  $("jump").hidden = !days.length || !$("find").hidden; sel.replaceChildren();
   const o0 = el("option", null, "日付を選ぶ"); o0.value = ""; o0.disabled = true; o0.selected = true; sel.append(o0);
   for (const d of days) { const o = el("option", null, dayLabel(d)); o.value = d; sel.append(o); }
 }
@@ -408,7 +420,7 @@ function renderChat() {
   for (const it of items) {
     const d = ymd(new Date(it.t));
     if (d !== day) { day = d; const sp = el("div", "sep"); sp.dataset.day = d; sp.append(el("span", null, dayLabel(d))); box.append(sp); }
-    const w = el("div", "it");
+    const w = el("div", "it"); w.dataset.s = it.k === "m" ? it.m.text : (it.p.memo || "");
     if (it.k === "m") { const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); w.append(b); }
     else {
       const p = it.p, b = el("button", "pb"); b.dataset.id = p.id; const im = el("img"); im.alt = "";
@@ -419,7 +431,57 @@ function renderChat() {
     }
     w.append(el("div", "tm", hm(it.t))); box.append(w);
   }
+  if (!$("find").hidden) runFind(true);
 }
+// ---- text search in chat ----
+const norm = (t) => (t || "").normalize("NFKC").toLowerCase();
+let hits = [], hitIdx = -1, findT;
+function markText(node, text, q) {
+  node.replaceChildren();
+  const low = text.toLowerCase(), ql = q.toLowerCase(); let i = 0, j;
+  if (!ql || low.length !== text.length) { node.textContent = text; return; }
+  while ((j = low.indexOf(ql, i)) >= 0) { node.append(text.slice(i, j), el("mark", null, text.slice(j, j + ql.length))); i = j + ql.length; }
+  node.append(text.slice(i));
+}
+function clearFind() {
+  for (const w of $("chat").querySelectorAll(".it.hit")) {
+    w.classList.remove("hit", "cur");
+    const b = w.querySelector(".bub"), pm = w.querySelector(".pm");
+    if (b) b.textContent = w.dataset.s; if (pm) pm.textContent = w.dataset.s;
+  }
+  hits = []; hitIdx = -1;
+}
+function runFind(keep) {
+  const raw = $("findQ").value.trim(), q = norm(raw), prevId = keep && hits[hitIdx] ? hits[hitIdx] : null;
+  clearFind();
+  if (!q) { $("findN").textContent = ""; return; }
+  hits = [...$("chat").querySelectorAll(".it")].filter(w => norm(w.dataset.s).includes(q));
+  for (const w of hits) {
+    w.classList.add("hit");
+    const b = w.querySelector(".bub") || w.querySelector(".pm"); if (b) markText(b, w.dataset.s, raw);
+  }
+  if (!hits.length) { $("findN").textContent = "0件"; return; }
+  hitIdx = hits.length - 1;
+  if (!keep) goHit(); else { $("findN").textContent = hits.length + "件"; }
+}
+function goHit() {
+  for (const w of hits) w.classList.remove("cur");
+  const w = hits[hitIdx]; if (!w) return; w.classList.add("cur");
+  $("findN").textContent = (hitIdx + 1) + "/" + hits.length;
+  const r = w.getBoundingClientRect();
+  window.scrollTo({ top: r.top + window.scrollY - window.innerHeight / 2 + r.height / 2, behavior: "smooth" });
+}
+function openFind(on) {
+  $("find").hidden = !on; $("findBtn").hidden = on; $("jump").hidden = on || !$("jumpSel").options.length || $("jumpSel").options.length < 2;
+  $("tools").classList.toggle("open", on);
+  if (on) { $("findQ").focus(); } else { $("findQ").value = ""; clearFind(); $("findN").textContent = ""; }
+}
+$("findBtn").onclick = () => openFind(true);
+$("findX").onclick = () => openFind(false);
+$("findQ").addEventListener("input", () => { clearTimeout(findT); findT = setTimeout(() => runFind(false), 200); });
+$("findQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(findT); if (!hits.length) runFind(false); e.target.blur(); } });
+$("findUp").onclick = () => { if (!hits.length) return; hitIdx = (hitIdx - 1 + hits.length) % hits.length; goHit(); };
+$("findDn").onclick = () => { if (!hits.length) return; hitIdx = (hitIdx + 1) % hits.length; goHit(); };
 function msgMenu(m) {
   sheet((sh, done) => {
     const pv = el("p", "note", m.text.length > 120 ? m.text.slice(0, 120) + "…" : m.text); pv.style.whiteSpace = "pre-wrap"; sh.append(pv);
