@@ -1,0 +1,522 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script nonce="__NONCE__">["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+<style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+<script nonce="__NONCE__">(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+<style>html,body{overscroll-behavior:none}</style><script nonce="__NONCE__">(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0))return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="取引先フォト">
+<link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-180.png">
+<link rel="manifest" href="__BASE__/manifest.webmanifest">
+<title>取引先フォト</title>
+<style>
+:root{--bg:#f3f1ec;--ink:#22303f;--sub:#6f7780;--card:#fff;--line:#ddd8cf;--navy:#2f4a6b;--brown:#b56b2e;--brownbg:#fbefe3;--red:#b23a3a;--green:#e8efe6}
+*{box-sizing:border-box;min-width:0}
+html,body,button,input,select,textarea,label,a{touch-action:manipulation}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+.wrap{max-width:720px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(110px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;gap:10px;min-height:52px}
+.top h1{font-size:26px;font-weight:800;margin:0;flex:1;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:999px;min-width:44px;height:44px;padding:0 14px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none}
+.back{border:0;background:none;font-size:30px;line-height:1;padding:0 6px 4px 0;height:44px;color:var(--navy);flex:none}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:10px 18px}
+.search{width:100%;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:11px 14px;margin:12px 0 4px}
+.list{display:grid;gap:10px;margin-top:12px}
+.cl{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 16px;text-align:left;width:100%}
+.cl .nm{flex:1;font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl .ct{color:var(--sub);font-size:14px;white-space:nowrap}
+.cl .ar{color:var(--sub);font-size:20px}
+.add{width:100%;border:2px dashed var(--line);background:none;border-radius:16px;padding:14px;color:var(--navy);font-weight:700;margin-top:12px}
+.empty{color:var(--sub);text-align:center;padding:40px 10px}
+.day{font-weight:700;color:var(--sub);font-size:14px;margin:18px 2px 8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+@media (min-width:600px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.th{position:relative;aspect-ratio:1;border:0;padding:0;background:#e4e0d8;border-radius:8px;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .mm{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:0 5px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(243,241,236,.96);border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;gap:10px;justify-content:center}
+.big{flex:1;max-width:520px;border:2px solid var(--brown);background:var(--brownbg);color:var(--brown);border-radius:999px;padding:13px;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px}
+.big.navy{border-color:var(--navy);background:var(--navy);color:#fff}
+.big:disabled{opacity:.5}
+.prog{text-align:center;color:var(--brown);font-weight:700;margin:10px 0 0}
+/* lock */
+.lock{max-width:420px;margin:0 auto;padding:calc(60px + env(safe-area-inset-top,0px)) 20px 40px}
+.lock h1{font-size:28px;margin:0 0 6px}
+.lock p{color:var(--sub);margin:0 0 18px}
+.fld{display:block;margin:0 0 12px}
+.fld span{display:block;font-size:14px;color:var(--sub);margin-bottom:4px}
+.fld input,.sheet input,.sheet textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--sub);margin:4px 0 16px}
+.chk input{width:20px;height:20px;margin:2px 0 0;flex:none}
+.err{color:var(--red);font-weight:700;margin:10px 0 0;min-height:1.5em}
+.warn{background:var(--brownbg);border-radius:12px;padding:10px 12px;font-size:14px;color:#7a4a20;margin:0 0 14px}
+/* sheets */
+.ov{position:fixed;inset:0;background:rgba(20,25,30,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow-y:auto}
+.sheet h2{margin:0 0 12px;font-size:20px}
+.sheet .row{display:flex;gap:10px;margin-top:14px}
+.sheet .row button{flex:1;border-radius:999px;padding:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.sheet .row .ok{background:var(--navy);color:#fff;border-color:var(--navy)}
+.sheet .row .del{color:var(--red)}
+.sheet .note{font-size:14px;color:var(--sub);margin:8px 0 0}
+.menu{display:grid;gap:8px}
+.menu button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;text-align:left;font-weight:700}
+.menu .del{color:var(--red)}
+/* viewer */
+.vw{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column;color:#fff}
+.vw .vt{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
+.vw .vt .x{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:999px;width:44px;height:44px;font-size:20px}
+.vw .vt .dt{flex:1;text-align:center;font-weight:700}
+.vw .vi{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.vw .vi img{max-width:100%;max-height:100%;object-fit:contain}
+.vw .vi .ld{position:absolute;color:#aaa}
+.vw .vb{padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;background:#111}
+.vw .vb input{width:100%;border:1px solid #444;background:#222;color:#fff;border-radius:12px;padding:11px 14px}
+.vw .vb .r{display:flex;gap:10px}
+.vw .vb .r button{flex:1;border:1px solid #444;background:#222;color:#fff;border-radius:999px;padding:11px;font-weight:700}
+.vw .vb .r .del{color:#ff8a8a}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
+</style></head><body>
+
+<section id="vLock" class="lock" hidden>
+  <h1>取引先フォト</h1>
+  <p id="lockLead">パスワードを入れて開いてください。</p>
+  <div id="setupWarn" class="warn" hidden>はじめにパスワードを決めます。写真と取引先名はこの端末の中でこのパスワードの鍵で暗号化してから送るので、サーバーにも中身は見えません。<b>パスワードを忘れると誰にも（作った人にも）元に戻せません。</b>12文字以上の、ほかで使っていないものにしてください。</div>
+  <label class="fld"><span>パスワード</span><input id="pw1" type="password" autocomplete="current-password" enterkeyhint="go"></label>
+  <label class="fld" id="pw2wrap" hidden><span>もう一度</span><input id="pw2" type="password" autocomplete="new-password" enterkeyhint="go"></label>
+  <label class="chk"><input id="remember" type="checkbox" checked><span>この端末ではパスワードを省略する（鍵は取り出せない形でこの端末にだけ保存。あとで設定から消せます）</span></label>
+  <button id="unlockBtn" class="big navy" style="width:100%;max-width:none">開く</button>
+  <div id="lockErr" class="err"></div>
+</section>
+
+<section id="vHome" class="wrap" hidden>
+  <div class="top"><h1>取引先フォト</h1><button class="ib" id="lockBtn" aria-label="ロック">🔒</button><button class="ib" id="setBtn" aria-label="設定">⚙</button></div>
+  <input id="q" class="search" type="search" placeholder="取引先をさがす" autocomplete="off">
+  <div id="clientList" class="list"></div>
+  <button id="addClient" class="add">＋ 取引先を追加</button>
+</section>
+
+<section id="vClient" class="wrap" hidden>
+  <div class="top"><button class="back" id="backBtn" aria-label="戻る">‹</button><h1 id="cName"></h1><button class="ib" id="editClient">編集</button></div>
+  <div id="prog" class="prog" hidden></div>
+  <div id="photos"></div>
+  <div class="bar"><label class="big" id="addPhotoLbl">📷 写真を追加<input id="file" type="file" accept="image/*" multiple hidden></label></div>
+</section>
+
+<div id="viewer" class="vw" hidden>
+  <div class="vt"><button class="x" id="vClose" aria-label="閉じる">✕</button><div class="dt" id="vDate"></div><div style="width:44px;text-align:right" id="vPos"></div></div>
+  <div class="vi" id="vImgBox"><span class="ld" id="vLoad">読み込み中…</span><img id="vImg" alt=""></div>
+  <div class="vb">
+    <input id="vMemo" type="text" placeholder="メモ（例：回収前・残なし）" maxlength="200" enterkeyhint="done">
+    <div class="r"><button id="vDateBtn">日付</button><button id="vShare">保存・共有</button><button class="del" id="vDel">削除</button></div>
+  </div>
+</div>
+
+<div id="ov" class="ov" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script nonce="__NONCE__">
+"use strict";
+const BASE = "__BASE__";
+const ITER = 600000;
+const $ = (id) => document.getElementById(id);
+const te = new TextEncoder(), td = new TextDecoder();
+const hex = (u) => [...new Uint8Array(u)].map(x => x.toString(16).padStart(2, "0")).join("");
+const unhex = (h) => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+const toB64 = (u) => { u = new Uint8Array(u); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rid = () => toB64(crypto.getRandomValues(new Uint8Array(15))).replace(/\+/g, "-").replace(/\//g, "_");
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const WD = "日月火水木金土";
+const dayLabel = (s) => { const d = new Date(s + "T00:00:00"); return isNaN(d) ? s : (d.getMonth() + 1) + "/" + d.getDate() + "(" + WD[d.getDay()] + ")" + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() + "年" : ""); };
+
+let S = { token: null, dek: null, remembered: false };
+let clients = [], cur = null, photos = [], vIdx = -1;
+const thumbs = new Map();
+
+// ---- crypto ----
+async function derive(pw, saltHex) {
+  const k = await crypto.subtle.importKey("raw", te.encode(pw.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: unhex(saltHex), iterations: ITER, hash: "SHA-256" }, k, 512));
+  const kek = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["encrypt", "decrypt"]);
+  return { kek, token: hex(bits.slice(32)) };
+}
+async function seal(key, data, aad) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(aad) }, key, data));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+}
+async function open_(key, buf, aad) {
+  buf = new Uint8Array(buf);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12), additionalData: te.encode(aad) }, key, buf.slice(12)));
+}
+const sealJ = async (o, aad) => toB64(await seal(S.dek, te.encode(JSON.stringify(o)), aad));
+const openJ = async (b, aad) => JSON.parse(td.decode(await open_(S.dek, fromB64(b), aad)));
+const importDek = (raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+
+// ---- device memory (IndexedDB, non-extractable key) ----
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open("torihiki-photo", 1); r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function memGet() { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction("k").objectStore("k").get("main"); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
+async function memSet(v) { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction("k", "readwrite"); v ? t.objectStore("k").put(v, "main") : t.objectStore("k").delete("main"); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+
+// ---- api ----
+class ApiErr extends Error { constructor(s, c) { super(c); this.status = s; } }
+async function api(path, opt = {}) {
+  const h = { ...(opt.body ? { "content-type": "application/json" } : {}), ...(S.token ? { authorization: "Bearer " + S.token } : {}) };
+  const r = await fetch(BASE + "/api/" + path, { method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+  if (r.status === 401 && S.dek) { await lockNow(true); throw new ApiErr(401, "auth"); }
+  if (!r.ok) { let c = ""; try { c = (await r.json()).error; } catch {} throw new ApiErr(r.status, c); }
+  return opt.raw ? new Uint8Array(await r.arrayBuffer()) : r.json();
+}
+
+// ---- ui helpers ----
+function show(v) { for (const id of ["vLock", "vHome", "vClient"]) $(id).hidden = id !== v; window.scrollTo(0, 0); }
+let toastT; function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function sheet(build) {
+  const sh = $("sheet"); sh.replaceChildren(); $("ov").hidden = false;
+  return new Promise((res) => { const done = (v) => { $("ov").hidden = true; sh.replaceChildren(); res(v); }; build(sh, done); });
+}
+$("ov").addEventListener("click", (e) => { if (e.target === $("ov")) { $("ov").hidden = true; $("sheet").replaceChildren(); } });
+function ask(title, value, okText, note) {
+  return sheet((sh, done) => {
+    sh.append(el("h2", null, title));
+    const i = el("input"); i.type = "text"; i.value = value || ""; i.maxLength = 60; i.enterKeyHint = "done"; sh.append(i);
+    if (note) sh.append(el("p", "note", note));
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", okText || "OK");
+    c.onclick = () => done(null); o.onclick = () => { const v = i.value.trim(); if (v) done(v); };
+    i.addEventListener("keydown", (e) => { if (e.key === "Enter") o.click(); });
+    row.append(c, o); sh.append(row); setTimeout(() => i.focus(), 50);
+  });
+}
+function confirmDel(title, note, okText) {
+  return sheet((sh, done) => {
+    sh.append(el("h2", null, title)); if (note) sh.append(el("p", "note", note));
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "del", okText || "削除する");
+    c.onclick = () => done(false); o.onclick = () => done(true); row.append(c, o); sh.append(row);
+  });
+}
+
+// ---- lock / unlock ----
+let saltInfo = null;
+async function startLock(msg) {
+  show("vLock"); $("lockErr").textContent = msg || ""; $("pw1").value = ""; $("pw2").value = "";
+  try { saltInfo = await api("salt"); } catch { $("lockErr").textContent = "つながりません。電波を確認してもう一度開いてください。"; return; }
+  const setup = !saltInfo.setup;
+  $("setupWarn").hidden = !setup; $("pw2wrap").hidden = !setup;
+  $("lockLead").textContent = setup ? "パスワードを決めてください。" : "パスワードを入れて開いてください。";
+  $("unlockBtn").textContent = setup ? "このパスワードで始める" : "開く";
+  $("pw1").autocomplete = setup ? "new-password" : "current-password";
+}
+async function unlock() {
+  const pw = $("pw1").value, btn = $("unlockBtn"); $("lockErr").textContent = "";
+  if (!saltInfo) return startLock();
+  const setup = !saltInfo.setup;
+  if (setup) {
+    if (pw.length < 12) { $("lockErr").textContent = "12文字以上にしてください。"; return; }
+    if (pw !== $("pw2").value) { $("lockErr").textContent = "2回の入力が違います。"; return; }
+  } else if (!pw) return;
+  btn.disabled = true; const old = btn.textContent; btn.textContent = "鍵を計算中…";
+  try {
+    if (setup) {
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const { kek, token } = await derive(pw, salt);
+      const raw = crypto.getRandomValues(new Uint8Array(32));
+      const wrapped = toB64(await seal(kek, raw, "dek"));
+      await api("setup", { method: "POST", body: { salt, token, wrapped } });
+      S.dek = await importDek(raw); raw.fill(0); S.token = token;
+    } else {
+      const { kek, token } = await derive(pw, saltInfo.salt);
+      S.token = token;
+      let r;
+      try { r = await api("login", { method: "POST" }); }
+      catch (e) { S.token = null; $("lockErr").textContent = e.status === 401 ? "パスワードが違います。" : e.status === 429 ? "今日は間違いが多すぎるのでロックしました。明日また試してください。" : "つながりません。"; return; }
+      const raw = await open_(kek, fromB64(r.wrapped), "dek");
+      S.dek = await importDek(raw); raw.fill(0);
+    }
+    S.remembered = $("remember").checked;
+    if (S.remembered) await memSet({ dek: S.dek, token: S.token }); else await memSet(null);
+    $("pw1").value = ""; $("pw2").value = "";
+    await goHome();
+  } catch (e) { $("lockErr").textContent = "うまくいきませんでした（" + (e.message || e) + "）"; }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+$("unlockBtn").onclick = unlock;
+$("pw1").addEventListener("keydown", (e) => { if (e.key === "Enter") { if (!$("pw2wrap").hidden) $("pw2").focus(); else unlock(); } });
+$("pw2").addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
+async function lockNow(forget) {
+  S = { token: null, dek: null, remembered: false }; clients = []; photos = []; cur = null;
+  for (const u of thumbs.values()) URL.revokeObjectURL(u); thumbs.clear();
+  closeViewer(); $("ov").hidden = true; $("sheet").replaceChildren();
+  $("clientList").replaceChildren(); $("photos").replaceChildren();
+  if (forget) await memSet(null);
+  startLock(forget === true ? "" : "");
+}
+$("lockBtn").onclick = () => lockNow(false);
+// Without "remember", lock after 3 minutes in the background.
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (S.dek && !S.remembered && Date.now() - hiddenAt > 180000) lockNow(false);
+});
+
+// ---- home ----
+async function goHome() {
+  show("vHome"); history.replaceState({ v: "home" }, "");
+  try {
+    const rows = await api("clients");
+    clients = await Promise.all(rows.map(async (r) => ({ id: r.id, n: r.n, last: r.last || r.at, ...(await openJ(r.data, "c:" + r.id)) })));
+  } catch (e) { if (e.status !== 401) toast("読み込めませんでした"); return; }
+  renderHome();
+}
+function renderHome() {
+  const q = $("q").value.trim().toLowerCase(), box = $("clientList"); box.replaceChildren();
+  const list = clients.filter(c => !q || c.name.toLowerCase().includes(q)).sort((a, b) => (b.last - a.last) || a.name.localeCompare(b.name, "ja"));
+  if (!clients.length) box.append(el("div", "empty", "まだ取引先がありません。下の「＋ 取引先を追加」から作ってください。"));
+  for (const c of list) {
+    const b = el("button", "cl"); b.append(el("span", "nm", c.name), el("span", "ct", c.n + "枚"), el("span", "ar", "›"));
+    b.onclick = () => openClient(c.id); box.append(b);
+  }
+}
+$("q").addEventListener("input", renderHome);
+$("addClient").onclick = async () => {
+  const name = await ask("取引先を追加", "", "追加", "例：航空集配サービス様"); if (!name) return;
+  const id = rid();
+  try { await api("clients/" + id, { method: "PUT", body: { data: await sealJ({ name }, "c:" + id) } }); }
+  catch { toast("追加できませんでした"); return; }
+  clients.push({ id, name, n: 0, last: Date.now() }); renderHome(); openClient(id);
+};
+$("setBtn").onclick = () => sheet((sh, done) => {
+  sh.append(el("h2", null, "設定"));
+  const m = el("div", "menu");
+  const pw = el("button", null, "パスワードを変える");
+  pw.onclick = async () => { done(); changePassword(); };
+  const fg = el("button", null, S.remembered ? "この端末のパスワード省略をやめる" : "この端末でパスワードを省略する");
+  fg.onclick = async () => { if (S.remembered) { await memSet(null); S.remembered = false; toast("次からパスワードが必要です"); } else { await memSet({ dek: S.dek, token: S.token }); S.remembered = true; toast("この端末ではパスワードを省略します"); } done(); };
+  const lk = el("button", null, "🔒 ロックする"); lk.onclick = () => { done(); lockNow(false); };
+  m.append(pw, fg, lk); sh.append(m);
+  sh.append(el("p", "note", "写真・取引先名・メモはこの端末で暗号化してからサーバーに送っています（AES-256）。鍵はパスワードからこの端末の中だけで作るので、サーバーや管理者を含めて誰も中身を見られません。写真の位置情報（GPS）は送る前に消しています。パスワードを忘れると元に戻せません。"));
+  const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+});
+function changePassword() {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "パスワードを変える"));
+    const mk = (ph) => { const i = el("input"); i.type = "password"; i.placeholder = ph; i.style.marginBottom = "10px"; sh.append(i); return i; };
+    const a = mk("今のパスワード"), b = mk("新しいパスワード（12文字以上）"), c = mk("新しいパスワード（もう一度）");
+    const er = el("div", "err"); sh.append(er);
+    const row = el("div", "row"), x = el("button", null, "やめる"), o = el("button", "ok", "変える");
+    x.onclick = () => done();
+    o.onclick = async () => {
+      er.textContent = "";
+      if (b.value.length < 12) { er.textContent = "12文字以上にしてください。"; return; }
+      if (b.value !== c.value) { er.textContent = "新しいパスワードが2回で違います。"; return; }
+      o.disabled = true; o.textContent = "計算中…";
+      try {
+        const info = await api("salt");
+        const oldK = await derive(a.value, info.salt);
+        if (oldK.token !== S.token) { er.textContent = "今のパスワードが違います。"; return; }
+        const r = await api("login", { method: "POST" });
+        const raw = await open_(oldK.kek, fromB64(r.wrapped), "dek");
+        const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+        const nk = await derive(b.value, salt);
+        const wrapped = toB64(await seal(nk.kek, raw, "dek")); raw.fill(0);
+        await api("password", { method: "PUT", body: { salt, token: nk.token, wrapped } });
+        S.token = nk.token; if (S.remembered) await memSet({ dek: S.dek, token: S.token });
+        done(); toast("パスワードを変えました（ほかの端末は入れ直しが必要です）");
+      } catch (e) { er.textContent = "変えられませんでした"; }
+      finally { o.disabled = false; o.textContent = "変える"; }
+    };
+    row.append(x, o); sh.append(row); setTimeout(() => a.focus(), 50);
+  });
+}
+
+// ---- client page ----
+let thumbObs = null;
+async function openClient(id, noPush) {
+  cur = clients.find(c => c.id === id); if (!cur) return;
+  if (!noPush) history.pushState({ v: "client", id }, "");
+  show("vClient"); $("cName").textContent = cur.name; $("photos").replaceChildren(el("div", "empty", "読み込み中…"));
+  try {
+    const rows = await api("photos?cid=" + encodeURIComponent(id));
+    photos = await Promise.all(rows.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)) })));
+  } catch (e) { if (e.status !== 401) $("photos").replaceChildren(el("div", "empty", "読み込めませんでした")); return; }
+  sortPhotos(); renderPhotos();
+}
+function sortPhotos() { photos.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.at - a.at); }
+function renderPhotos() {
+  const box = $("photos"); box.replaceChildren();
+  if (thumbObs) thumbObs.disconnect();
+  thumbObs = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }, { rootMargin: "300px" });
+  if (!photos.length) { box.append(el("div", "empty", "まだ写真がありません。下の「📷 写真を追加」から撮るか選んでください。")); return; }
+  let day = null, grid = null;
+  photos.forEach((p, i) => {
+    if (p.date !== day) { day = p.date; box.append(el("div", "day", dayLabel(day))); grid = el("div", "grid"); box.append(grid); }
+    const b = el("button", "th"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
+    if (p.memo) b.append(el("span", "mm", p.memo));
+    b.onclick = () => openViewer(i); grid.append(b);
+    if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
+  });
+}
+const thumbQ = []; let thumbRunning = 0;
+function loadThumb(b) { thumbQ.push(b); pumpThumbs(); }
+async function pumpThumbs() {
+  while (thumbRunning < 6 && thumbQ.length) {
+    const b = thumbQ.shift(); const id = b.dataset.id; thumbRunning++;
+    (async () => {
+      try {
+        if (!thumbs.has(id)) { const enc = await api("photos/" + id + "/thumb", { raw: true }); const raw = await open_(S.dek, enc, "t:" + id); thumbs.set(id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); }
+        b.querySelector("img").src = thumbs.get(id);
+      } catch {} finally { thumbRunning--; pumpThumbs(); }
+    })();
+  }
+}
+$("backBtn").onclick = () => history.back();
+window.addEventListener("popstate", (e) => {
+  if (!S.dek) return;
+  if (!$("viewer").hidden) { closeViewer(true); return; }
+  const st = e.state || {};
+  if (st.v === "client") openClient(st.id, true);
+  else { show("vHome"); renderHome(); }
+});
+$("editClient").onclick = () => sheet((sh, done) => {
+  sh.append(el("h2", null, cur.name));
+  const m = el("div", "menu"), rn = el("button", null, "名前を変える"), dl = el("button", "del", "この取引先を削除");
+  rn.onclick = async () => {
+    done(); const name = await ask("名前を変える", cur.name, "保存"); if (!name || name === cur.name) return;
+    try { await api("clients/" + cur.id, { method: "PUT", body: { data: await sealJ({ name }, "c:" + cur.id) } }); cur.name = name; $("cName").textContent = name; }
+    catch { toast("保存できませんでした"); }
+  };
+  dl.onclick = async () => {
+    done(); if (!(await confirmDel("「" + cur.name + "」を削除", "写真 " + photos.length + " 枚もすべて消えます。元に戻せません。"))) return;
+    try { await api("clients/" + cur.id, { method: "DELETE" }); clients = clients.filter(c => c !== cur); history.back(); }
+    catch { toast("削除できませんでした"); }
+  };
+  m.append(rn, dl); sh.append(m);
+  const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+});
+
+// ---- adding photos ----
+async function loadImage(file) {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch {}
+  const url = URL.createObjectURL(file);
+  try { const im = new Image(); im.src = url; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+async function jpeg(img, max, q) {
+  const w0 = img.width, h0 = img.height, s = Math.min(1, max / Math.max(w0, h0));
+  const c = document.createElement("canvas"); c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const b = await new Promise(r => c.toBlob(r, "image/jpeg", q)); c.width = c.height = 0;
+  return new Uint8Array(await b.arrayBuffer());
+}
+$("file").addEventListener("change", async (e) => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length || !cur) return;
+  const client = cur, lbl = $("addPhotoLbl"), prog = $("prog");
+  lbl.style.pointerEvents = "none"; lbl.style.opacity = ".5"; prog.hidden = false;
+  let ok = 0;
+  for (let i = 0; i < files.length; i++) {
+    prog.textContent = "暗号化して送信中… " + (i + 1) + " / " + files.length;
+    try {
+      const img = await loadImage(files[i]);
+      // Re-drawing on a canvas drops EXIF (GPS etc.).
+      let full = await jpeg(img, 2000, 0.82);
+      if (full.length > 1400000) full = await jpeg(img, 1600, 0.72);
+      const thumb = await jpeg(img, 400, 0.7);
+      if (img.close) img.close();
+      const id = rid();
+      const meta = { date: ymd(new Date(files[i].lastModified || Date.now())), memo: "", w: img.width, h: img.height };
+      if (meta.date > ymd(new Date())) meta.date = ymd(new Date());
+      const body = { cid: client.id, meta: await sealJ(meta, "m:" + id), thumb: toB64(await seal(S.dek, thumb, "t:" + id)), full: toB64(await seal(S.dek, full, "f:" + id)) };
+      await api("photos/" + id, { method: "PUT", body });
+      thumbs.set(id, URL.createObjectURL(new Blob([thumb], { type: "image/jpeg" })));
+      if (cur === client) { photos.push({ id, at: Date.now(), ...meta }); sortPhotos(); renderPhotos(); }
+      client.n++; client.last = Date.now(); ok++;
+    } catch (err) { if (err.status === 401) break; toast((i + 1) + "枚目を送れませんでした"); }
+  }
+  lbl.style.pointerEvents = ""; lbl.style.opacity = ""; prog.hidden = true;
+  if (ok) toast(ok + "枚 追加しました");
+});
+
+// ---- viewer ----
+let vUrl = null, vToken = 0;
+function openViewer(i) { vIdx = i; $("viewer").hidden = false; history.pushState({ v: "viewer" }, ""); showPhoto(); }
+function closeViewer(fromPop) {
+  if ($("viewer").hidden) return;
+  saveMemo(); $("viewer").hidden = true; $("vImg").removeAttribute("src");
+  if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = null; }
+  if (!fromPop) history.back();
+}
+async function showPhoto() {
+  const p = photos[vIdx]; if (!p) return closeViewer();
+  const t = ++vToken;
+  $("vDate").textContent = dayLabel(p.date); $("vPos").textContent = (vIdx + 1) + "/" + photos.length; $("vMemo").value = p.memo || "";
+  $("vLoad").hidden = false; $("vImg").src = thumbs.get(p.id) || "";
+  if (!$("vImg").src) $("vImg").removeAttribute("src");
+  try {
+    const enc = await api("photos/" + p.id + "/full", { raw: true });
+    const raw = await open_(S.dek, enc, "f:" + p.id);
+    if (t !== vToken) return;
+    if (vUrl) URL.revokeObjectURL(vUrl);
+    vUrl = URL.createObjectURL(new Blob([raw], { type: "image/jpeg" })); $("vImg").src = vUrl; $("vLoad").hidden = true;
+  } catch { if (t === vToken) $("vLoad").textContent = "読み込めませんでした"; }
+}
+$("vClose").onclick = () => closeViewer();
+async function saveMeta(p) { await api("photos/" + p.id, { method: "PATCH", body: { meta: await sealJ({ date: p.date, memo: p.memo || "", w: p.w, h: p.h }, "m:" + p.id) } }); }
+async function saveMemo() {
+  const p = photos[vIdx]; if (!p) return; const v = $("vMemo").value.trim();
+  if (v === (p.memo || "")) return; p.memo = v;
+  try { await saveMeta(p); renderPhotos(); } catch { toast("メモを保存できませんでした"); }
+}
+$("vMemo").addEventListener("change", saveMemo);
+$("vMemo").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+$("vDateBtn").onclick = () => sheet((sh, done) => {
+  const p = photos[vIdx]; sh.append(el("h2", null, "日付を変える"));
+  const i = el("input"); i.type = "date"; i.value = p.date; sh.append(i);
+  const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", "保存");
+  c.onclick = () => done(); o.onclick = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(i.value)) return; const id = p.id; p.date = i.value; done();
+    try { await saveMeta(p); sortPhotos(); renderPhotos(); vIdx = photos.findIndex(x => x.id === id); showPhoto(); } catch { toast("保存できませんでした"); }
+  };
+  row.append(c, o); sh.append(row);
+});
+$("vShare").onclick = async () => {
+  const p = photos[vIdx]; if (!p || !vUrl) { toast("読み込み中です"); return; }
+  const blob = await (await fetch(vUrl)).blob();
+  const f = new File([blob], (cur ? cur.name : "photo").replace(/[\\/:*?"<>|]/g, "") + "_" + p.date + ".jpg", { type: "image/jpeg" });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch {} }
+  else { const a = document.createElement("a"); a.href = vUrl; a.download = f.name; a.click(); }
+};
+$("vDel").onclick = async () => {
+  const p = photos[vIdx]; if (!p) return;
+  if (!(await confirmDel("この写真を削除", "元に戻せません。"))) return;
+  try {
+    await api("photos/" + p.id, { method: "DELETE" });
+    photos.splice(vIdx, 1); if (cur) cur.n = Math.max(0, cur.n - 1);
+    if (thumbs.has(p.id)) { URL.revokeObjectURL(thumbs.get(p.id)); thumbs.delete(p.id); }
+    renderPhotos();
+    if (!photos.length) closeViewer(); else { vIdx = Math.min(vIdx, photos.length - 1); showPhoto(); }
+  } catch { toast("削除できませんでした"); }
+};
+// swipe left/right in viewer
+(() => { let x0 = null, y0 = 0; const b = $("vImgBox");
+  b.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } }, { passive: true });
+  b.addEventListener("touchend", (e) => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { const n = vIdx + (dx < 0 ? 1 : -1); if (n >= 0 && n < photos.length) { saveMemo(); vIdx = n; showPhoto(); } } });
+})();
+
+// ---- start ----
+(async () => {
+  const m = await memGet();
+  if (m && m.dek && m.token) { S = { dek: m.dek, token: m.token, remembered: true }; await goHome(); if (!S.dek) return; }
+  else startLock();
+})();
+</script>
+</body></html>

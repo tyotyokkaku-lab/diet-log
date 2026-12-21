@@ -198,3 +198,18 @@ Excelでつけていた「項目・金額・口座・手持・合計」の家計
   - `vendor/xlsx-0.18.5.mini.min.js` は SheetJS（npm の `xlsx@0.18.5` の `dist/xlsx.mini.min.js`）。取り込むときだけ読み込む
 - 記録はその端末のブラウザ（localStorage）にだけ保存
 - 開いたときに `version.txt` を見て、古いページなら自動で読み込み直す（バージョンを上げるときは `app.js` の `APP_VERSION`・`index.html` の `?v=`・`version.txt` を揃える）
+
+---
+
+# 取引先フォト（`shashin/`）
+
+取引先ごとに写真を貼っていける、自分だけが見られるスマホ向けWebアプリ。Cloudflare Workers + D1（`torihiki-photo`）。
+
+- **秘密のURL**：`https://torihiki-photo.tyotyokkaku.workers.dev/v/<VAULT_ID>` だけで開ける。`VAULT_ID` は Cloudflare のシークレット（Gitには入れない）。ほかのURLはすべて 404
+- **端末の中で暗号化**：パスワードから PBKDF2（60万回）で鍵を作り、写真・サムネイル・取引先名・メモ・日付をすべて AES-256-GCM で暗号化してから送る。サーバー（D1）には暗号文しか残らないので、サーバーや Cloudflare のデータが漏れても中身は読めない。パスワードを忘れると誰も復元できない
+- サーバーはパスワードから作ったトークンのハッシュだけを持つ。間違いが1日20回を超えるとその日は開けない
+- 写真は送る前に縮小・描き直しするので、位置情報（GPS）などのEXIFは残らない
+- 「この端末ではパスワードを省略」：鍵を取り出せない形（non-extractable CryptoKey）でその端末の IndexedDB にだけ保存。設定から消せる。省略しないときは裏に3分以上回すとロック
+- パスワード変更はデータ鍵を包み直すだけ（写真は送り直さない）
+- 外部のフォント・スクリプトは読み込まない。CSP（nonce）・no-referrer・noindex・no-store
+- ビルド：`python3 shashin/build.py` → `dist/worker.js`。テーブルは `shashin/schema.sql`。アイコンは `python3 shashin/make_icons.py`
