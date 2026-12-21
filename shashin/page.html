@@ -131,6 +131,8 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 .pt .mm{position:absolute;left:4px;right:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .it.hit .pg .pt{outline:2px solid #e0a43c}
 .pressed{transform:scale(.96);transition:transform .15s}
+.lift{z-index:20;box-shadow:0 8px 22px rgba(0,0,0,.35);opacity:.92;pointer-events:none;transition:none}
+.dragging .pt:not(.lift),.dragging .th:not(.lift){transition:transform .15s}
 .noclient .tabs,.noclient #tools,.noclient #cbar,.noclient #photos,.noclient #prog{display:none!important}
 /* Title, client names and tabs stay at the top while the chat scrolls. */
 /* The window never scrolls here: only #scr (between header and input bar) does. iPhone loses taps with sticky headers on a scrolling window. */
@@ -569,7 +571,7 @@ function renderChat() {
     for (const p of run) {
       const b = el("button", "pt"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
       if (p.memo) b.append(el("span", "mm", p.memo));
-      b.onclick = () => openViewer(p.id, true); longPress(b, () => photoMenu(p, true)); g.append(b);
+      b.onclick = () => openViewer(p.id, true); dragTile(b, () => photoMenu(p, true), true); g.append(b);
       if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
     }
     w.append(g, el("div", "tm", hm(run[run.length - 1].at))); box.append(w); run = [];
@@ -745,7 +747,7 @@ function renderPhotos() {
     if (p.date !== day) { day = p.date; const h = el("div", "day"); h.dataset.day = day; h.append(el("span", null, dayLabel(day))); box.append(h); grid = el("div", "grid"); box.append(grid); }
     const b = el("button", "th"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
     if (p.memo) b.append(el("span", "mm", p.memo));
-    b.onclick = () => openViewer(p.id, false); longPress(b, () => photoMenu(p, false)); grid.append(b);
+    b.onclick = () => openViewer(p.id, false); dragTile(b, () => photoMenu(p, false), false); grid.append(b);
     if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
   });
 }
@@ -913,6 +915,66 @@ function swapPhoto(p, grp) {
     sh.append(g);
     const row = el("div", "row"), c = el("button", null, "やめる"); c.onclick = () => done(); row.append(c); sh.append(row);
   });
+}
+// Photo tile: hold, then move the finger to drag it to a new place in its group; hold and let go without moving to open the menu.
+function dragTile(b, menu, chat) {
+  let t = null, x0 = 0, y0 = 0, lifted = false, dragging = false, eat = false, gx = 0, gy = 0, box = null, start = null, auto = 0, fx = 0, fy = 0;
+  const sc = SC();
+  const place = () => { b.style.transform = ""; const r = b.getBoundingClientRect(); b.style.transform = "translate(" + (fx - gx - r.left) + "px," + (fy - gy - r.top) + "px) scale(1.05)"; };
+  const reorder = () => {
+    const o = document.elementFromPoint(fx, fy), s = o && o.closest(".pt,.th");
+    if (s && s !== b && s.parentNode === box) {
+      const kids = [...box.children], i = kids.indexOf(b), j = kids.indexOf(s);
+      box.insertBefore(b, i < j ? s.nextSibling : s);
+    }
+    place();
+  };
+  const tick = () => {
+    if (!dragging) { auto = 0; return; }
+    const r = sc.getBoundingClientRect(), d = fy < r.top + 60 ? -8 : fy > r.bottom - 60 ? 8 : 0;
+    if (d) { sc.scrollTop += d; reorder(); }
+    auto = requestAnimationFrame(tick);
+  };
+  const end = async () => {
+    clearTimeout(t); t = null; if (!lifted) return;
+    lifted = false; b.classList.remove("lift"); b.style.transform = ""; if (box) box.classList.remove("dragging"); cancelAnimationFrame(auto);
+    if (!dragging) { menu(); return; }
+    dragging = false;
+    const ids = [...box.children].map(x => x.dataset.id).filter(Boolean);
+    if (ids.join() === start) return;
+    const list = ids.map(id => photos.find(p => p.id === id)).filter(Boolean);
+    const ats = list.map(p => p.at).sort((a, c) => chat ? a - c : c - a);
+    for (let k = 1; k < ats.length; k++) if (chat ? ats[k] <= ats[k - 1] : ats[k] >= ats[k - 1]) ats[k] = ats[k - 1] + (chat ? 1 : -1);
+    const ch = list.map((p, k) => [p, ats[k]]).filter(([p, a]) => p.at !== a);
+    try {
+      await Promise.all(ch.map(([p, a]) => api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "", at: a } })));
+      for (const [p, a] of ch) p.at = a;
+    } catch (e) { if (e.status !== 401) toast("並べ替えられませんでした"); }
+    const keep = sc.scrollTop; sortPhotos(); renderPhotos(); setTab(tab); sc.scrollTop = keep;
+  };
+  b.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { clearTimeout(t); t = null; return; }
+    eat = false; x0 = fx = e.touches[0].clientX; y0 = fy = e.touches[0].clientY; clearTimeout(t);
+    t = setTimeout(() => {
+      t = null; lifted = true; eat = true; box = b.parentNode;
+      const r = b.getBoundingClientRect(); gx = x0 - r.left; gy = y0 - r.top;
+      b.classList.add("lift"); place(); if (navigator.vibrate) navigator.vibrate(15);
+    }, 450);
+  }, { passive: true });
+  b.addEventListener("touchmove", (e) => {
+    const q = e.touches[0]; if (!q) return;
+    if (!lifted) { if (t && (Math.abs(q.clientX - x0) > 10 || Math.abs(q.clientY - y0) > 10)) { clearTimeout(t); t = null; } return; }
+    e.preventDefault(); fx = q.clientX; fy = q.clientY;
+    if (!dragging && (Math.abs(fx - x0) > 8 || Math.abs(fy - y0) > 8)) {
+      if (box.querySelectorAll(".pt,.th").length < 2) return;
+      dragging = true; start = [...box.children].map(x => x.dataset.id).filter(Boolean).join(); box.classList.add("dragging"); auto = requestAnimationFrame(tick);
+    }
+    if (dragging) reorder(); else place();
+  }, { passive: false });
+  b.addEventListener("touchend", (e) => { if (lifted) e.preventDefault(); end(); });
+  b.addEventListener("touchcancel", () => { if (!dragging) { clearTimeout(t); t = null; if (lifted) { lifted = false; b.classList.remove("lift"); b.style.transform = ""; } return; } end(); });
+  b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!lifted && !eat) menu(); });
+  b.addEventListener("click", (e) => { if (eat) { eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
 // Long press (or right click) opens a menu; the tap that ends a long press is ignored.
 function longPress(b, fn) {
