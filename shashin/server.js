@@ -87,12 +87,14 @@ export default {
       return json({ ok: true });
     }
     if (api[0] === "clients" && api.length === 1 && req.method === "GET") {
-      const [c, n] = await Promise.all([
+      const [c, n, m] = await Promise.all([
         db.prepare("SELECT id,data,at FROM clients").all(),
         db.prepare("SELECT cid,COUNT(*) AS n,MAX(at) AS last FROM photos GROUP BY cid").all(),
+        db.prepare("SELECT cid,COUNT(*) AS n,MAX(at) AS last FROM msgs GROUP BY cid").all(),
       ]);
       const cnt = Object.fromEntries(n.results.map(r => [r.cid, r]));
-      return json(c.results.map(r => ({ id: r.id, data: toB64(r.data), at: r.at, n: cnt[r.id]?.n || 0, last: cnt[r.id]?.last || 0 })));
+      const mc = Object.fromEntries(m.results.map(r => [r.cid, r]));
+      return json(c.results.map(r => ({ id: r.id, data: toB64(r.data), at: r.at, n: cnt[r.id]?.n || 0, m: mc[r.id]?.n || 0, last: Math.max(cnt[r.id]?.last || 0, mc[r.id]?.last || 0) })));
     }
     if (api[0] === "clients" && api.length === 2 && ID_RE.test(api[1])) {
       const id = api[1];
@@ -103,7 +105,7 @@ export default {
         return json({ ok: true });
       }
       if (req.method === "DELETE") {
-        await db.batch([db.prepare("DELETE FROM photos WHERE cid=?").bind(id), db.prepare("DELETE FROM clients WHERE id=?").bind(id)]);
+        await db.batch([db.prepare("DELETE FROM photos WHERE cid=?").bind(id), db.prepare("DELETE FROM msgs WHERE cid=?").bind(id), db.prepare("DELETE FROM clients WHERE id=?").bind(id)]);
         return json({ ok: true });
       }
     }
@@ -137,6 +139,27 @@ export default {
       if (api.length === 3 && (api[2] === "thumb" || api[2] === "full") && req.method === "GET") {
         const v = await db.prepare(`SELECT ${api[2]} AS b FROM photos WHERE id=?`).bind(id).first("b");
         return v ? bin(v) : json({ error: "none" }, 404);
+      }
+    }
+    if (api[0] === "msgs" && api.length === 1 && req.method === "GET") {
+      const cid = url.searchParams.get("cid") || "";
+      if (!ID_RE.test(cid)) return json({ error: "bad" }, 400);
+      const r = await db.prepare("SELECT id,data,at FROM msgs WHERE cid=? ORDER BY at").bind(cid).all();
+      return json(r.results.map(x => ({ id: x.id, data: toB64(x.data), at: x.at })));
+    }
+    if (api[0] === "msgs" && api.length === 2 && ID_RE.test(api[1])) {
+      const id = api[1];
+      if (req.method === "PUT") {
+        const b = await req.json().catch(() => null);
+        const data = blob(b && b.data, 40000);
+        if (!data || !ID_RE.test(b.cid || "")) return json({ error: "bad" }, 400);
+        if (!(await db.prepare("SELECT 1 AS x FROM clients WHERE id=?").bind(b.cid).first("x"))) return json({ error: "noclient" }, 404);
+        await db.prepare("INSERT INTO msgs (id,cid,data,at) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data").bind(id, b.cid, data, Date.now()).run();
+        return json({ ok: true });
+      }
+      if (req.method === "DELETE") {
+        await db.prepare("DELETE FROM msgs WHERE id=?").bind(id).run();
+        return json({ ok: true });
       }
     }
     return json({ error: "notfound" }, 404);
