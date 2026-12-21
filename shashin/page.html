@@ -392,7 +392,7 @@ async function goHome() {
 function renderHome() {
   renderChips(true);
   const q = $("q").value.trim().toLowerCase(), box = $("clientList"); box.replaceChildren();
-  const list = clients.filter(c => !q || c.name.toLowerCase().includes(q)).sort((a, b) => (b.last - a.last) || a.name.localeCompare(b.name, "ja"));
+  const list = clients.filter(c => !q || c.name.toLowerCase().includes(q)).sort((a, b) => (a.at || 0) - (b.at || 0));
   if (!clients.length) box.append(el("div", "empty", "まだ取引先がありません。下の「＋ 取引先を追加」から作ってください。"));
   for (const c of list) {
     const b = el("button", "cl"); b.append(el("span", "nm", c.name), el("span", "ct", [c.n ? "写真" + c.n : "", c.m ? "チャット" + c.m : ""].filter(Boolean).join("・")), el("span", "ar", "›"));
