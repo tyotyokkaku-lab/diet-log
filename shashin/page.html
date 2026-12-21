@@ -135,6 +135,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 
 <section id="vHome" class="wrap" hidden>
   <div class="top"><h1>取引先フォト</h1><button class="ib" id="lockBtn" aria-label="ロック">🔒</button><button class="ib" id="setBtn" aria-label="設定">⚙</button></div>
+  <div class="chips" id="homeChips"></div>
   <input id="q" class="search" type="search" placeholder="取引先をさがす" autocomplete="off">
   <div id="clientList" class="list"></div>
   <button id="addClient" class="add">＋ 取引先を追加</button>
@@ -389,6 +390,7 @@ async function goHome() {
   if (!$("vHome").hidden) renderHome();
 }
 function renderHome() {
+  renderChips(true);
   const q = $("q").value.trim().toLowerCase(), box = $("clientList"); box.replaceChildren();
   const list = clients.filter(c => !q || c.name.toLowerCase().includes(q)).sort((a, b) => (b.last - a.last) || a.name.localeCompare(b.name, "ja"));
   if (!clients.length) box.append(el("div", "empty", "まだ取引先がありません。下の「＋ 取引先を追加」から作ってください。"));
@@ -398,10 +400,11 @@ function renderHome() {
   }
 }
 $("q").addEventListener("input", renderHome);
-function renderChips() {
-  const box = $("chips"), keep = box.scrollLeft; box.replaceChildren(); let on = null;
+function renderChips(home) {
+  const box = home ? $("homeChips") : $("chips"), keep = box.scrollLeft; box.replaceChildren(); let on = null;
   for (const c of [...clients].sort((a, b) => (a.at || 0) - (b.at || 0))) {
     const b = el("button", "chip" + (cur && c.id === cur.id ? " on" : ""), c.name);
+    if (home) { b.className = "chip"; b.onclick = () => openClient(c.id); box.append(b); continue; }
     b.onclick = () => { if (cur && c.id === cur.id) return; history.replaceState({ v: "client", id: c.id }, ""); openClient(c.id, true); };
     if (cur && c.id === cur.id) on = b; box.append(b);
   }
@@ -790,11 +793,26 @@ $("vDel").onclick = async () => {
     if (!photos.length) closeViewer(); else { vIdx = Math.min(vIdx, photos.length - 1); showPhoto(); }
   } catch { toast("削除できませんでした"); }
 };
-// swipe left/right in viewer
-(() => { let x0 = null, y0 = 0; const b = $("vImgBox");
-  b.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } }, { passive: true });
+// swipe left/right to move, drag down or tap outside the photo to close
+(() => { let x0 = null, y0 = 0, mode = null; const b = $("vImgBox"), im = $("vImg"), vw = $("viewer");
+  const reset = (anim) => { im.style.transition = anim ? "transform .2s" : ""; im.style.transform = ""; vw.style.background = ""; };
+  b.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; mode = null; im.style.transition = ""; } }, { passive: true });
+  b.addEventListener("touchmove", (e) => {
+    if (x0 == null || e.touches.length !== 1) return; const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (!mode && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) mode = dy > 0 && Math.abs(dy) > Math.abs(dx) ? "down" : "side";
+    if (mode === "down") { const d = Math.max(0, dy); im.style.transform = "translateY(" + d + "px) scale(" + Math.max(.8, 1 - d / 1500) + ")"; vw.style.background = "rgba(0,0,0," + Math.max(.3, 1 - d / 400) + ")"; }
+  }, { passive: true });
   b.addEventListener("touchend", (e) => { if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { const n = vIdx + (dx < 0 ? 1 : -1); if (n >= 0 && n < photos.length) { saveMemo(); vIdx = n; showPhoto(); } } });
+    if (mode === "down") { if (dy > 90) { reset(false); closeViewer(); } else reset(true); mode = null; return; }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { const n = vIdx + (dx < 0 ? 1 : -1); if (n >= 0 && n < photos.length) { saveMemo(); vIdx = n; showPhoto(); } } mode = null; });
+  b.addEventListener("touchcancel", () => { x0 = null; mode = null; reset(true); });
+  // A tap on the black area around the photo closes it.
+  b.addEventListener("click", (e) => {
+    if (e.target === im) { const r = im.getBoundingClientRect(), nw = im.naturalWidth, nh = im.naturalHeight;
+      if (nw && nh) { const sc = Math.min(r.width / nw, r.height / nh), w = nw * sc, h = nh * sc, l = r.left + (r.width - w) / 2, tp = r.top + (r.height - h) / 2;
+        if (e.clientX >= l && e.clientX <= l + w && e.clientY >= tp && e.clientY <= tp + h) return; } else return; }
+    closeViewer();
+  });
 })();
 
 // ---- start ----
