@@ -77,7 +77,7 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .vw .vt .dt{flex:1;text-align:center;font-weight:700}
 .vw .vi{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .vw .vi img{max-width:100%;max-height:100%;object-fit:contain}
-.vw .vi .ld{position:absolute;color:#aaa}
+.vw .vi .ld{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#ddd;font-size:13px;border-radius:999px;padding:4px 12px;white-space:nowrap}
 .vw .vb{padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;background:#111}
 .vw .vb input{width:100%;border:1px solid #444;background:#222;color:#fff;border-radius:12px;padding:11px 14px}
 .vw .vb .r{display:flex;gap:10px}
@@ -199,7 +199,34 @@ const openJ = async (b, aad) => JSON.parse(td.decode(await open_(S.dek, fromB64(
 const importDek = (raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 
 // ---- device memory (IndexedDB, non-extractable key) ----
-function idb() { return new Promise((res, rej) => { const r = indexedDB.open("torihiki-photo", 1); r.onupgradeneeded = () => r.result.createObjectStore("k"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+let dbp = null;
+function idb() {
+  return dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("torihiki-photo", 2);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("k")) d.createObjectStore("k"); if (!d.objectStoreNames.contains("c")) d.createObjectStore("c"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => { dbp = null; rej(r.error); };
+  }));
+}
+// Device cache of data exactly as the server holds it (still encrypted), so it is not downloaded again.
+async function cget(k) { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction("c").objectStore("c").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch { return undefined; } }
+async function cput(k, v) { try { const db = await idb(); await new Promise((res) => { const t = db.transaction("c", "readwrite"); t.objectStore("c").put(v, k); t.oncomplete = res; t.onerror = res; t.onabort = res; }); } catch {} }
+async function cdel(...ks) { try { const db = await idb(); await new Promise((res) => { const t = db.transaction("c", "readwrite"); for (const k of ks) t.objectStore("c").delete(k); t.oncomplete = res; t.onerror = res; }); } catch {} }
+const FULL_KEEP = 400;
+async function noteFull(id) {
+  const idx = (await cget("idx:full")) || []; const i = idx.indexOf(id); if (i >= 0) idx.splice(i, 1); idx.push(id);
+  const drop = idx.length > FULL_KEEP ? idx.splice(0, idx.length - FULL_KEEP) : [];
+  await cput("idx:full", idx); if (drop.length) await cdel(...drop.map(x => "f:" + x));
+}
+const inflight = new Map();
+function getEnc(kind, id) {
+  const k = kind[0] + ":" + id; if (inflight.has(k)) return inflight.get(k);
+  const pr = (async () => {
+    let enc = await cget(k);
+    if (!enc) { enc = await api("photos/" + id + "/" + kind, { raw: true }); await cput(k, enc); if (kind === "full") noteFull(id); }
+    return enc;
+  })().finally(() => inflight.delete(k));
+  inflight.set(k, pr); return pr;
+}
 async function memGet() { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction("k").objectStore("k").get("main"); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
 async function memSet(v) { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction("k", "readwrite"); v ? t.objectStore("k").put(v, "main") : t.objectStore("k").delete("main"); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 
@@ -210,7 +237,8 @@ async function api(path, opt = {}) {
   const r = await fetch(BASE + "/api/" + path, { method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   if (r.status === 401 && S.dek) { await lockNow(true); throw new ApiErr(401, "auth"); }
   if (!r.ok) { let c = ""; try { c = (await r.json()).error; } catch {} throw new ApiErr(r.status, c); }
-  return opt.raw ? new Uint8Array(await r.arrayBuffer()) : r.json();
+  if (opt.raw) return (r.headers.get("content-type") || "").startsWith("text/plain") ? fromB64(await r.text()) : new Uint8Array(await r.arrayBuffer());
+  return r.json();
 }
 
 // ---- ui helpers ----
@@ -307,11 +335,15 @@ document.addEventListener("visibilitychange", () => {
 // ---- home ----
 async function goHome() {
   show("vHome"); history.replaceState({ v: "home" }, "");
+  const dec = (rows) => Promise.all(rows.map(async (r) => ({ id: r.id, n: r.n, m: r.m || 0, last: r.last || r.at, ...(await openJ(r.data, "c:" + r.id)) })));
+  const cached = await cget("l:clients"); let shown = "";
+  if (cached) { try { clients = await dec(cached); renderHome(); shown = JSON.stringify(cached); } catch {} }
   try {
     const rows = await api("clients");
-    clients = await Promise.all(rows.map(async (r) => ({ id: r.id, n: r.n, last: r.last || r.at, ...(await openJ(r.data, "c:" + r.id)) })));
-  } catch (e) { if (e.status !== 401) toast("読み込めませんでした"); return; }
-  renderHome();
+    if (JSON.stringify(rows) === shown) return;
+    cput("l:clients", rows); clients = await dec(rows);
+  } catch (e) { if (e.status !== 401 && !shown) toast("読み込めませんでした"); return; }
+  if (!$("vHome").hidden) renderHome();
 }
 function renderHome() {
   const q = $("q").value.trim().toLowerCase(), box = $("clientList"); box.replaceChildren();
@@ -380,13 +412,25 @@ async function openClient(id, noPush) {
   cur = clients.find(c => c.id === id); if (!cur) return;
   if (!noPush) history.pushState({ v: "client", id }, "");
   openFind(false); show("vClient"); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
+  const client = cur, ck = "l:" + id;
+  const apply = async (d) => {
+    const p = await Promise.all(d.p.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)) })));
+    const m = await Promise.all(d.m.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.data, "x:" + r.id)) })));
+    if (cur !== client || $("vClient").hidden) return false;
+    photos = p; msgs = m; sortPhotos(); renderPhotos(); return true;
+  };
+  const cached = await cget(ck); let shown = "", first = true;
+  if (cached) { try { if (await apply(cached)) { setTab(tab, true); shown = JSON.stringify(cached); first = false; } } catch {} }
   try {
     const q = "?cid=" + encodeURIComponent(id);
     const [rows, mrows] = await Promise.all([api("photos" + q), api("msgs" + q)]);
-    photos = await Promise.all(rows.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)) })));
-    msgs = await Promise.all(mrows.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.data, "x:" + r.id)) })));
-  } catch (e) { if (e.status !== 401) $("chat").replaceChildren(el("div", "empty", "読み込めませんでした")); return; }
-  sortPhotos(); renderPhotos(); setTab(tab, true);
+    const d = { p: rows, m: mrows }, js = JSON.stringify(d);
+    if (js === shown) return;
+    cput(ck, d);
+    if (cur !== client || !$("viewer").hidden) return;
+    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 80;
+    if (await apply(d)) setTab(tab, first || atBottom);
+  } catch (e) { if (e.status !== 401 && first) $("chat").replaceChildren(el("div", "empty", "読み込めませんでした")); }
 }
 function setTab(t, scroll) {
   padBar(); tab = t; $("tabChat").classList.toggle("on", t === "chat"); $("tabGrid").classList.toggle("on", t === "grid");
@@ -553,7 +597,7 @@ async function pumpThumbs() {
     const b = thumbQ.shift(); const id = b.dataset.id; thumbRunning++;
     (async () => {
       try {
-        if (!thumbs.has(id)) { const enc = await api("photos/" + id + "/thumb", { raw: true }); const raw = await open_(S.dek, enc, "t:" + id); thumbs.set(id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); }
+        if (!thumbs.has(id)) { const enc = await getEnc("thumb", id); const raw = await open_(S.dek, enc, "t:" + id); thumbs.set(id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); }
         for (const im of document.querySelectorAll('[data-id="' + id + '"] img')) im.src = thumbs.get(id);
       } catch {} finally { thumbRunning--; pumpThumbs(); }
     })();
@@ -607,15 +651,17 @@ $("file").addEventListener("change", async (e) => {
     try {
       const img = await loadImage(files[i]);
       // Re-drawing on a canvas drops EXIF (GPS etc.).
-      let full = await jpeg(img, 2000, 0.82);
-      if (full.length > 1400000) full = await jpeg(img, 1600, 0.72);
+      let full = await jpeg(img, 1800, 0.8);
+      if (full.length > 1000000) full = await jpeg(img, 1600, 0.7);
       const thumb = await jpeg(img, 400, 0.7);
       if (img.close) img.close();
       const id = rid();
       const meta = { date: ymd(new Date(files[i].lastModified || Date.now())), memo: "", w: img.width, h: img.height };
       if (meta.date > ymd(new Date())) meta.date = ymd(new Date());
-      const body = { cid: client.id, meta: await sealJ(meta, "m:" + id), thumb: toB64(await seal(S.dek, thumb, "t:" + id)), full: toB64(await seal(S.dek, full, "f:" + id)) };
+      const encT = await seal(S.dek, thumb, "t:" + id), encF = await seal(S.dek, full, "f:" + id);
+      const body = { cid: client.id, meta: await sealJ(meta, "m:" + id), thumb: toB64(encT), full: toB64(encF) };
       await api("photos/" + id, { method: "PUT", body });
+      await cput("t:" + id, encT); await cput("f:" + id, encF); noteFull(id);
       thumbs.set(id, URL.createObjectURL(new Blob([thumb], { type: "image/jpeg" })));
       if (cur === client) { photos.push({ id, at: Date.now(), ...meta }); sortPhotos(); renderPhotos(); if (tab === "chat") setTab("chat", true); }
       client.n++; client.last = Date.now(); ok++;
@@ -638,15 +684,19 @@ async function showPhoto() {
   const p = photos[vIdx]; if (!p) return closeViewer();
   const t = ++vToken;
   $("vDate").textContent = dayLabel(p.date); $("vPos").textContent = (vIdx + 1) + "/" + photos.length; $("vMemo").value = p.memo || "";
-  $("vLoad").hidden = false; $("vImg").src = thumbs.get(p.id) || "";
+  $("vLoad").hidden = true; $("vLoad").textContent = "高画質を読み込み中…"; $("vImg").src = thumbs.get(p.id) || "";
   if (!$("vImg").src) $("vImg").removeAttribute("src");
+  const lt = setTimeout(() => { if (t === vToken) $("vLoad").hidden = false; }, 250);
   try {
-    const enc = await api("photos/" + p.id + "/full", { raw: true });
+    const enc = await getEnc("full", p.id);
     const raw = await open_(S.dek, enc, "f:" + p.id);
     if (t !== vToken) return;
     if (vUrl) URL.revokeObjectURL(vUrl);
     vUrl = URL.createObjectURL(new Blob([raw], { type: "image/jpeg" })); $("vImg").src = vUrl; $("vLoad").hidden = true;
-  } catch { if (t === vToken) $("vLoad").textContent = "読み込めませんでした"; }
+    // Fetch the neighbours in the background so swiping is instant.
+    for (const n of [vIdx + 1, vIdx - 1]) if (photos[n]) getEnc("full", photos[n].id).catch(() => {});
+  } catch { if (t === vToken) { $("vLoad").textContent = "読み込めませんでした"; $("vLoad").hidden = false; } }
+  finally { clearTimeout(lt); }
 }
 $("vClose").onclick = () => closeViewer();
 async function saveMeta(p) { await api("photos/" + p.id, { method: "PATCH", body: { meta: await sealJ({ date: p.date, memo: p.memo || "", w: p.w, h: p.h }, "m:" + p.id) } }); }
@@ -678,7 +728,7 @@ $("vDel").onclick = async () => {
   const p = photos[vIdx]; if (!p) return;
   if (!(await confirmDel("この写真を削除", "元に戻せません。"))) return;
   try {
-    await api("photos/" + p.id, { method: "DELETE" });
+    await api("photos/" + p.id, { method: "DELETE" }); cdel("t:" + p.id, "f:" + p.id);
     photos.splice(vIdx, 1); if (cur) cur.n = Math.max(0, cur.n - 1);
     if (thumbs.has(p.id)) { URL.revokeObjectURL(thumbs.get(p.id)); thumbs.delete(p.id); }
     renderPhotos();
