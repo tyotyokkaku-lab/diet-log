@@ -83,6 +83,22 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .vw .vb .r{display:flex;gap:10px}
 .vw .vb .r button{flex:1;border:1px solid #444;background:#222;color:#fff;border-radius:999px;padding:11px;font-weight:700}
 .vw .vb .r .del{color:#ff8a8a}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:4px 0 6px}
+.tabs button{flex:1;border:0;background:none;padding:10px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
+.tabs button.on{color:var(--navy);border-bottom-color:var(--navy)}
+.sep{text-align:center;margin:18px 0 8px}.sep span{background:#e6e2da;color:var(--sub);font-size:13px;font-weight:700;border-radius:999px;padding:3px 12px}
+.it{display:flex;flex-direction:column;align-items:flex-end;margin:0 0 10px}
+.bub{max-width:82%;background:var(--green);border:0;border-radius:18px 18px 4px 18px;padding:10px 14px;text-align:left;white-space:pre-wrap;word-break:break-word;line-height:1.5;font-size:16px}
+.pb{width:62%;max-width:300px;border:0;padding:5px;background:var(--green);border-radius:18px 18px 4px 18px;display:block}
+.pb img{width:100%;display:block;border-radius:14px;background:#d9d4ca;object-fit:cover}
+.pb .pm{display:block;text-align:left;padding:6px 6px 2px;font-size:15px;white-space:pre-wrap;word-break:break-word}
+.tm{font-size:12px;color:var(--sub);margin-top:3px}
+.cbar{align-items:flex-end}
+.cam{flex:none;width:48px;height:48px;border:1px solid var(--line);background:var(--card);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+.cbar textarea{flex:1;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:11px 16px;resize:none;max-height:140px;line-height:1.4;min-height:48px}
+.send{flex:none;height:48px;border:0;border-radius:999px;padding:0 18px;background:var(--navy);color:#fff;font-weight:800}
+.send:disabled{background:#a9b4c0}
+.sheet textarea{min-height:120px;resize:vertical}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
 </style></head><body>
 
@@ -106,9 +122,11 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 
 <section id="vClient" class="wrap" hidden>
   <div class="top"><button class="back" id="backBtn" aria-label="戻る">‹</button><h1 id="cName"></h1><button class="ib" id="editClient">編集</button></div>
+  <div class="tabs"><button id="tabChat" class="on">チャット</button><button id="tabGrid">写真一覧</button></div>
+  <div id="chat"></div>
+  <div id="photos" hidden></div>
   <div id="prog" class="prog" hidden></div>
-  <div id="photos"></div>
-  <div class="bar"><label class="big" id="addPhotoLbl">📷 写真を追加<input id="file" type="file" accept="image/*" multiple hidden></label></div>
+  <div class="bar cbar" id="cbar"><label class="cam" id="addPhotoLbl" aria-label="写真を追加">📷<input id="file" type="file" accept="image/*" multiple hidden></label><textarea id="msg" rows="1" placeholder="メッセージを入力" maxlength="5000"></textarea><button class="send" id="send" disabled>送信</button></div>
 </section>
 
 <div id="viewer" class="vw" hidden>
@@ -142,6 +160,7 @@ const dayLabel = (s) => { const d = new Date(s + "T00:00:00"); return isNaN(d) ?
 let S = { token: null, dek: null, remembered: false };
 let clients = [], cur = null, photos = [], vIdx = -1;
 const thumbs = new Map();
+let msgs = [], tab = "chat";
 
 // ---- crypto ----
 async function derive(pw, saltHex) {
@@ -254,10 +273,10 @@ $("unlockBtn").onclick = unlock;
 $("pw1").addEventListener("keydown", (e) => { if (e.key === "Enter") { if (!$("pw2wrap").hidden) $("pw2").focus(); else unlock(); } });
 $("pw2").addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
 async function lockNow(forget) {
-  S = { token: null, dek: null, remembered: false }; clients = []; photos = []; cur = null;
+  S = { token: null, dek: null, remembered: false }; clients = []; photos = []; msgs = []; cur = null;
   for (const u of thumbs.values()) URL.revokeObjectURL(u); thumbs.clear();
   closeViewer(); $("ov").hidden = true; $("sheet").replaceChildren();
-  $("clientList").replaceChildren(); $("photos").replaceChildren();
+  $("clientList").replaceChildren(); $("photos").replaceChildren(); $("chat").replaceChildren(); $("msg").value = "";
   if (forget) await memSet(null);
   startLock(forget === true ? "" : "");
 }
@@ -283,7 +302,7 @@ function renderHome() {
   const list = clients.filter(c => !q || c.name.toLowerCase().includes(q)).sort((a, b) => (b.last - a.last) || a.name.localeCompare(b.name, "ja"));
   if (!clients.length) box.append(el("div", "empty", "まだ取引先がありません。下の「＋ 取引先を追加」から作ってください。"));
   for (const c of list) {
-    const b = el("button", "cl"); b.append(el("span", "nm", c.name), el("span", "ct", c.n + "枚"), el("span", "ar", "›"));
+    const b = el("button", "cl"); b.append(el("span", "nm", c.name), el("span", "ct", [c.n ? "写真" + c.n : "", c.m ? "チャット" + c.m : ""].filter(Boolean).join("・")), el("span", "ar", "›"));
     b.onclick = () => openClient(c.id); box.append(b);
   }
 }
@@ -293,7 +312,7 @@ $("addClient").onclick = async () => {
   const id = rid();
   try { await api("clients/" + id, { method: "PUT", body: { data: await sealJ({ name }, "c:" + id) } }); }
   catch { toast("追加できませんでした"); return; }
-  clients.push({ id, name, n: 0, last: Date.now() }); renderHome(); openClient(id);
+  clients.push({ id, name, n: 0, m: 0, last: Date.now() }); renderHome(); openClient(id);
 };
 $("setBtn").onclick = () => sheet((sh, done) => {
   sh.append(el("h2", null, "設定"));
@@ -344,19 +363,98 @@ let thumbObs = null;
 async function openClient(id, noPush) {
   cur = clients.find(c => c.id === id); if (!cur) return;
   if (!noPush) history.pushState({ v: "client", id }, "");
-  show("vClient"); $("cName").textContent = cur.name; $("photos").replaceChildren(el("div", "empty", "読み込み中…"));
+  show("vClient"); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
   try {
-    const rows = await api("photos?cid=" + encodeURIComponent(id));
+    const q = "?cid=" + encodeURIComponent(id);
+    const [rows, mrows] = await Promise.all([api("photos" + q), api("msgs" + q)]);
     photos = await Promise.all(rows.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)) })));
-  } catch (e) { if (e.status !== 401) $("photos").replaceChildren(el("div", "empty", "読み込めませんでした")); return; }
-  sortPhotos(); renderPhotos();
+    msgs = await Promise.all(mrows.map(async (r) => ({ id: r.id, at: r.at, ...(await openJ(r.data, "x:" + r.id)) })));
+  } catch (e) { if (e.status !== 401) $("chat").replaceChildren(el("div", "empty", "読み込めませんでした")); return; }
+  sortPhotos(); renderPhotos(); setTab(tab, true);
+}
+function setTab(t, scroll) {
+  padBar(); tab = t; $("tabChat").classList.toggle("on", t === "chat"); $("tabGrid").classList.toggle("on", t === "grid");
+  $("chat").hidden = t !== "chat"; $("photos").hidden = t !== "grid";
+  if (t === "chat" && scroll) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  else if (t === "grid") window.scrollTo(0, 0);
+}
+$("tabChat").onclick = () => setTab("chat", true);
+$("tabGrid").onclick = () => setTab("grid");
+const hm = (t) => { const d = new Date(t); return d.getHours() + ":" + pad(d.getMinutes()); };
+function renderChat() {
+  const box = $("chat"); box.replaceChildren();
+  const items = [...photos.map(p => ({ k: "p", t: p.at, p })), ...msgs.map(m => ({ k: "m", t: m.at, m }))].sort((a, b) => a.t - b.t);
+  if (!items.length) { box.append(el("div", "empty", "まだ何もありません。下の欄にメッセージを入れるか、📷 で写真を追加してください。")); return; }
+  let day = null;
+  for (const it of items) {
+    const d = ymd(new Date(it.t));
+    if (d !== day) { day = d; const sp = el("div", "sep"); sp.append(el("span", null, dayLabel(d))); box.append(sp); }
+    const w = el("div", "it");
+    if (it.k === "m") { const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); w.append(b); }
+    else {
+      const p = it.p, b = el("button", "pb"); b.dataset.id = p.id; const im = el("img"); im.alt = "";
+      im.style.aspectRatio = p.w && p.h ? (p.w + "/" + p.h) : "4/3"; b.append(im);
+      if (p.memo) b.append(el("span", "pm", p.memo));
+      b.onclick = () => openViewer(photos.findIndex(x => x.id === p.id)); w.append(b);
+      if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
+    }
+    w.append(el("div", "tm", hm(it.t))); box.append(w);
+  }
+}
+function msgMenu(m) {
+  sheet((sh, done) => {
+    const pv = el("p", "note", m.text.length > 120 ? m.text.slice(0, 120) + "…" : m.text); pv.style.whiteSpace = "pre-wrap"; sh.append(pv);
+    const mn = el("div", "menu"), cp = el("button", null, "コピー"), ed = el("button", null, "修正"), dl = el("button", "del", "削除");
+    cp.onclick = async () => { done(); try { await navigator.clipboard.writeText(m.text); toast("コピーしました"); } catch { toast("コピーできませんでした"); } };
+    ed.onclick = () => { done(); editMsg(m); };
+    dl.onclick = async () => {
+      done(); if (!(await confirmDel("このメッセージを削除", "元に戻せません。"))) return;
+      try { await api("msgs/" + m.id, { method: "DELETE" }); msgs = msgs.filter(x => x !== m); if (cur) cur.m = Math.max(0, (cur.m || 0) - 1); renderChat(); }
+      catch { toast("削除できませんでした"); }
+    };
+    mn.append(cp, ed, dl); sh.append(mn);
+    const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+  });
+}
+function editMsg(m) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "メッセージを修正"));
+    const t = el("textarea"); t.value = m.text; t.maxLength = 5000; sh.append(t);
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", "保存");
+    c.onclick = () => done();
+    o.onclick = async () => {
+      const v = t.value.trim(); if (!v) return; done(); if (v === m.text) return;
+      try { await api("msgs/" + m.id, { method: "PUT", body: { cid: cur.id, data: await sealJ({ text: v }, "x:" + m.id) } }); m.text = v; renderChat(); }
+      catch { toast("保存できませんでした"); }
+    };
+    row.append(c, o); sh.append(row); setTimeout(() => t.focus(), 50);
+  });
+}
+const msgBox = $("msg");
+function fitMsg() { msgBox.style.height = "auto"; msgBox.style.height = Math.min(140, msgBox.scrollHeight + 2) + "px"; $("send").disabled = !msgBox.value.trim(); padBar(); }
+msgBox.addEventListener("input", fitMsg);
+function padBar() { $("vClient").style.paddingBottom = ($("cbar").offsetHeight + 24) + "px"; }
+$("send").onclick = async () => {
+  const text = msgBox.value.trim(); if (!text || !cur) return;
+  const client = cur, id = rid(); $("send").disabled = true;
+  try {
+    await api("msgs/" + id, { method: "PUT", body: { cid: client.id, data: await sealJ({ text }, "x:" + id) } });
+    if (cur === client) { msgs.push({ id, at: Date.now(), text }); msgBox.value = ""; fitMsg(); renderChat(); setTab("chat", true); }
+    client.m = (client.m || 0) + 1; client.last = Date.now();
+  } catch (e) { if (e.status !== 401) toast("送れませんでした"); $("send").disabled = !msgBox.value.trim(); }
+};
+// Keep the input bar above the iPhone keyboard.
+if (window.visualViewport) {
+  const vv = window.visualViewport, adj = () => { const off = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); $("cbar").style.transform = off ? "translateY(" + (-off) + "px)" : ""; };
+  vv.addEventListener("resize", adj); vv.addEventListener("scroll", adj);
 }
 function sortPhotos() { photos.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.at - a.at); }
 function renderPhotos() {
   const box = $("photos"); box.replaceChildren();
   if (thumbObs) thumbObs.disconnect();
   thumbObs = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }, { rootMargin: "300px" });
-  if (!photos.length) { box.append(el("div", "empty", "まだ写真がありません。下の「📷 写真を追加」から撮るか選んでください。")); return; }
+  renderChat();
+  if (!photos.length) { box.append(el("div", "empty", "まだ写真がありません。下の 📷 から撮るか選んでください。")); return; }
   let day = null, grid = null;
   photos.forEach((p, i) => {
     if (p.date !== day) { day = p.date; box.append(el("div", "day", dayLabel(day))); grid = el("div", "grid"); box.append(grid); }
@@ -374,7 +472,7 @@ async function pumpThumbs() {
     (async () => {
       try {
         if (!thumbs.has(id)) { const enc = await api("photos/" + id + "/thumb", { raw: true }); const raw = await open_(S.dek, enc, "t:" + id); thumbs.set(id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); }
-        b.querySelector("img").src = thumbs.get(id);
+        for (const im of document.querySelectorAll('[data-id="' + id + '"] img')) im.src = thumbs.get(id);
       } catch {} finally { thumbRunning--; pumpThumbs(); }
     })();
   }
@@ -396,7 +494,7 @@ $("editClient").onclick = () => sheet((sh, done) => {
     catch { toast("保存できませんでした"); }
   };
   dl.onclick = async () => {
-    done(); if (!(await confirmDel("「" + cur.name + "」を削除", "写真 " + photos.length + " 枚もすべて消えます。元に戻せません。"))) return;
+    done(); if (!(await confirmDel("「" + cur.name + "」を削除", "写真 " + photos.length + " 枚とチャット " + msgs.length + " 件もすべて消えます。元に戻せません。"))) return;
     try { await api("clients/" + cur.id, { method: "DELETE" }); clients = clients.filter(c => c !== cur); history.back(); }
     catch { toast("削除できませんでした"); }
   };
@@ -437,7 +535,7 @@ $("file").addEventListener("change", async (e) => {
       const body = { cid: client.id, meta: await sealJ(meta, "m:" + id), thumb: toB64(await seal(S.dek, thumb, "t:" + id)), full: toB64(await seal(S.dek, full, "f:" + id)) };
       await api("photos/" + id, { method: "PUT", body });
       thumbs.set(id, URL.createObjectURL(new Blob([thumb], { type: "image/jpeg" })));
-      if (cur === client) { photos.push({ id, at: Date.now(), ...meta }); sortPhotos(); renderPhotos(); }
+      if (cur === client) { photos.push({ id, at: Date.now(), ...meta }); sortPhotos(); renderPhotos(); if (tab === "chat") setTab("chat", true); }
       client.n++; client.last = Date.now(); ok++;
     } catch (err) { if (err.status === 401) break; toast((i + 1) + "枚目を送れませんでした"); }
   }
