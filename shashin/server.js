@@ -1,7 +1,7 @@
 // 取引先フォト: Cloudflare Worker + D1 (binding: DB), secret VAULT_ID.
 // PAGE and ICONS are injected by build.py.
-// The server only ever stores ciphertext: names, memos and photos are encrypted in the browser
-// with a key that never leaves the device. The server checks a token derived from the password.
+// Access needs the secret URL and a token derived from the password in the browser (the server
+// never sees the password). Names, chats and photos are stored as they are (not encrypted).
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 const MAX_FAILS_PER_DAY = 20;
@@ -88,22 +88,34 @@ export default {
       await db.prepare("UPDATE vault SET salt=?,auth=?,wrapped=?,at=? WHERE k='main'").bind(b.salt, await sha(b.token), b.wrapped, Date.now()).run();
       return json({ ok: true });
     }
+    // Data is stored as plain text / JPEG. Rows written before encryption was dropped still hold
+    // ciphertext (name/text NULL, plain=0); the app converts them once and sends them back plain.
+    const str = (v, max) => typeof v === "string" ? v.slice(0, max) : "";
+    const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+    if (api[0] === "pending" && req.method === "GET") {
+      const r = await db.batch([
+        db.prepare("SELECT COUNT(*) AS n FROM clients WHERE name IS NULL"),
+        db.prepare("SELECT COUNT(*) AS n FROM photos WHERE plain=0"),
+        db.prepare("SELECT COUNT(*) AS n FROM msgs WHERE text IS NULL"),
+      ]);
+      return json({ clients: r[0].results[0].n, photos: r[1].results[0].n, msgs: r[2].results[0].n });
+    }
     if (api[0] === "clients" && api.length === 1 && req.method === "GET") {
       const [c, n, m] = await Promise.all([
-        db.prepare("SELECT id,data,at FROM clients").all(),
+        db.prepare("SELECT id,name,data,at FROM clients").all(),
         db.prepare("SELECT cid,COUNT(*) AS n,MAX(at) AS last FROM photos GROUP BY cid").all(),
         db.prepare("SELECT cid,COUNT(*) AS n,MAX(at) AS last FROM msgs GROUP BY cid").all(),
       ]);
       const cnt = Object.fromEntries(n.results.map(r => [r.cid, r]));
       const mc = Object.fromEntries(m.results.map(r => [r.cid, r]));
-      return json(c.results.map(r => ({ id: r.id, data: toB64(r.data), at: r.at, n: cnt[r.id]?.n || 0, m: mc[r.id]?.n || 0, last: Math.max(cnt[r.id]?.last || 0, mc[r.id]?.last || 0) })));
+      return json(c.results.map(r => ({ id: r.id, ...(r.name != null ? { name: r.name } : { data: toB64(r.data) }), at: r.at, n: cnt[r.id]?.n || 0, m: mc[r.id]?.n || 0, last: Math.max(cnt[r.id]?.last || 0, mc[r.id]?.last || 0) })));
     }
     if (api[0] === "clients" && api.length === 2 && ID_RE.test(api[1])) {
       const id = api[1];
       if (req.method === "PUT") {
         const b = await req.json().catch(() => null);
-        const data = blob(b && b.data, 20000); if (!data) return json({ error: "bad" }, 400);
-        await db.prepare("INSERT INTO clients (id,data,at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data").bind(id, data, Date.now()).run();
+        const name = str(b && b.name, 60).trim(); if (!name) return json({ error: "bad" }, 400);
+        await db.prepare("INSERT INTO clients (id,data,name,at) VALUES (?,'',?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name, data=''").bind(id, name, Date.now()).run();
         return json({ ok: true });
       }
       if (req.method === "DELETE") {
@@ -114,24 +126,25 @@ export default {
     if (api[0] === "photos" && api.length === 1 && req.method === "GET") {
       const cid = url.searchParams.get("cid") || "";
       if (!ID_RE.test(cid)) return json({ error: "bad" }, 400);
-      const r = await db.prepare("SELECT id,meta,at FROM photos WHERE cid=? ORDER BY at DESC").bind(cid).all();
-      return json(r.results.map(x => ({ id: x.id, meta: toB64(x.meta), at: x.at })));
+      const r = await db.prepare("SELECT id,meta,at,date,memo,w,h,plain FROM photos WHERE cid=? ORDER BY at DESC").bind(cid).all();
+      return json(r.results.map(x => x.plain ? { id: x.id, at: x.at, date: x.date, memo: x.memo || "", w: x.w, h: x.h, plain: 1 } : { id: x.id, at: x.at, meta: toB64(x.meta) }));
     }
     if (api[0] === "photos" && api.length >= 2 && ID_RE.test(api[1])) {
       const id = api[1];
       if (api.length === 2 && req.method === "PUT") {
         const b = await req.json().catch(() => null);
-        if (!b || !ID_RE.test(b.cid || "")) return json({ error: "bad" }, 400);
-        const meta = blob(b.meta, 20000), thumb = b64ok(b.thumb, 600000), full = b64ok(b.full, 2600000);
-        if (!meta || !thumb || !full) return json({ error: "bad" }, 400);
+        if (!b || !ID_RE.test(b.cid || "") || !DATE_RE.test(b.date || "")) return json({ error: "bad" }, 400);
+        const thumb = b64ok(b.thumb, 600000), full = b64ok(b.full, 2600000);
+        if (!thumb || !full) return json({ error: "bad" }, 400);
         if (!(await db.prepare("SELECT 1 AS x FROM clients WHERE id=?").bind(b.cid).first("x"))) return json({ error: "noclient" }, 404);
-        await db.prepare("INSERT OR IGNORE INTO photos (id,cid,meta,thumb,full,at) VALUES (?,?,?,?,?,?)").bind(id, b.cid, meta, thumb, full, Date.now()).run();
+        await db.prepare("INSERT INTO photos (id,cid,meta,thumb,full,at,date,memo,w,h,plain) VALUES (?,?,'',?,?,?,?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET meta='',thumb=excluded.thumb,full=excluded.full,date=excluded.date,memo=excluded.memo,w=excluded.w,h=excluded.h,plain=1")
+          .bind(id, b.cid, thumb, full, Date.now(), b.date, str(b.memo, 500), Math.floor(Number(b.w)) || 0, Math.floor(Number(b.h)) || 0).run();
         return json({ ok: true });
       }
       if (api.length === 2 && req.method === "PATCH") {
         const b = await req.json().catch(() => null);
-        const meta = blob(b && b.meta, 20000); if (!meta) return json({ error: "bad" }, 400);
-        await db.prepare("UPDATE photos SET meta=? WHERE id=?").bind(meta, id).run();
+        if (!b || !DATE_RE.test(b.date || "")) return json({ error: "bad" }, 400);
+        await db.prepare("UPDATE photos SET date=?,memo=? WHERE id=? AND plain=1").bind(b.date, str(b.memo, 500), id).run();
         return json({ ok: true });
       }
       if (api.length === 2 && req.method === "DELETE") {
@@ -147,17 +160,17 @@ export default {
     if (api[0] === "msgs" && api.length === 1 && req.method === "GET") {
       const cid = url.searchParams.get("cid") || "";
       if (!ID_RE.test(cid)) return json({ error: "bad" }, 400);
-      const r = await db.prepare("SELECT id,data,at FROM msgs WHERE cid=? ORDER BY at").bind(cid).all();
-      return json(r.results.map(x => ({ id: x.id, data: toB64(x.data), at: x.at })));
+      const r = await db.prepare("SELECT id,data,text,at FROM msgs WHERE cid=? ORDER BY at").bind(cid).all();
+      return json(r.results.map(x => x.text != null ? { id: x.id, at: x.at, text: x.text } : { id: x.id, at: x.at, data: toB64(x.data) }));
     }
     if (api[0] === "msgs" && api.length === 2 && ID_RE.test(api[1])) {
       const id = api[1];
       if (req.method === "PUT") {
         const b = await req.json().catch(() => null);
-        const data = blob(b && b.data, 40000);
-        if (!data || !ID_RE.test(b.cid || "")) return json({ error: "bad" }, 400);
+        const text = str(b && b.text, 5000).trim();
+        if (!text || !ID_RE.test(b.cid || "")) return json({ error: "bad" }, 400);
         if (!(await db.prepare("SELECT 1 AS x FROM clients WHERE id=?").bind(b.cid).first("x"))) return json({ error: "noclient" }, 404);
-        await db.prepare("INSERT INTO msgs (id,cid,data,at) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data").bind(id, b.cid, data, Date.now()).run();
+        await db.prepare("INSERT INTO msgs (id,cid,data,text,at) VALUES (?,?,'',?,?) ON CONFLICT(id) DO UPDATE SET text=excluded.text, data=''").bind(id, b.cid, text, Date.now()).run();
         return json({ ok: true });
       }
       if (req.method === "DELETE") {
