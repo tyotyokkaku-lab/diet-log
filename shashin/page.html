@@ -119,6 +119,11 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 .chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 18px;font-size:16px;font-weight:600;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
 .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .chip.cadd{color:var(--navy);border-style:dashed}
+.pg{width:78%;max-width:340px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.pt{position:relative;width:calc(50% - 2px);aspect-ratio:1;border:0;padding:0;border-radius:12px;overflow:hidden;background:#d9d4ca}
+.pt img{width:100%;height:100%;object-fit:cover;display:block}
+.pt .mm{position:absolute;left:4px;right:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.it.hit .pg .pt{outline:2px solid #e0a43c}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
 </style></head><body>
 
@@ -518,22 +523,29 @@ function renderChat() {
   const box = $("chat"); box.replaceChildren();
   const items = [...photos.map(p => ({ k: "p", t: p.at, p })), ...msgs.map(m => ({ k: "m", t: m.at, m }))].sort((a, b) => a.t - b.t);
   if (!items.length) { box.append(el("div", "empty", "まだ何もありません。下の欄にメッセージを入れるか、📷 で写真を追加してください。")); return; }
-  let day = null;
-  for (const it of items) {
-    const d = ymd(new Date(it.t));
-    if (d !== day) { day = d; const sp = el("div", "sep"); sp.dataset.day = d; sp.append(el("span", null, dayLabel(d))); box.append(sp); }
-    const w = el("div", "it"); w.dataset.s = it.k === "m" ? it.m.text : (it.p.memo || "");
-    if (it.k === "m") { const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); w.append(b); }
-    else {
-      const p = it.p, b = el("button", "pb"); b.dataset.id = p.id; const im = el("img"); im.alt = "";
-      im.style.aspectRatio = p.w && p.h ? (p.w + "/" + p.h) : "4/3"; b.append(im);
-      if (!(p.w && p.h)) im.onload = () => { if (im.naturalWidth) im.style.aspectRatio = im.naturalWidth + "/" + im.naturalHeight; };
-      if (p.memo) b.append(el("span", "pm", p.memo));
-      b.onclick = () => openViewer(photos.findIndex(x => x.id === p.id)); w.append(b);
+  let day = null, run = [];
+  // Photos sent one after another (same day, no message between) go side by side, two per row, all the same size.
+  const flush = () => {
+    if (!run.length) return;
+    const w = el("div", "it"), g = el("div", "pg"); w.dataset.s = run.map(p => p.memo || "").filter(Boolean).join("\n");
+    for (const p of run) {
+      const b = el("button", "pt"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
+      if (p.memo) b.append(el("span", "mm", p.memo));
+      b.onclick = () => openViewer(photos.findIndex(x => x.id === p.id)); g.append(b);
       if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
     }
+    w.append(g, el("div", "tm", hm(run[run.length - 1].at))); box.append(w); run = [];
+  };
+  for (const it of items) {
+    const d = ymd(new Date(it.t));
+    if (d !== day) { flush(); day = d; const sp = el("div", "sep"); sp.dataset.day = d; sp.append(el("span", null, dayLabel(d))); box.append(sp); }
+    if (it.k === "p") { run.push(it.p); continue; }
+    flush();
+    const w = el("div", "it"); w.dataset.s = it.m.text;
+    const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); w.append(b);
     w.append(el("div", "tm", hm(it.t))); box.append(w);
   }
+  flush();
   if (!$("find").hidden) runFind(true);
 }
 // ---- text search in chat ----
@@ -561,7 +573,7 @@ function runFind(keep) {
   hits = [...$("chat").querySelectorAll(".it")].filter(w => norm(w.dataset.s).includes(q));
   for (const w of hits) {
     w.classList.add("hit");
-    const b = w.querySelector(".bub") || w.querySelector(".pm"); if (b) markText(b, w.dataset.s, raw);
+    const b = w.querySelector(".bub"); if (b) markText(b, w.dataset.s, raw);
   }
   if (!hits.length) { $("findN").textContent = "0件"; return; }
   hitIdx = hits.length - 1;
