@@ -1,0 +1,10 @@
+name = "torihiki-photo"
+main = "dist/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+# VAULT_ID (the secret part of the URL) is a Cloudflare secret: wrangler secret put VAULT_ID
+
+[[d1_databases]]
+binding = "DB"
+database_name = "torihiki-photo"
+database_id = "54f2e58a-f08c-4200-9b18-4c179aa942f4"
