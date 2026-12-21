@@ -734,7 +734,7 @@ if (window.visualViewport) {
   const vv = window.visualViewport, adj = () => { const v = $("vClient"), sc = SC(), end = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4; v.style.height = vv.height + "px"; v.style.top = vv.offsetTop + "px"; if (end) sc.scrollTop = sc.scrollHeight; };
   vv.addEventListener("resize", adj); vv.addEventListener("scroll", adj);
 }
-function sortPhotos() { photos.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.at - a.at); }
+function sortPhotos() { photos.sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.at - b.at); } // newest day first; within a day, same order as the chat
 function renderPhotos() {
   const box = $("photos"); box.replaceChildren();
   if (thumbObs) thumbObs.disconnect();
@@ -747,7 +747,7 @@ function renderPhotos() {
     if (p.date !== day) { day = p.date; const h = el("div", "day"); h.dataset.day = day; h.append(el("span", null, dayLabel(day))); box.append(h); grid = el("div", "grid"); box.append(grid); }
     const b = el("button", "th"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
     if (p.memo) b.append(el("span", "mm", p.memo));
-    b.onclick = () => openViewer(p.id, false); dragTile(b, () => photoMenu(p, false), false); grid.append(b);
+    b.onclick = () => openViewer(p.id, false); dragTile(b, () => photoMenu(p, false), true); grid.append(b);
     if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
   });
 }
