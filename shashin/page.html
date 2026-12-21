@@ -70,6 +70,7 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .menu{display:grid;gap:8px}
 .menu button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;text-align:left;font-weight:700}
 .menu .del{color:var(--red)}
+.swg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}.swg .pt{width:100%}
 /* viewer */
 .vw{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column;color:#fff}
 .vw .vt{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
@@ -882,13 +883,35 @@ async function deletePhoto(p) {
 function photoMenu(p, chat) {
   sheet((sh, done) => {
     sh.append(el("h2", null, "写真（" + dayLabel(ymd(new Date(p.at))) + "）"));
-    const mn = el("div", "menu"), op = el("button", null, "開く"), dt = el("button", null, "日付を変える"), sv = el("button", null, "保存"), dl = el("button", "del", "削除");
-    op.onclick = () => { done(); openViewer(p.id, chat); };
+    const mn = el("div", "menu"), dt = el("button", null, "日付を変える"), sv = el("button", null, "保存"), dl = el("button", "del", "削除");
+    const grp = (chat ? runOf(p.id) : photos.filter(x => x.date === p.date)).filter(x => x.id !== p.id);
+    if (grp.length) { const sw = el("button", null, "順番を入れ替える"); sw.onclick = () => { done(); swapPhoto(p, grp); }; mn.append(sw); }
     dt.onclick = () => { done(); changePhotoDate(p); };
     sv.onclick = () => { done(); sharePhoto(p); };
     dl.onclick = () => { done(); deletePhoto(p); };
-    mn.append(op, dt, sv, dl); sh.append(mn);
+    mn.append(dt, sv, dl); sh.append(mn);
     const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+  });
+}
+// Swap the order of two photos in the same group by exchanging their post times.
+function swapPhoto(p, grp) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "どの写真と入れ替える？"));
+    const g = el("div", "swg");
+    for (const q of grp) {
+      const b = el("button", "pt"), im = el("img"); im.alt = ""; b.append(im); g.append(b);
+      if (thumbs.has(q.id)) im.src = thumbs.get(q.id);
+      else getImg("thumb", q).then(raw => { thumbs.set(q.id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); im.src = thumbs.get(q.id); }).catch(() => {});
+      b.onclick = async () => {
+        done(); const a1 = p.at, a2 = q.at === p.at ? q.at + 1 : q.at;
+        try {
+          await Promise.all([api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "", at: a2 } }), api("photos/" + q.id, { method: "PATCH", body: { date: q.date, memo: q.memo || "", at: a1 } })]);
+          p.at = a2; q.at = a1; sortPhotos(); renderPhotos(); setTab(tab); toast("入れ替えました");
+        } catch (e) { if (e.status !== 401) toast("入れ替えられませんでした"); }
+      };
+    }
+    sh.append(g);
+    const row = el("div", "row"), c = el("button", null, "やめる"); c.onclick = () => done(); row.append(c); sh.append(row);
   });
 }
 // Long press (or right click) opens a menu; the tap that ends a long press is ignored.
