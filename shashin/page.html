@@ -129,6 +129,7 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 .pt img{width:100%;height:100%;object-fit:cover;display:block}
 .pt .mm{position:absolute;left:4px;right:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .it.hit .pg .pt{outline:2px solid #e0a43c}
+.pressed{transform:scale(.96);transition:transform .15s}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
 </style></head><body>
 
@@ -536,7 +537,7 @@ function renderChat() {
     for (const p of run) {
       const b = el("button", "pt"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
       if (p.memo) b.append(el("span", "mm", p.memo));
-      b.onclick = () => openViewer(p.id, true); g.append(b);
+      b.onclick = () => openViewer(p.id, true); longPress(b, () => photoMenu(p, true)); g.append(b);
       if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
     }
     w.append(g, el("div", "tm", hm(run[run.length - 1].at))); box.append(w); run = [];
@@ -547,7 +548,7 @@ function renderChat() {
     if (it.k === "p") { run.push(it.p); continue; }
     flush();
     const w = el("div", "it"); w.dataset.s = it.m.text;
-    const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); w.append(b);
+    const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); longPress(b, () => msgMenu(it.m)); w.append(b);
     w.append(el("div", "tm", hm(it.t))); box.append(w);
   }
   flush();
@@ -712,7 +713,7 @@ function renderPhotos() {
     if (p.date !== day) { day = p.date; const h = el("div", "day"); h.dataset.day = day; h.append(el("span", null, dayLabel(day))); box.append(h); grid = el("div", "grid"); box.append(grid); }
     const b = el("button", "th"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
     if (p.memo) b.append(el("span", "mm", p.memo));
-    b.onclick = () => openViewer(p.id, false); grid.append(b);
+    b.onclick = () => openViewer(p.id, false); longPress(b, () => photoMenu(p, false)); grid.append(b);
     if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
   });
 }
@@ -836,35 +837,66 @@ async function saveMemo() {
 }
 $("vMemo").addEventListener("change", saveMemo);
 $("vMemo").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
-$("vDateBtn").onclick = async () => {
-  const p = vList[vIdx]; if (!p) return;
-  const mates = runOf(p.id), id = p.id;
+// ---- photo actions (from the viewer or a long press) ----
+async function changePhotoDate(p) {
+  const mates = runOf(p.id);
   const r = await dateSheet("日付を変える", ymd(new Date(p.at)), mates.length > 1 ? "一緒に並んでいる写真（" + mates.length + "枚）もまとめて変える" : null);
-  if (!r) return;
+  if (!r) return false;
   const list = r.all && mates.length > 1 ? mates : [p];
   try {
     for (const x of list) { const at = moveAt(x.at, r.day); x.date = r.day; await saveMeta(x, at); x.at = at; }
-    sortPhotos(); renderPhotos(); vList = vChat ? chatOrder() : photos; vIdx = vList.findIndex(x => x.id === id); showPhoto();
-    toast(list.length > 1 ? list.length + "枚の日付を変えました" : "日付を変えました");
-  } catch { toast("保存できませんでした"); }
-};
-$("vShare").onclick = async () => {
-  const p = vList[vIdx]; if (!p || !vUrl) { toast("読み込み中です"); return; }
-  const blob = await (await fetch(vUrl)).blob();
-  const f = new File([blob], (cur ? cur.name : "photo").replace(/[\\/:*?"<>|]/g, "") + "_" + p.date + ".jpg", { type: "image/jpeg" });
+    sortPhotos(); renderPhotos();
+    toast(list.length > 1 ? list.length + "枚の日付を変えました" : "日付を変えました"); return true;
+  } catch { toast("保存できませんでした"); return false; }
+}
+async function sharePhoto(p) {
+  let raw; try { raw = await getImg("full", p); } catch { toast("読み込めませんでした"); return; }
+  const f = new File([raw], (cur ? cur.name : "photo").replace(/[\\/:*?"<>|]/g, "") + "_" + p.date + ".jpg", { type: "image/jpeg" });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch {} }
-  else { const a = document.createElement("a"); a.href = vUrl; a.download = f.name; a.click(); }
-};
-$("vDel").onclick = async () => {
-  const p = vList[vIdx]; if (!p) return;
-  if (!(await confirmDel("この写真を削除", "元に戻せません。"))) return;
+  else { const u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+}
+async function deletePhoto(p) {
+  if (!(await confirmDel("この写真を削除", "元に戻せません。"))) return false;
   try {
     await api("photos/" + p.id, { method: "DELETE" }); cdel("t:" + p.id, "f:" + p.id, "pt:" + p.id, "pf:" + p.id);
-    photos.splice(photos.indexOf(p), 1); if (vList !== photos) vList.splice(vIdx, 1); if (cur) cur.n = Math.max(0, cur.n - 1);
+    const k = photos.indexOf(p); if (k >= 0) photos.splice(k, 1);
+    if (vList !== photos) { const q = vList.indexOf(p); if (q >= 0) vList.splice(q, 1); }
+    if (cur) cur.n = Math.max(0, cur.n - 1);
     if (thumbs.has(p.id)) { URL.revokeObjectURL(thumbs.get(p.id)); thumbs.delete(p.id); }
-    renderPhotos();
-    if (!vList.length) closeViewer(); else { vIdx = Math.min(vIdx, vList.length - 1); showPhoto(); }
-  } catch { toast("削除できませんでした"); }
+    renderPhotos(); return true;
+  } catch { toast("削除できませんでした"); return false; }
+}
+function photoMenu(p, chat) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "写真（" + dayLabel(ymd(new Date(p.at))) + "）"));
+    const mn = el("div", "menu"), op = el("button", null, "開く"), dt = el("button", null, "日付を変える"), sv = el("button", null, "保存・共有"), dl = el("button", "del", "削除");
+    op.onclick = () => { done(); openViewer(p.id, chat); };
+    dt.onclick = () => { done(); changePhotoDate(p); };
+    sv.onclick = () => { done(); sharePhoto(p); };
+    dl.onclick = () => { done(); deletePhoto(p); };
+    mn.append(op, dt, sv, dl); sh.append(mn);
+    const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+  });
+}
+// Long press (or right click) opens a menu; the tap that ends a long press is ignored.
+function longPress(b, fn) {
+  let t = null, x0 = 0, y0 = 0, fired = false;
+  const stop = () => { clearTimeout(t); t = null; };
+  b.addEventListener("touchstart", (e) => { if (e.touches.length !== 1) return stop(); fired = false; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; stop(); t = setTimeout(() => { t = null; fired = true; b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 200); fn(); }, 500); }, { passive: true });
+  b.addEventListener("touchmove", (e) => { const q = e.touches[0]; if (q && (Math.abs(q.clientX - x0) > 10 || Math.abs(q.clientY - y0) > 10)) stop(); }, { passive: true });
+  b.addEventListener("touchend", (e) => { stop(); if (fired) e.preventDefault(); });
+  b.addEventListener("touchcancel", stop);
+  b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!fired) fn(); });
+  b.addEventListener("click", (e) => { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+$("vDateBtn").onclick = async () => {
+  const p = vList[vIdx]; if (!p) return; const id = p.id;
+  if (await changePhotoDate(p)) { vList = vChat ? chatOrder() : photos; vIdx = vList.findIndex(x => x.id === id); showPhoto(); }
+};
+$("vShare").onclick = () => { const p = vList[vIdx]; if (p) sharePhoto(p); };
+$("vDel").onclick = async () => {
+  const p = vList[vIdx]; if (!p) return;
+  if (await deletePhoto(p)) { if (!vList.length) closeViewer(); else { vIdx = Math.min(vIdx, vList.length - 1); showPhoto(); } }
 };
 // swipe left/right to move, drag down or tap outside the photo to close
 (() => { let x0 = null, y0 = 0, mode = null; const b = $("vImgBox"), im = $("vImg"), vw = $("viewer");
