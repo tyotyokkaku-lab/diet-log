@@ -450,17 +450,17 @@ $("addClient").onclick = async () => {
 $("setBtn").onclick = () => sheet((sh, done) => {
   sh.append(el("h2", null, "設定"));
   const m = el("div", "menu");
-  if (cur) {
-    const rn = el("button", null, "「" + cur.name + "」の名前を変える"), dl = el("button", "del", "「" + cur.name + "」を削除");
-    rn.onclick = () => { done(); renameClient(); }; dl.onclick = () => { done(); deleteClient(); };
-    m.append(rn, dl);
-  }
+  const up = el("button", null, "🔄 最新版に更新");
+  // The page is never cached (no-store), so reloading always gets the newest version. Saved photos stay.
+  up.onclick = () => { done(); location.reload(); };
+  m.append(up);
   const pw = el("button", null, "パスワードを変える");
   pw.onclick = async () => { done(); changePassword(); };
   const fg = el("button", null, S.remembered ? "この端末のパスワード省略をやめる" : "この端末でパスワードを省略する");
   fg.onclick = async () => { if (S.remembered) { await memSet(null); S.remembered = false; toast("次からパスワードが必要です"); } else { await memSet({ dek: S.dek, token: S.token }); S.remembered = true; toast("この端末ではパスワードを省略します"); } done(); };
   const lk = el("button", null, "🔒 ロックする"); lk.onclick = () => { done(); lockNow(false); };
   m.append(pw, fg, lk); sh.append(m);
+  sh.append(el("p", "note", "今のバージョン：__BUILD__"));
   sh.append(el("p", "note", "開けるのはこの秘密のURLとパスワードの両方を持っている人だけです。パスワードはサーバーに送らず、この端末で計算した合図だけを送っています。写真やチャットは暗号化せずにサーバー（Cloudflare）に保存しています。写真の位置情報（GPS）は送る前に消しています。"));
   const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
 });
@@ -762,16 +762,6 @@ window.addEventListener("popstate", (e) => {
   const st = e.state || {};
   if (st.v === "client" && (!cur || cur.id !== st.id)) openClient(st.id, true);
 });
-async function renameClient() {
-  const name = await ask("名前を変える", cur.name, "保存"); if (!name || name === cur.name) return;
-  try { await api("clients/" + cur.id, { method: "PUT", body: { name } }); cur.name = name; $("cName").textContent = name; renderChips(); }
-  catch { toast("保存できませんでした"); }
-}
-async function deleteClient() {
-  if (!(await confirmDel("「" + cur.name + "」を削除", "写真 " + photos.length + " 枚とチャット " + msgs.length + " 件もすべて消えます。元に戻せません。"))) return;
-  try { await api("clients/" + cur.id, { method: "DELETE" }); const gone = cur; clients = clients.filter(c => c !== gone); cur = null; try { localStorage.removeItem(LAST); } catch {} openStart(); toast("「" + gone.name + "」を削除しました"); }
-  catch { toast("削除できませんでした"); }
-}
 
 // ---- adding photos ----
 async function loadImage(file) {
