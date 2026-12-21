@@ -104,7 +104,7 @@ input,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .send{flex:none;height:48px;border:0;border-radius:999px;padding:0 18px;background:var(--navy);color:#fff;font-weight:800}
 .send:disabled{background:#a9b4c0}
 .sheet textarea{min-height:120px;resize:vertical}
-.tools{position:sticky;top:calc(var(--hh,0px) + 8px);z-index:5;display:flex;gap:8px;margin:10px 0 0;pointer-events:none}
+.tools{position:sticky;top:8px;z-index:5;display:flex;gap:8px;margin:10px 0 0;pointer-events:none}
 .tools>*{pointer-events:auto}
 .tools.open{margin-bottom:6px}
 .jump{position:relative;display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:15px;font-weight:700;color:var(--navy);box-shadow:0 1px 5px rgba(0,0,0,.1)}
@@ -132,8 +132,11 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
 .pressed{transform:scale(.96);transition:transform .15s}
 .noclient .tabs,.noclient #tools,.noclient #cbar,.noclient #photos,.noclient #prog{display:none!important}
 /* Title, client names and tabs stay at the top while the chat scrolls. */
-#vClient{padding-top:0}
-.chead{position:sticky;top:0;z-index:10;background:var(--bg);margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+/* The window never scrolls here: only #scr (between header and input bar) does. iPhone loses taps with sticky headers on a scrolling window. */
+#vClient{position:fixed;left:0;right:0;top:0;height:100%;max-width:none;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden}
+#vClient>.cbar{position:static;flex:none}
+#scr{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 max(16px,env(safe-area-inset-right,0px),calc((100% - 688px) / 2)) 16px max(16px,env(safe-area-inset-left,0px),calc((100% - 688px) / 2))}
+.chead{flex:none;z-index:10;background:var(--bg);padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 .chead .tabs{margin-bottom:0}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
 </style></head><body>
@@ -163,10 +166,12 @@ mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
   <div class="chips" id="chips"></div>
   <div class="tabs"><button id="tabChat" class="on">チャット</button><button id="tabGrid">写真一覧</button></div>
   </div>
+  <div id="scr">
   <div class="tools" id="tools"><label class="jump" id="jump" hidden>🔍 日付<select id="jumpSel" aria-label="日付で探す"></select></label><button class="jump" id="findBtn">🔎 文字</button><div class="find" id="find" hidden><input id="findQ" type="search" placeholder="文字で探す" autocomplete="off" enterkeyhint="search"><span id="findN"></span><button id="findUp" aria-label="前（古い方）">▲</button><button id="findDn" aria-label="次（新しい方）">▼</button><button id="findX" aria-label="閉じる">✕</button></div></div>
   <div id="chat"></div>
   <div id="photos" hidden></div>
   <div id="prog" class="prog" hidden></div>
+  </div>
   <div class="bar cbar" id="cbar"><div class="pdrow"><span>投稿日</span><label class="pday" id="pday"><span id="pdayTxt"></span> ▾<input type="date" id="pdayIn" aria-label="投稿日"></label><button id="pdayReset" hidden>今日に戻す</button></div><label class="cam" id="addPhotoLbl" aria-label="写真を追加">📷<input id="file" type="file" accept="image/*" multiple hidden></label><textarea id="msg" rows="1" placeholder="メッセージを入力" maxlength="5000"></textarea><button class="send" id="send" disabled>送信</button></div>
 </section>
 
@@ -273,7 +278,8 @@ async function api(path, opt = {}) {
 }
 
 // ---- ui helpers ----
-function show(v) { for (const id of ["vLock", "vHome", "vClient"]) $(id).hidden = id !== v; window.scrollTo(0, 0); }
+function show(v) { for (const id of ["vLock", "vHome", "vClient"]) $(id).hidden = id !== v; window.scrollTo(0, 0); SC().scrollTop = 0; }
+function SC() { return $("scr"); }
 let toastT; function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function sheet(build) {
@@ -520,7 +526,7 @@ async function openClient(id, noPush) {
     if (js === shown) return;
     cput(ck, d);
     if (cur !== client || !$("viewer").hidden) return;
-    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 80;
+    const sc = SC(), atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 80;
     if (await apply(d)) setTab(tab, first || atBottom);
   } catch (e) { if (e.status !== 401 && first) $("chat").replaceChildren(el("div", "empty", "読み込めませんでした")); }
 }
@@ -529,8 +535,8 @@ function setTab(t, scroll) {
   $("chat").hidden = t !== "chat"; $("photos").hidden = t !== "grid";
   if (t !== "chat" && !$("find").hidden) openFind(false);
   fillJump(); $("findBtn").hidden = t !== "chat" || !$("find").hidden;
-  if (t === "chat" && scroll) requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  else if (t === "grid") window.scrollTo(0, 0);
+  if (t === "chat" && scroll) requestAnimationFrame(() => { SC().scrollTop = SC().scrollHeight; });
+  else if (t === "grid") SC().scrollTop = 0;
 }
 function fillJump() {
   const box = tab === "chat" ? $("chat") : $("photos"), sel = $("jumpSel");
@@ -542,7 +548,7 @@ function fillJump() {
 $("jumpSel").addEventListener("change", (e) => {
   const d = e.target.value; e.target.value = ""; if (!d) return;
   const box = tab === "chat" ? $("chat") : $("photos"), t = box.querySelector('[data-day="' + d + '"]'); if (!t) return;
-  window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - $("chead").offsetHeight - 56, behavior: "smooth" });
+  SC().scrollTo({ top: t.getBoundingClientRect().top - SC().getBoundingClientRect().top + SC().scrollTop - 56, behavior: "smooth" });
   const sp = t.querySelector("span"); sp.classList.remove("flash"); void sp.offsetWidth; sp.classList.add("flash");
 });
 $("tabChat").onclick = () => setTab("chat");
@@ -615,7 +621,7 @@ function goHit() {
   const w = hits[hitIdx]; if (!w) return; w.classList.add("cur");
   $("findN").textContent = (hitIdx + 1) + "/" + hits.length;
   const r = w.getBoundingClientRect();
-  window.scrollTo({ top: r.top + window.scrollY - window.innerHeight / 2 + r.height / 2, behavior: "smooth" });
+  const sc = SC(); sc.scrollTo({ top: r.top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight / 2 + r.height / 2, behavior: "smooth" });
 }
 function openFind(on) {
   $("find").hidden = !on; $("findBtn").hidden = on; $("jump").hidden = on || !$("jumpSel").options.length || $("jumpSel").options.length < 2;
@@ -710,7 +716,7 @@ function runOf(id) {
 const msgBox = $("msg");
 function fitMsg() { msgBox.style.height = "auto"; msgBox.style.height = Math.min(140, msgBox.scrollHeight + 2) + "px"; $("send").disabled = !msgBox.value.trim(); padBar(); }
 msgBox.addEventListener("input", fitMsg);
-function padBar() { $("vClient").style.paddingBottom = ($("cbar").offsetHeight + 24) + "px"; }
+function padBar() {}
 $("send").onclick = async () => {
   const text = msgBox.value.trim(); if (!text || !cur) return;
   const client = cur, id = rid(), at = postAt(); $("send").disabled = true;
@@ -722,14 +728,14 @@ $("send").onclick = async () => {
 };
 // Keep the input bar above the iPhone keyboard.
 if (window.visualViewport) {
-  const vv = window.visualViewport, adj = () => { const off = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); $("cbar").style.transform = off ? "translateY(" + (-off) + "px)" : ""; };
+  const vv = window.visualViewport, adj = () => { const v = $("vClient"), sc = SC(), end = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4; v.style.height = vv.height + "px"; v.style.top = vv.offsetTop + "px"; if (end) sc.scrollTop = sc.scrollHeight; };
   vv.addEventListener("resize", adj); vv.addEventListener("scroll", adj);
 }
 function sortPhotos() { photos.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.at - a.at); }
 function renderPhotos() {
   const box = $("photos"); box.replaceChildren();
   if (thumbObs) thumbObs.disconnect();
-  thumbObs = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }, { rootMargin: "300px" });
+  thumbObs = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }, { root: $("scr"), rootMargin: "300px" });
   renderChat();
   setTimeout(fillJump);
   if (!photos.length) { box.append(el("div", "empty", "まだ写真がありません。下の 📷 から撮るか選んでください。")); return; }
