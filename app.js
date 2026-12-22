@@ -11,7 +11,7 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
 const MODEL = "claude-sonnet-5-6";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-12-22c";
+const APP_VERSION = "2026-12-22d";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
@@ -793,6 +793,7 @@ function renderDict() {
     byName.get(d.name).keys.push(k);
   }
   const rows = [...byName.values()].sort((a, b) => (b.count || 0) - (a.count || 0));
+  $("dictCount").textContent = `${new Set(Object.values(state.dict).map((d) => d.name)).size}件`;
   $("dictTable").innerHTML = rows.length ? rows.map((d) => `<div class="dict-row">
       <span class="nm">${esc(d.name)}<small>${r0(d.kcal)} kcal・P ${r1(d.p)} / F ${r1(d.f)} / C ${r1(d.c)}・${SOURCE_LABEL[d.source] || ""}</small></span>
       <button data-keys="${esc(d.keys.join("\n"))}">削除</button></div>`).join("")

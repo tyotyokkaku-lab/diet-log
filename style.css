@@ -313,3 +313,12 @@ dialog { max-height: 90dvh; overflow-y: auto; }
 .cand-head { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; }
 .cand-count { font-weight: 700; color: var(--accent); }
 .cand-head .badge { margin-left: 4px; }
+
+/* マイ辞書：最初は折りたたむ */
+.dict-box > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.dict-box > summary::-webkit-details-marker { display: none; }
+.dict-box > summary h2 { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.dict-box > summary h2 small { color: var(--muted); font-weight: 500; font-size: 14px; }
+.dict-box > summary::after { content: "開く ▾"; color: var(--accent); font-size: 14px; font-weight: 600; }
+.dict-box[open] > summary::after { content: "閉じる ▴"; }
+.dict-box[open] > summary { margin-bottom: 8px; }
