@@ -2,7 +2,7 @@
 // rooms/{合言葉} の1つのドキュメントに、日にちごとの予定を入れる。
 // 同じ日を両方が変えたときは、更新時刻 u が新しい方を使う。
 // 合言葉ごとに別の接続を作れる（ふたりの合言葉と、友達との合言葉を同時に使うため）。
-import { FIREBASE_CONFIG } from "./firebase-config.js?v=2026-12-22a";
+import { FIREBASE_CONFIG } from "./firebase-config.js?v=2026-12-22b";
 
 export const syncConfigured = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.projectId);
 
