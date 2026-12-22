@@ -313,3 +313,6 @@ dialog { max-height: 90dvh; overflow-y: auto; }
 .cand-head { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; }
 .cand-count { font-weight: 700; color: var(--accent); }
 .cand-head .badge { margin-left: 4px; }
+
+/* 設定画面のリンクボタン（比較ページへ） */
+.link-btn { display: block; text-align: center; margin-top: 14px; padding: 10px; min-height: 44px; box-sizing: border-box; border: 1px solid var(--line, #ddd); border-radius: 10px; color: var(--accent); font-weight: 600; text-decoration: none; }

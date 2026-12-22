@@ -198,7 +198,7 @@ function renderSummary() {
 }
 
 async function run() {
-  if (!getKey()) { alert("APIキーが見つかりません。Safariで食事ログを開き、「設定」でAPIキーを保存してから、このページを開き直してください。"); return; }
+  if (!getKey()) { alert("APIキーが見つかりません。「‹ 戻る」で食事ログに戻り、「設定」でAPIキーを保存してから、もう一度このページを開いてください。"); return; }
   const text = $("note").value.trim();
   if (!photos.length && !text) { alert("写真を選ぶか、食べたものを入力してください。"); return; }
   const ans = answer();
@@ -240,4 +240,4 @@ $("thumbs").addEventListener("click", (e) => {
 });
 $("clearPhotos").addEventListener("click", () => { photos = []; renderPhotos(); });
 $("runBtn").addEventListener("click", run);
-$("keyState").textContent = getKey() ? "APIキー：保存済み（食事ログの設定のキーを使います）" : "APIキー：未設定（Safariで食事ログの「設定」から保存してください）";
+$("keyState").textContent = getKey() ? "APIキー：保存済み（食事ログの設定のキーを使います）" : "APIキー：未設定（「‹ 戻る」で食事ログに戻り、「設定」で保存してください）";
