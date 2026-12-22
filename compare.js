@@ -3,8 +3,8 @@
 import Anthropic from "./vendor/anthropic-sdk-1.3.0.js";
 
 const MODELS = [
-  { id: "claude-opus-5-5", label: "今のモデル（Opus 5.5）" },
-  { id: "claude-sonnet-5-6", label: "Sonnet 5.6" },
+  { id: "claude-opus-5-5", label: "Opus 5.5（前のモデル）" },
+  { id: "claude-sonnet-5-6", label: "Sonnet 5.6（今のモデル）" },
 ];
 // 100万トークンあたりの料金（ドル）。フォールバックで別モデルが答えたとき用に候補も入れておく
 const PRICE = {

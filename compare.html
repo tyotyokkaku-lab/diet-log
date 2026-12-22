@@ -10,7 +10,7 @@
   <title>モデル比較</title>
   <meta name="theme-color" content="#2f7d5b">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="style.css?v=2026-12-22a">
+  <link rel="stylesheet" href="style.css?v=2026-12-22b">
   <style>
     html, body, button, input, select, textarea, label, a { touch-action: manipulation; }
     .topbar { justify-content: center; }
@@ -46,7 +46,7 @@
   <header class="topbar"><a href="./" class="back">‹ 戻る</a><h1>モデル比較（テスト用）</h1></header>
   <main>
     <div class="card">
-      <p class="hint" style="margin-top:0">食事ログの「写真から計算」と同じ指示で、<b>今のモデル（Opus 5.5）</b>と<b>Sonnet 5.6</b>に同じ写真を送り、結果・時間・料金を並べます。食事ログの記録や設定は変わりません。1回の比較で、2つのモデル分の料金がかかります。</p>
+      <p class="hint" style="margin-top:0">食事ログの「写真から計算」と同じ指示で、<b>前のモデル（Opus 5.5）</b>と<b>今のモデル（Sonnet 5.6）</b>に同じ写真を送り、結果・時間・料金を並べます。食事ログの記録や設定は変わりません。1回の比較で、2つのモデル分の料金がかかります。</p>
       <p class="hint" id="keyState"></p>
       <label class="photo-btn">写真を選ぶ（6枚まで）<input type="file" id="photoInput" accept="image/*" multiple hidden></label>
       <div class="thumbs" id="thumbs"></div>
@@ -64,6 +64,6 @@
     <div id="summary"></div>
     <div id="results"></div>
   </main>
-  <script type="module" src="compare.js?v=2026-12-22b"></script>
+  <script type="module" src="compare.js?v=2026-12-22c"></script>
 </body>
 </html>
