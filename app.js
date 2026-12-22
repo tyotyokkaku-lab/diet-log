@@ -11,7 +11,7 @@ const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
 const MODEL = "claude-sonnet-5-6";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-12-22b";
+const APP_VERSION = "2026-12-22c";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
