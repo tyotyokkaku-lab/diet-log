@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-21l';
+  const APP_VERSION = '2026-12-22a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -734,7 +734,20 @@
     document.activeElement && document.activeElement.blur();
     if (view !== 'list') show('list'); else { render(); scrollEnd(); }
     toast(same.length ? `前の「${data.item}」と合わせて ${fmt(data.amount)}円にしました` : '記録しました');
+    recFeedback();
   });
+  // 記録を押した感じを出す：ボタンが「✓」に変わって色が変わる・入った行が光る・iPhoneは軽く震える
+  const hapticSw = (() => { const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; l.setAttribute('aria-hidden', 'true'); const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.appendChild(i); document.body.appendChild(l); return l; })();
+  function haptic() { try { if (navigator.vibrate) navigator.vibrate(15); else hapticSw.click(); } catch {} }
+  let recT = null;
+  function recFeedback() {
+    haptic();
+    const b = $('qRec');
+    clearTimeout(recT); b.classList.remove('recDone'); void b.offsetWidth;
+    b.classList.add('recDone'); b.textContent = '✓';
+    recT = setTimeout(() => { b.classList.remove('recDone'); b.textContent = '記録'; }, 900);
+    requestAnimationFrame(() => { const r = document.querySelector('#latest tr'); if (r) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } });
+  }
   // 新しく記録する（下の入力欄から入れたとき・未を外したとき）
   function addEntry(data) {
     // 決まりのある項目（家賃→地代家賃・経費50% など）は、入れたときに同じ設定にする
