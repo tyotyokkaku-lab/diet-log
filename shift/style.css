@@ -422,26 +422,3 @@ body.picking .toast { display: none; }
 /* 彼氏・彼女・友達のカレンダー：マスの高さを「予定2つ分」で固定し、ページを切り替えても同じ日が同じ場所に出るようにする */
 #personCal .day { min-height: 72px; }
 
-/* 読み取りの比較 */
-.model-seg button { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
-.model-seg button small { font-size: .7rem; color: var(--muted); }
-.model-seg button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-.cmp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-.cmp-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cmp-card.err { border-color: var(--danger); }
-.cmp-sub { font-size: .72rem; color: var(--muted); }
-.cmp-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 4px 0; font-size: .82rem; }
-.cmp-card dt { color: var(--muted); }
-.cmp-card dd { margin: 0; font-weight: 700; text-align: right; }
-.cmp-card button { margin-top: auto; min-height: 38px; font-size: .85rem; padding: 4px 6px; }
-.cmp-table-wrap { max-height: 60vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
-.cmp-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
-.cmp-table th, .cmp-table td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
-.cmp-table thead th { position: sticky; top: 0; background: var(--card); }
-.cmp-table tbody th { white-space: nowrap; font-weight: 600; }
-.cmp-table tr.diff td, .cmp-table tr.diff th { background: #fff3cd; }
-@media (prefers-color-scheme: dark) { .cmp-table tr.diff td, .cmp-table tr.diff th { background: #3d3018; } }
-.cmp-none { color: var(--muted); }
-.cmp-h { font-size: .9rem; margin: 10px 0 6px; }
-.cmp-all { margin-top: 10px; }
-.cmp-all summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .88rem; padding: 6px 0; }

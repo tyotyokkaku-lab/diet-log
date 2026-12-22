@@ -1,20 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-22a";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-22b";
 
 // ---------- 定数 ----------
-// スクショ読み取りに使うAIのモデル（設定で切り替えられる）
-const MODELS = [
-  { id: "claude-opus-5-5", name: "Opus 5.5", note: "今まで" },
-  { id: "claude-opus-5-6", name: "Opus 5.6", note: "新しい" },
-];
-const PRICE = { in: 4, out: 20 }; // 1Mトークンあたりのドル（Opus 5.5・5.6とも同じ）
-const MODEL_KEY = "shiftcal.model";
-function getModel() { try { const m = localStorage.getItem(MODEL_KEY); return MODELS.some((x) => x.id === m) ? m : MODELS[0].id; } catch { return MODELS[0].id; } }
-const modelName = (id) => MODELS.find((m) => m.id === id)?.name || id;
+const MODEL = "claude-opus-5-6"; // スクショ読み取りに使うAIのモデル
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-22a";
+const APP_VERSION = "2026-12-22b";
 const PEOPLE = ["him", "her"]; // 同期するふたり
 const FRIEND = "fr"; // 友達（このスマホの中だけに保存し、同期には送らない）
 const hasFriend = () => !!state.names.fr;
@@ -805,15 +797,14 @@ function ocrPrompt(who, hint) {
 - 推測しすぎず、読み取れたものだけを入れてください。${hint ? `\n\n本人からの補足：${hint}` : ""}`;
 }
 
-async function readShots(who, hint, model = getModel(), images = shots) {
-  const t0 = performance.now();
+async function readShots(who, hint) {
   const apiKey = getKey();
   if (!apiKey) throw new Error("APIキーが未設定です。「設定」画面で入力してください。");
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   let res;
   try {
     res = await client.beta.messages.create({
-      model,
+      model: MODEL,
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -821,7 +812,7 @@ async function readShots(who, hint, model = getModel(), images = shots) {
       messages: [{
         role: "user",
         content: [
-          ...images.flatMap((s, i) => [
+          ...shots.flatMap((s, i) => [
             { type: "text", text: `画像${i + 1}` },
             { type: "image", source: { type: "base64", media_type: "image/jpeg", data: s.base64 } },
           ]),
@@ -851,11 +842,7 @@ async function readShots(who, hint, model = getModel(), images = shots) {
     .sort((a, b) => a.date.localeCompare(b.date));
   // 同じ日が重複したら後のものを使う
   const byDate = new Map(entries.map((e) => [e.date, e]));
-  const u = res.usage || {};
-  const inTok = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
-  const outTok = u.output_tokens || 0;
-  return { who, entries: [...byDate.values()], note: data.note || "",
-    stats: { model: res.model || model, ms: Math.round(performance.now() - t0), inTok, outTok, usd: (inTok * PRICE.in + outTok * PRICE.out) / 1e6 } };
+  return { who, entries: [...byDate.values()], note: data.note || "" };
 }
 
 function renderOcr(msg) {
@@ -942,76 +929,6 @@ function fixOffLabels() {
   }
   return changed;
 }
-
-// ---------- 読み取りの比較（AIのモデル） ----------
-let cmpShots = [];
-function renderModelPick() {
-  const cur = getModel();
-  $("modelNow").textContent = `今使っているモデル：${modelName(cur)}`;
-  $("modelPick").innerHTML = MODELS.map((m) => `<button type="button" data-model="${m.id}" aria-pressed="${m.id === cur}">${m.name}<small>${m.note}</small></button>`).join("");
-  $("cmpWho").innerHTML = ["him", "her", FRIEND].filter((p) => p !== "her" || !guestOnly()).filter((p) => p !== FRIEND || hasFriend())
-    .map((p) => `<option value="${p}">${esc(nm(p))}</option>`).join("");
-}
-function setModel(id) {
-  try { localStorage.setItem(MODEL_KEY, id); } catch {}
-  renderModelPick();
-  showToast(`スクショの読み取りを ${modelName(id)} にしました`, null);
-}
-$("modelPick").addEventListener("click", (ev) => { const b = ev.target.closest("[data-model]"); if (b) setModel(b.dataset.model); });
-$("cmpInput").addEventListener("change", async (ev) => {
-  const files = [...ev.target.files].slice(0, 6);
-  ev.target.value = "";
-  cmpShots = [];
-  try { for (const f of files) cmpShots.push(await toJpeg(f)); } catch (e) { alert(e.message); }
-  $("cmpThumbs").innerHTML = cmpShots.map((s, i) => `<div class="thumb"><img src="${s.dataUrl}" alt="スクショ${i + 1}"></div>`).join("");
-  $("cmpRun").disabled = !cmpShots.length;
-});
-const yen = (usd) => `約${Math.max(1, Math.round(usd * 150))}円`;
-$("cmpRun").addEventListener("click", async () => {
-  if (!cmpShots.length) return;
-  const who = $("cmpWho").value, hint = $("cmpHint").value.trim();
-  const btn = $("cmpRun");
-  btn.disabled = true; btn.textContent = "2つのモデルで読み取り中…";
-  $("cmpResult").innerHTML = `<p class="note">同じスクショを ${MODELS.map((m) => m.name).join(" と ")} で同時に読み取っています（十数秒〜1分ほど）…</p>`;
-  const results = await Promise.allSettled(MODELS.map((m) => readShots(who, hint, m.id, cmpShots)));
-  btn.disabled = false; btn.textContent = "2つのモデルで読み取る";
-  renderCompare(results);
-});
-function renderCompare(results) {
-  const ok = results.map((r) => (r.status === "fulfilled" ? r.value : null));
-  const maps = ok.map((r) => new Map((r?.entries || []).map((e) => [e.date, e])));
-  const dates = [...new Set(maps.flatMap((m) => [...m.keys()]))].sort();
-  const cell = (e) => (e ? esc(describe(e)) : `<span class="cmp-none">なし</span>`);
-  let diff = 0;
-  const rows = dates.map((d) => {
-    const vals = maps.map((m) => m.get(d));
-    const same = vals.every((v) => describe(v || null) === describe(vals[0] || null));
-    if (!same) diff++;
-    return { same, html: `<tr class="${same ? "" : "diff"}"><th>${dateLabel(d)}</th>${vals.map((v) => `<td>${cell(v)}</td>`).join("")}</tr>` };
-  });
-  const table = (list) => `<div class="cmp-table-wrap"><table class="cmp-table"><thead><tr><th></th>${MODELS.map((m) => `<th>${m.name}</th>`).join("")}</tr></thead><tbody>${list.map((r) => r.html).join("")}</tbody></table></div>`;
-  const head = MODELS.map((m, i) => {
-    const r = results[i];
-    if (r.status === "rejected") return `<div class="cmp-card err"><b>${m.name}</b><p class="error">${esc(r.reason?.message || String(r.reason))}</p></div>`;
-    const st = r.value.stats;
-    return `<div class="cmp-card"><b>${m.name}</b><span class="cmp-sub">${m.note}</span>
-      <dl><dt>読み取った日</dt><dd>${r.value.entries.length}日</dd><dt>かかった時間</dt><dd>${(st.ms / 1000).toFixed(1)}秒</dd><dt>料金の目安</dt><dd>${yen(st.usd)}</dd></dl>
-      ${r.value.note ? `<p class="note">AIのメモ：${esc(r.value.note)}</p>` : ""}
-      <button type="button" class="${getModel() === m.id ? "" : "primary"}" data-use="${m.id}">${getModel() === m.id ? "使用中" : `${m.name}を使う`}</button></div>`;
-  }).join("");
-  $("cmpResult").innerHTML = `
-    <div class="cmp-cards">${head}</div>
-    ${dates.length ? `<p class="note">${diff ? `<b>${diff}日</b>で読み取りが違いました。` : "全部の日で同じ読み取りでした。"}カレンダーには何も入れていません。</p>
-    ${diff ? `<h3 class="cmp-h">違った日</h3>${table(rows.filter((r) => !r.same))}` : ""}
-    <details class="cmp-all"><summary>全部の日を見る（${dates.length}日）</summary>${table(rows)}</details>` : ""}
-    <p class="hint">料金は1ドル150円で計算した目安です。</p>`;
-}
-$("cmpResult").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-use]");
-  if (!b) return;
-  setModel(b.dataset.use);
-  $("cmpResult").querySelectorAll("[data-use]").forEach((x) => { const me = x.dataset.use === getModel(); x.className = me ? "" : "primary"; x.textContent = me ? "使用中" : `${modelName(x.dataset.use)}を使う`; });
-});
 
 // ---------- シフトの種類（名前・色・時間） ----------
 let typeEditing = null; // { who, label }
@@ -1532,7 +1449,6 @@ renderKeyStatus();
 render();
 renderSync();
 connectSync();
-renderModelPick();
 renderPair();
 connectPair();
 
