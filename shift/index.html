@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ふたりのシフト">
-  <link rel="stylesheet" href="style.css?v=2026-12-18a">
+  <link rel="stylesheet" href="style.css?v=2026-12-22a">
 </head>
 <body data-view="us">
   <header class="topbar">
@@ -160,6 +160,21 @@
           <p class="hint" id="shareKeyNote"></p>
         </div>
       </div>
+      <div class="card">
+        <h2>読み取りの比較（AIのモデル）</h2>
+        <p class="hint">スクショの読み取りに使うAIを選べます。同じスクショを2つのモデルで同時に読み取って、結果・時間・料金を見比べられます（カレンダーには入りません）。比べるたびに、2回分の料金がかかります。</p>
+        <p class="sync-state" id="modelNow"></p>
+        <div class="seg model-seg" id="modelPick"></div>
+        <label class="photo-btn" style="margin-top:10px">比べるスクショを選ぶ<input type="file" id="cmpInput" accept="image/*" multiple hidden></label>
+        <div class="thumbs" id="cmpThumbs"></div>
+        <div class="row">
+          <label class="field" style="flex:0 0 40%"><span>誰のシフト</span><select id="cmpWho"></select></label>
+          <label class="field"><span>補足（任意）</span><input id="cmpHint" placeholder="例：番号の日はすべて佐川"></label>
+        </div>
+        <button type="button" class="primary wide" id="cmpRun" disabled>2つのモデルで読み取る</button>
+        <div id="cmpResult"></div>
+        <p class="hint" style="margin-top:10px">Opus 5.6 は、APIのアカウントでデータを30日保存する設定が必要です（ふつうはそのままで使えます）。5.6でエラーになる場合は5.5のままにしてください。</p>
+      </div>
       <div class="card stack">
         <h2>アプリ</h2>
         <p class="hint">アプリのバージョン：<span id="appVersion"></span></p>
@@ -271,6 +286,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-18a"></script>
+  <script type="module" src="app.js?v=2026-12-22a"></script>
 </body>
 </html>
