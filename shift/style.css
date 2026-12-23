@@ -422,3 +422,8 @@ body.picking .toast { display: none; }
 /* 彼氏・彼女・友達のカレンダー：マスの高さを「予定2つ分」で固定し、ページを切り替えても同じ日が同じ場所に出るようにする */
 #personCal .day { min-height: 72px; }
 
+
+/* 祝日 */
+.pk-hol { font-size: .74rem; font-weight: 700; color: var(--sun); }
+.pk-hol[hidden] { display: none; }
+.us-date[data-hol] { cursor: pointer; }

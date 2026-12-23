@@ -1,12 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-22b";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-23a";
 
 // ---------- 定数 ----------
 const MODEL = "claude-opus-5-6"; // スクショ読み取りに使うAIのモデル
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-22b";
+const APP_VERSION = "2026-12-23a";
 const PEOPLE = ["him", "her"]; // 同期するふたり
 const FRIEND = "fr"; // 友達（このスマホの中だけに保存し、同期には送らない）
 const hasFriend = () => !!state.names.fr;
@@ -212,15 +212,57 @@ function monthDays(y, m) {
   return cells;
 }
 
+// ---------- 日本の祝日（インターネットを使わず、法律の決まりから計算する） ----------
+const holidayCache = {};
+function holidaysOf(y) {
+  if (holidayCache[y]) return holidayCache[y];
+  const h = {};
+  const set = (m, d, name) => { h[ymd(y, m, d)] = name; };
+  const nthMonday = (m, n) => { const first = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - first) % 7) + (n - 1) * 7; };
+  set(1, 1, "元日");
+  set(1, nthMonday(1, 2), "成人の日");
+  set(2, 11, "建国記念の日");
+  set(2, 23, "天皇誕生日");
+  set(3, Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)), "春分の日");
+  set(4, 29, "昭和の日");
+  set(5, 3, "憲法記念日");
+  set(5, 4, "みどりの日");
+  set(5, 5, "こどもの日");
+  set(7, nthMonday(7, 3), "海の日");
+  set(8, 11, "山の日");
+  set(9, nthMonday(9, 3), "敬老の日");
+  set(9, Math.floor(23.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)), "秋分の日");
+  set(10, nthMonday(10, 2), "スポーツの日");
+  set(11, 3, "文化の日");
+  set(11, 23, "勤労感謝の日");
+  const add = (date, n) => { const d = parseDate(date); d.setDate(d.getDate() + n); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+  // 国民の休日：前の日と次の日が祝日にはさまれた平日（例：敬老の日と秋分の日の間）
+  for (const date of Object.keys(h)) {
+    const mid = add(date, 1), next = add(date, 2);
+    if (h[next] && !h[mid] && parseDate(mid).getDay() !== 0) h[mid] = "国民の休日";
+  }
+  // 振替休日：祝日が日曜日なら、そのあとの最初の祝日でない日
+  for (const date of Object.keys(h).sort()) {
+    if (parseDate(date).getDay() !== 0 || h[date] === "振替休日") continue;
+    let d = add(date, 1);
+    while (h[d]) d = add(d, 1);
+    h[d] = "振替休日";
+  }
+  return (holidayCache[y] = h);
+}
+const holidayName = (date) => holidaysOf(+date.slice(0, 4))[date] || "";
+// 日付の色：日曜・祝日は赤、土曜は青
+const dayColor = (date) => { const w = parseDate(date).getDay(); return w === 0 || holidayName(date) ? "sun" : w === 6 ? "sat" : ""; };
+
 function calendarHtml(cellFn) {
   const today = todayStr();
   const head = WD.map((w, i) => `<div class="wd ${i === 0 ? "sun" : i === 6 ? "sat" : ""}">${w}</div>`).join("");
   const body = monthDays(cur.y, cur.m).map((date) => {
     if (!date) return `<div class="day blank"></div>`;
-    const dow = parseDate(date).getDay();
     const { cls = "", inner = "" } = cellFn(date);
+    const hol = holidayName(date);
     return `<button type="button" class="day ${cls} ${date === today ? "today" : ""}" data-date="${date}">
-      <span class="dn ${dow === 0 ? "sun" : dow === 6 ? "sat" : ""}">${+date.slice(8)}</span>${inner}</button>`;
+      <span class="dn ${dayColor(date)}">${+date.slice(8)}</span>${inner}</button>`;
   }).join("");
   return `<div class="cal">${head}${body}</div>`;
 }
@@ -309,9 +351,9 @@ function renderUs3(withHer = true) {
     const dow = parseDate(date).getDay();
     const meFr = off("him", date) && off(FRIEND, date);
     const all = withHer && meFr && off("her", date);
-    const cls = [all ? "all-off" : meFr && "me-fr-off", date === today && "today", date < today && "past", dow === 0 && "sun", dow === 6 && "sat"].filter(Boolean).join(" ");
+    const cls = [all ? "all-off" : meFr && "me-fr-off", date === today && "today", date < today && "past", dayColor(date) === "sun" && "sun", dayColor(date) === "sat" && "sat"].filter(Boolean).join(" ");
     rows += `<div class="us-row three ${withHer ? "" : "two"} ${cls}">
-      <div class="us-date"><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
+      <div class="us-date" ${holidayName(date) ? `data-hol="${date}"` : ""}><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
       ${shift("him", date)}${shift(FRIEND, date)}${withHer ? shift("her", date) : ""}
     </div>`;
   }
@@ -347,9 +389,9 @@ function renderUs() {
     const date = ymd(cur.y, cur.m, d);
     const dow = parseDate(date).getDay();
     const bothOk = getAvail("him", date) === "ok" && getAvail("her", date) === "ok";
-    const cls = [bothOff(date) && "both-off", bothOk && "both-ok", date === today && "today", date < today && "past", dow === 0 && "sun", dow === 6 && "sat"].filter(Boolean).join(" ");
+    const cls = [bothOff(date) && "both-off", bothOk && "both-ok", date === today && "today", date < today && "past", dayColor(date) === "sun" && "sun", dayColor(date) === "sat" && "sat"].filter(Boolean).join(" ");
     rows += `<div class="us-row ${cls}">
-      <div class="us-date"><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
+      <div class="us-date" ${holidayName(date) ? `data-hol="${date}"` : ""}><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
       ${shift("him", date)}${ox("him", date)}
       <div class="us-mid">${bothOk ? `<span class="heart" aria-label="2人とも○">♡</span>` : ""}</div>
       ${shift("her", date)}${ox("her", date)}
@@ -402,7 +444,7 @@ function render() {
 let editing = null; // { date, who }
 function openDay(date, who) {
   editing = { date, who, fixed: isPersonView(view) };
-  $("dTitle").textContent = dateLabel(date);
+  $("dTitle").textContent = dateLabel(date) + (holidayName(date) ? `　${holidayName(date)}` : "");
   $("dWho").hidden = editing.fixed;
   $("dWho").innerHTML = PEOPLE.map((p) =>
     `<button type="button" data-who="${p}"><i class="dot ${p}"></i>${esc(nm(p))}<small>${esc(describe(getShift(p, date)))}</small></button>`).join("");
@@ -575,9 +617,15 @@ document.querySelector("main").addEventListener("click", (ev) => {
   }
   const tb = ev.target.closest("[data-tl], #typeAdd");
   if (tb) { openType(tb.dataset.tl || ""); return; }
+  const hd = ev.target.closest("[data-hol]");
+  if (hd) { showToast(`${dateLabel(hd.dataset.hol)}は「${holidayName(hd.dataset.hol)}」です`, null); return; }
   const b = ev.target.closest("[data-date]");
   if (!b || !isPersonView(view)) return;
-  if (readOnlyView(view)) { showToast(`${nm(view)}のシフトは${nm(view)}が自分で入れます`, null); return; }
+  if (readOnlyView(view)) {
+    const hol = holidayName(b.dataset.date);
+    showToast(hol ? `${dateLabel(b.dataset.date)}は「${hol}」です` : `${nm(view)}のシフトは${nm(view)}が自分で入れます`, null);
+    return;
+  }
   openPicker(b.dataset.date);
 });
 
@@ -619,6 +667,8 @@ function renderPicker() {
   document.body.classList.add("picking");
   $("picker").hidden = false;
   $("pkDate").textContent = dateLabel(date);
+  $("pkHol").textContent = holidayName(date);
+  $("pkHol").hidden = !holidayName(date);
   $("pkNow").textContent = getShift(who, date) ? describe(getShift(who, date)) : "未設定";
   const work = typeList(who, "work"), plan = typeList(who, "plan");
   const main = getShift(who, date);
