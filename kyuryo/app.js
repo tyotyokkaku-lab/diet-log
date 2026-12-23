@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23g';
+  const APP_VERSION = '2026-12-23h';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -131,10 +131,12 @@
       const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}`;
       const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
       if (tab === 'shift') return `<div class="ds${cls}" data-row="${k}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
-      const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? (d.pay ? '<br>' : '') + d.extra.toLocaleString() : '') + (d.fuel ? `<small>燃料 ${d.fuel.toLocaleString()}</small>` : '');
-      const ins = payments(k).filter((p) => p.amount).map((p) => `<span class="in"><span>入金 ${p.label}</span><span>${yen(p.amount)}</span></span>`).join('');
+      const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
+      const ins = payments(k).filter((p) => p.amount);
+      // 週払いの入金は同じ行の右端に、月末の井上商事はその下に出す
+      const w1 = ins.find((p) => p.id[0] === 'w'), m1 = ins.find((p) => p.id[0] === 'm');
       return `<button type="button" data-k="${k}" class="d${cls}">${head}
-        <span class="tm">${d.in && d.out ? `${d.in}〜${d.out}` : ''}</span><span class="am">${am}</span>${ins}</button>`;
+        <span class="tm">${d.fuel ? `燃料 ${d.fuel.toLocaleString()}` : d.in && d.out ? `${d.in}〜${d.out}` : ''}</span><span class="am">${am}</span><span class="am got">${w1 ? w1.amount.toLocaleString() : ''}</span>${m1 ? `<span class="in"><span>入金 ${m1.label}</span><span>${m1.amount.toLocaleString()}</span></span>` : ''}</button>`;
     }).join('');
 
     // 今月働いた分のうち、来月に入るもの
