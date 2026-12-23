@@ -27,11 +27,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; padding: 4px; background: var(--past); border-radius: 12px; }
 .tabs button { min-height: 42px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--muted); }
 .tabs button[aria-selected="true"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.16); }
-.sum { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border-radius: 12px; margin-top: 10px; }
-.sum div { padding: 12px 14px; min-width: 0; }
+.sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border-radius: 12px; margin-top: 10px; }
+.sum div { padding: 12px 4px 12px 10px; min-width: 0; }
 .sum div + div { border-left: 1px solid var(--line); }
 .sum span { display: block; font-size: 13px; color: var(--muted); }
-.sum b { font-size: 25px; letter-spacing: -.01em; white-space: nowrap; }
+.sum b { font-size: clamp(17px, 5.2vw, 22px); letter-spacing: -.02em; white-space: nowrap; }
 #rest { color: var(--money); }
 .split { background: var(--card); border-radius: 12px; margin-top: 8px; padding: 4px 14px; }
 .split div { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; font-size: 15px; }

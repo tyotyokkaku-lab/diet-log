@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト報酬">
-  <link rel="stylesheet" href="style.css?v=2026-12-23u">
+  <link rel="stylesheet" href="style.css?v=2026-12-23v">
 </head>
 <body>
   <main>
@@ -32,8 +32,9 @@
 
     <div data-for="pay">
       <section class="sum">
-        <div><span>報酬</span><b id="total"></b></div>
-        <div><span>あと入る</span><b id="rest"></b></div>
+        <div><span id="totalL"></span><b id="total"></b></div>
+        <div><span>振込額</span><b id="paidIn"></b></div>
+        <div><span>残額</span><b id="rest"></b></div>
       </section>
       <div id="split" class="split" hidden></div>
       <p id="hint" class="hint" hidden>1日の金額がまだ0円なので、計算できません。「設定」で中番・遅番・トラックの金額を入れると、入っているシフトにも反映されます。</p>
@@ -148,6 +149,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23u"></script>
+  <script src="app.js?v=2026-12-23v"></script>
 </body>
 </html>
