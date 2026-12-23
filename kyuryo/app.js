@@ -1,6 +1,6 @@
-// シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
+// シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23t';
+  const APP_VERSION = '2026-12-23u';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -10,7 +10,7 @@
   // types: kind = week（Amazon・税抜・週払い）/ month（井上商事・税込・翌月末払い）/ off（休み）
   // days[YYYY-MM-DD] = { t, in, out, pay, extra, fuel, plan, color }
   //   in / out（時間）は画面には出さない。種類の時間は、写真に「9-21」のように書かれたシフトを見分けるのに使う
-  //   金額はその日に保存する（あとで種類の金額を変えても、過去の給料は変わらない）
+  //   金額はその日に保存する（あとで種類の金額を変えても、過去の報酬は変わらない）
   // paid['w:日付' / 'm:日付'] = 実際に入った金額（入れると計算より優先）
   const defaults = () => ({
     types: [
@@ -130,12 +130,12 @@
   // その日に入るお金。計算した金額と、実際の金額（入れてあれば）
   function payments(k) {
     const d = parse(k), out = [];
-    // Amazon 給料：決まった曜日が祝日なら次の平日に入る。合計する7日間は変わらない
+    // Amazon 報酬：決まった曜日が祝日なら次の平日に入る。合計する7日間は変わらない
     for (let i = 0; i < 14; i++) {
       const w = add(k, -i);
       if (parse(w).getDay() !== S.payday || paidOn(w) !== k) continue;
       const from = add(w, -7); // 前の入金日〜入金日の前日（水曜入金なら、水曜〜翌週火曜）
-      out.push({ id: 'w:' + w, label: 'Amazon 給料', sub: `${md(from)}〜${md(add(w, -1))}の分${i ? `・${md(w)}が祝日のため` : ''}`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, n) => add(from, n)), 'pay')) });
+      out.push({ id: 'w:' + w, label: 'Amazon 報酬', sub: `${md(from)}〜${md(add(w, -1))}の分${i ? `・${md(w)}が祝日のため` : ''}`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, n) => add(from, n)), 'pay')) });
     }
     if (d.getDate() === lastDay(d.getFullYear(), d.getMonth())) {
       const p = new Date(d.getFullYear(), d.getMonth() - 1, 1), ks = monthKeys(p.getFullYear(), p.getMonth());
@@ -164,15 +164,19 @@
     for (const e of document.querySelectorAll('[data-for]')) e.hidden = e.dataset.for !== tab;
   }
 
+  // この日より前の行をグレーにする。今日の分は正午（12時）からグレー
+  const grayBefore = () => { const d = new Date(); return key(new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() >= 12 ? 1 : 0))); };
+  let drawnGray = '';
+
   let qk = null; // 1日ずつ入れる画面で選んでいる日
   function render() {
     drawTab();
-    const ks = monthKeys(Y, M), today = key(new Date());
+    const ks = monthKeys(Y, M), today = key(new Date()), gray = drawnGray = grayBefore();
     $('title').textContent = `${Y}年 ${M + 1}月`;
     // 週払いは税抜に消費税を足す。井上商事の報酬・燃料費は税込なのでそのまま
     const week = Math.round((sumOf(ks, 'pay') * (100 + S.tax)) / 100), inoue = sumOf(ks, 'extra'), fuel = sumOf(ks, 'fuel');
     $('total').textContent = yen(week + inoue);
-    $('split').innerHTML = `<div><span>Amazon 給料</span><b>${yen(week)}</b></div><div><span>井上商事${fuel ? `<small>ほかに燃料費 ${yen(fuel)}</small>` : ''}</span><b>${yen(inoue)}</b></div>`;
+    $('split').innerHTML = `<div><span>Amazon 報酬</span><b>${yen(week)}</b></div><div><span>井上商事${fuel ? `<small>ほかに燃料費 ${yen(fuel)}</small>` : ''}</span><b>${yen(inoue)}</b></div>`;
     $('split').hidden = !inoue && !fuel;
     $('rest').textContent = yen(ks.filter((k) => k > today).flatMap(payments).reduce((a, p) => a + p.amount, 0));
     const cnt = S.types.map((t) => [t.name, ks.filter((k) => S.days[k]?.t === t.id).length]).filter((x) => x[1]).map(([n, c]) => `${esc(n)} ${c}日`);
@@ -181,7 +185,7 @@
 
     $('days').innerHTML = ks.map((k) => {
       const d = S.days[k] || {}, t = typeOf(d.t), w = parse(k).getDay();
-      const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 0 || isHoliday(k) ? ' sun' : w === 6 ? ' sat' : ''}`;
+      const cls = `${k < gray ? ' past' : ''}${k === today ? ' today' : ''}${w === 0 || isHoliday(k) ? ' sun' : w === 6 ? ' sat' : ''}`;
       const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
       if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}"><button type="button" class="d" data-k="${k}">${head}</button><div class="pl"><span style="${paintCss(planColor(d.plan, d.color))}">${esc(d.plan || '')}</span><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}"></div></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
@@ -196,7 +200,7 @@
     const lastPay = ks.filter((k) => parse(k).getDay() === S.payday).pop();
     const restKeys = ks.filter((k) => k >= lastPay);
     const n = new Date(Y, M + 2, 0);
-    $('carry').innerHTML = (restKeys.length ? `<div><span>Amazon 給料<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(paidOn(add(lastPay, 7)))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
+    $('carry').innerHTML = (restKeys.length ? `<div><span>Amazon 報酬<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(paidOn(add(lastPay, 7)))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
       + `<div class="big"><span>井上商事 ${M + 1}月の合計<small>報酬＋燃料費（税込）・${md(key(n))}に入金</small></span><b>${yen(inoue + fuel)}</b></div>`;
   }
 
@@ -207,11 +211,55 @@
 
   document.querySelector('.tabs').onclick = (e) => {
     const b = e.target.closest('[data-tab]');
-    if (!b || b.dataset.tab === tab) return;
-    tab = b.dataset.tab;
+    if (b) setTab(b.dataset.tab);
+  };
+  function setTab(t) {
+    if (t === tab) return;
+    tab = t;
     try { localStorage.setItem('kyuryo.tab', tab); } catch {}
     render();
-  };
+  }
+
+  // 左右のスワイプでタブを切り替える（左へ＝報酬、右へ＝シフト）。文字を打っている欄の上では動かさない
+  (() => {
+    const main = document.querySelector('main');
+    let from = null, side = false, dx = 0;
+    document.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      side = false; dx = 0;
+      from = e.touches.length === 1 && !(e.target === document.activeElement && e.target.matches('input, select')) && !e.target.closest?.('dialog, #quick') ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!from || e.touches.length !== 1) return;
+      const x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
+      if (!side) {
+        if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+        if (Math.abs(x) < Math.abs(y) * 1.3) { from = null; return; } // 縦のスクロール
+        side = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      // 切り替え先があるほうへは指について動き、ないほうへは少しだけ動く
+      dx = x;
+      main.style.transform = `translateX(${(x < 0) === (tab === 'shift') ? x * 0.6 : x * 0.12}px)`;
+    }, { passive: false });
+    const end = (e) => {
+      if (side) {
+        if (e.cancelable) e.preventDefault(); // 指を離したところの行を押したことにしない
+        const to = dx < 0 ? 'pay' : 'shift', far = Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - from.at) > 0.4);
+        const at = main.style.transform;
+        main.style.transform = '';
+        if (e.type === 'touchend' && far && to !== tab) {
+          if (qk !== null) closeQuick();
+          document.activeElement?.blur();
+          setTab(to);
+          main.animate([{ transform: `translateX(${dx < 0 ? 40 : -40}%)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+        } else main.animate([{ transform: at }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+      }
+      from = null; side = false;
+    };
+    document.addEventListener('touchend', end);
+    document.addEventListener('touchcancel', end);
+  })();
 
   // ---------- シフトを入れる ----------
   const put = (k, d) => { if (d.t || d.plan) S.days[k] = d; else delete S.days[k]; };
@@ -291,7 +339,7 @@
   };
   $('days').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset.plan) e.target.blur(); };
 
-  // 1日の編集（シフトのタブでは予定、給料のタブではお金の欄を出す）
+  // 1日の編集（シフトのタブでは予定、報酬のタブではお金の欄を出す）
   let cur = null, curType = '', curColor = '';
   const show = (n) => (n ? n.toLocaleString() : '');
   function drawDay() {
@@ -351,7 +399,7 @@
   function drawKind() {
     $('tWork').hidden = $('tKind').value === 'off';
     $('tFuelL').hidden = $('tKind').value !== 'month';
-    $('tPayL').textContent = $('tKind').value === 'month' ? '1日の報酬（税込）' : '1日の給料（税抜）';
+    $('tPayL').textContent = $('tKind').value === 'month' ? '1日の報酬（税込）' : '1日の報酬（税抜）';
   }
   function openType(t) {
     ed = t;
@@ -534,7 +582,7 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
 
   // バックアップ
   $('bExport').onclick = async () => {
-    const file = new File([JSON.stringify(S, null, 1)], `シフトと給料_${key(new Date())}.json`, { type: 'application/json' });
+    const file = new File([JSON.stringify(S, null, 1)], `シフトと報酬_${key(new Date())}.json`, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -608,6 +656,8 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
   render();
   // 開いたまま日付が変わったときに「今日」を直す
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.activeElement?.dataset?.plan) render(); });
+  // 開いたまま正午や0時を過ぎたら塗り直す（予定を打っている間は待つ）
+  setInterval(() => { if (drawnGray !== grayBefore() && !document.activeElement?.dataset?.plan) render(); }, 20000);
   // 公開中の最新版と違えば、自動で読み込み直す
   (async () => {
     try {
