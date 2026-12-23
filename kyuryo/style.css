@@ -83,7 +83,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .sh { border-radius: 4px; padding: 2px; font-size: 13px; line-height: 1.3; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh.off { color: var(--sun); }
 .am { text-align: right; white-space: nowrap; }
-.got:has(br) { padding: 4px 0; line-height: 1.35; }
+.got[data-two] { padding: 4px 0; }
+.got small { display: block; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.in { grid-column: 2 / -1; padding: 6px 0 8px; border-top: 1px dashed var(--line); color: var(--money); }
+.in span { display: flex; justify-content: space-between; padding: 3px 0; }
 .got { color: var(--money); font-weight: 700; }
 
 .next h2 { font-size: 15px; margin: 22px 4px 8px; }

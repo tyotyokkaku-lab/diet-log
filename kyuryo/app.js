@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23x';
+  const APP_VERSION = '2026-12-23y';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -179,6 +179,7 @@
   const grayBefore = () => { const d = new Date(); return key(new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() >= 12 ? 1 : 0))); };
   let drawnGray = '';
 
+  let twoOpen = null; // 入金（2件）の内訳を開いている日
   let qk = null; // 1日ずつ入れる画面で選んでいる日
   function render() {
     drawTab();
@@ -205,9 +206,9 @@
       if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}"><button type="button" class="d" data-k="${k}">${head}</button><div class="pl"><span style="${paintCss(planColor(d.plan, d.color))}">${esc(d.plan || '')}</span><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}"></div></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
       const ins = payments(k).filter((p) => p.amount);
-      // 入金は右端に数字だけ出す。週払いと月末の井上商事が重なった日は、数字を2段にする
+      // 入金は右端に数字だけ出す。週払いと月末の井上商事が重なった日は合計と（2件）を出し、押すと内訳が開く
       return `<button type="button" data-k="${k}" class="d${cls}">${head}
-        <span class="am fu">${d.fuel ? d.fuel.toLocaleString() : ''}</span><span class="am">${am}</span><span class="am got">${ins.map((p) => p.amount.toLocaleString()).join('<br>')}</span></button>`;
+        <span class="am fu">${d.fuel ? d.fuel.toLocaleString() : ''}</span><span class="am">${am}</span><span class="am got"${ins.length > 1 ? ' data-two' : ''}>${ins.length ? ins.reduce((a, p) => a + p.amount, 0).toLocaleString() : ''}${ins.length > 1 ? `<small>(${ins.length}件)</small>` : ''}</span>${ins.length > 1 && twoOpen === k ? `<span class="in">${ins.map((p) => `<span>${p.id[0] === 'w' ? p.label : '井上商事 報酬'}<b>${p.amount.toLocaleString()}円</b></span>`).join('')}</span>` : ''}</button>`;
     }).join('');
 
     // 今月働いた分のうち、来月に入るもの
@@ -283,6 +284,7 @@
   $('days').onclick = (e) => {
     const k = e.target.closest('[data-k]')?.dataset.k;
     if (!k) return;
+    if (e.target.closest('[data-two], .in')) { twoOpen = twoOpen === k ? null : k; render(); return; }
     if (tab === 'shift') openQuick(k); else openDay(k);
   };
   function setShift(k, id) {
