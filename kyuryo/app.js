@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23a';
+  const APP_VERSION = '2026-12-23b';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -80,8 +80,8 @@
   function payments(k) {
     const d = parse(k), out = [];
     if (d.getDay() === S.payday) {
-      const from = add(k, -6);
-      out.push({ id: 'w:' + k, label: '週払い', sub: `${md(from)}〜${md(k)}の分`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, i) => add(from, i)), 'pay')) });
+      const from = add(k, -7); // 前の入金日〜入金日の前日（水曜入金なら、水曜〜翌週火曜）
+      out.push({ id: 'w:' + k, label: '週払い', sub: `${md(from)}〜${md(add(k, -1))}の分`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, i) => add(from, i)), 'pay')) });
     }
     if (d.getDate() === lastDay(d.getFullYear(), d.getMonth())) {
       const p = new Date(d.getFullYear(), d.getMonth() - 1, 1), ks = monthKeys(p.getFullYear(), p.getMonth());
@@ -122,7 +122,7 @@
 
     // 今月働いた分のうち、来月に入るもの
     const lastPay = ks.filter((k) => parse(k).getDay() === S.payday).pop();
-    const restKeys = ks.filter((k) => k > lastPay);
+    const restKeys = ks.filter((k) => k >= lastPay);
     const n = new Date(Y, M + 2, 0);
     $('carry').innerHTML = (restKeys.length ? `<div><span>週払い<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(add(lastPay, 7))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
       + `<div><span>別給料<small>燃料費込み・${md(key(n))}に入金</small></span><b>${yen(sumOf(ks, 'extra') + sumOf(ks, 'fuel'))}</b></div>`;
