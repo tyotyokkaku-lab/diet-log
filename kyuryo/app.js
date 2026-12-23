@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23m';
+  const APP_VERSION = '2026-12-23n';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -355,8 +355,9 @@
     if (ed) {
       const was = fromType(ed), will = fromType(t), today = key(new Date());
       for (const [k, d] of Object.entries(S.days)) {
-        if (d.t !== t.id || k <= today) continue;
-        for (const f of ['pay', 'extra']) if (d[f] === was[f]) d[f] = will[f];
+        if (d.t !== t.id) continue;
+        // まだ0円の日には、過去の日でも入れる（金額を決める前にシフトを入れた分）
+        for (const f of ['pay', 'extra']) if (!d[f] || (k > today && d[f] === was[f])) d[f] = will[f];
       }
       S.types[S.types.indexOf(ed)] = t;
     } else S.types.push(t);
