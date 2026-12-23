@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-22a';
+  const APP_VERSION = '2026-12-23a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
@@ -50,6 +50,7 @@
   const NEED_LOG = ['内藤に貸し', '内藤より返金'];
   const needLog = (r) => NEED_LOG.some((n) => (r.item || '').startsWith(n));
   const CAT_GUESS = [
+    [/ユニフォーム|制服/i, 'ユニフォーム代'],
     [/月極|家賃|賃料/, '地代家賃'],
     [/自動車保険|損害保険|損保|ソンガイ|保険/, '損害保険料'],
     [/ガソリン|ENEOS|エネオス|出光|コスモ|給油|ＳＳ|SS\b|ガス車|オートバックス|イエローハット|車両|車検|洗車|オイル|タイヤ|整備|修理|ブレーキ|バッテリー/i, '車両費'],
@@ -66,7 +67,7 @@
   // 経費に入れる金額（家事按分の割合 ratio があればその分だけ。端数は四捨五入）
   const kAmt = (r) => (r.ratio != null && r.ratio < 100 ? Math.round(r.amount * r.ratio / 100) : r.amount);
   const guessCat = (item) => { const g = CAT_GUESS.find(([re]) => re.test(item || '')); return g ? g[1] : ''; };
-  const CATS = ['旅費交通費', '通信費', '水道光熱費', '交際費', '車両費', '消耗品費', '損害保険料', '地代家賃', '広告宣伝費', '支払手数料', '新聞図書費', '研修費', '雑費'];
+  const CATS = ['旅費交通費', '通信費', '水道光熱費', '交際費', '車両費', '消耗品費', 'ユニフォーム代', '損害保険料', '地代家賃', '広告宣伝費', '支払手数料', '新聞図書費', '研修費', '雑費'];
 
   // 口座・現金の増減
   const delta = (e) => {
@@ -1255,7 +1256,7 @@
     }, { passive: false });
     // 中身・項目ボタンの横スクロール・修正シート以外は、指で動かしても画面を動かさない
     document.addEventListener('touchmove', (e) => {
-      if (!e.target.closest('#scroller, #qChips, #editor')) e.preventDefault();
+      if (!e.target.closest('#scroller, #qChips, #editor, #qCatMenu')) e.preventDefault();
     }, { passive: false });
   }
 
