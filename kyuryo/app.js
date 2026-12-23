@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23u';
+  const APP_VERSION = '2026-12-23v';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -19,7 +19,7 @@
       { id: 'truck', name: 'トラック', kind: 'month', color: '#bfe0a5', in: '', out: '', pay: 20000, fuel: 6000 },
       { id: 'off', name: '休み', kind: 'off', color: '#ffffff', in: '', out: '', pay: 0 },
     ],
-    v: 3, days: {}, paid: {}, tax: 10, payday: 3, me: '',
+    v: 4, days: {}, paid: {}, tax: 10, payday: 3, me: '',
   });
   const num = (v) => {
     const s = String(v ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '');
@@ -54,6 +54,8 @@
     for (const [k, v] of Object.entries(src.paid || {})) if (/^[wm]:/.test(k) && DATE.test(k.slice(2))) base.paid[k] = num(v);
     // 使い始める前（11月）の井上商事の分。一度だけ入れ、あとで直したり消したりしたらそちらを優先する
     if (!(src.v >= 3)) base.paid['m:2026-12-31'] ??= 154470;
+    // 同じく、11月の終わりに働いた分の Amazon 報酬（12/2に振込済み）
+    if (!(src.v >= 4)) base.paid['w:2026-12-02'] ??= 142659;
     if (src.tax != null) base.tax = Math.min(num(src.tax), 100);
     if (src.me != null) base.me = String(src.me);
     if (src.payday != null) base.payday = num(src.payday) % 7;
@@ -175,10 +177,14 @@
     $('title').textContent = `${Y}年 ${M + 1}月`;
     // 週払いは税抜に消費税を足す。井上商事の報酬・燃料費は税込なのでそのまま
     const week = Math.round((sumOf(ks, 'pay') * (100 + S.tax)) / 100), inoue = sumOf(ks, 'extra'), fuel = sumOf(ks, 'fuel');
+    $('totalL').textContent = `${M + 1}月報酬`;
     $('total').textContent = yen(week + inoue);
     $('split').innerHTML = `<div><span>Amazon 報酬</span><b>${yen(week)}</b></div><div><span>井上商事${fuel ? `<small>ほかに燃料費 ${yen(fuel)}</small>` : ''}</span><b>${yen(inoue)}</b></div>`;
     $('split').hidden = !inoue && !fuel;
-    $('rest').textContent = yen(ks.filter((k) => k > today).flatMap(payments).reduce((a, p) => a + p.amount, 0));
+    // 振込額：この月に振り込まれる合計（先月働いた分も、井上商事の燃料費も含む）。残額：そのうち明日からの分
+    const paidSum = (a) => yen(a.flatMap(payments).reduce((n, p) => n + p.amount, 0));
+    $('paidIn').textContent = paidSum(ks);
+    $('rest').textContent = paidSum(ks.filter((k) => k > today));
     const cnt = S.types.map((t) => [t.name, ks.filter((k) => S.days[k]?.t === t.id).length]).filter((x) => x[1]).map(([n, c]) => `${esc(n)} ${c}日`);
     $('counts').innerHTML = cnt.join('・') || 'まだシフトが入っていません';
     $('hint').hidden = S.types.some((t) => t.pay) || Object.values(S.days).some((d) => d.pay || d.extra);
