@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23k">
+  <link rel="stylesheet" href="style.css?v=2026-12-23l">
 </head>
 <body>
   <main>
@@ -63,6 +63,22 @@
     <p>シフトを選んで、日にちをタップ</p>
     <div id="barTypes" class="chips"></div>
     <button type="button" id="barDone" class="primary">おわる</button>
+  </div>
+
+  <div id="quick" class="bar quick" hidden>
+    <div class="grab"></div>
+    <div class="qh">
+      <button type="button" id="qPrev" aria-label="前の日">‹</button>
+      <div><b id="qDate"></b><span id="qNow"></span></div>
+      <button type="button" id="qNext" aria-label="次の日">›</button>
+      <button type="button" id="qClose" class="x" aria-label="閉じる">×</button>
+    </div>
+    <div id="qTypes" class="chips"></div>
+    <div class="qf">
+      <button type="button" id="qUndo">戻す</button>
+      <span>押すと入って次の日へ進みます</span>
+      <button type="button" id="qMore">詳しく</button>
+    </div>
   </div>
 
   <dialog id="day">
@@ -141,6 +157,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23k"></script>
+  <script src="app.js?v=2026-12-23l"></script>
 </body>
 </html>
