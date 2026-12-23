@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23s';
+  const APP_VERSION = '2026-12-23t';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -342,7 +342,8 @@
     $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<small>${t.fuel ? `＋燃料費 ${yen(t.fuel)}` : ''}</small><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
     $('sTax').value = S.tax; $('sDay').value = S.payday; $('sMe').value = S.me; drawKey();
   }
-  for (const b of document.querySelectorAll('.openset')) b.onclick = () => { drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
+  // 開いたら、中身が見えるところまで送る
+  $('set').ontoggle = () => { if ($('set').open) { drawSet(); $('set').scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
   $('sTax').onchange = () => { S.tax = Math.min(num($('sTax').value), 100); $('sTax').value = S.tax; save(); render(); };
   $('sDay').onchange = () => { S.payday = +$('sDay').value; save(); render(); };
 
@@ -548,7 +549,7 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
       const d = JSON.parse(await f.text()), n = Object.keys(d.days || {}).length;
       if (!d || (!d.days && !d.types)) throw 0;
       if (confirm(`${n}日分のデータを取り込みます。同じ日は上書きされます。`)) {
-        merge(S, d); save(); render(); $('set').close();
+        merge(S, d); save(); render(); $('set').open = false; scrollTo(0, 0);
       }
     } catch { alert('このファイルは取り込めませんでした。このアプリのバックアップファイルを選んでください。'); }
     $('bFile').value = '';

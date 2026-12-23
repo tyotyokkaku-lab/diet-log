@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23s">
+  <link rel="stylesheet" href="style.css?v=2026-12-23t">
 </head>
 <body>
   <main>
@@ -52,12 +52,32 @@
       <div id="carry"></div>
     </section>
 
-    <!-- 写真と設定は一番下 -->
-    <div class="tools" data-for="shift">
-      <label class="photo">写真からシフトを入れる<input type="file" id="photo" accept="image/*" multiple></label>
-      <button type="button" class="openset">設定</button>
-    </div>
-    <button type="button" class="wide openset" data-for="pay">設定</button>
+    <!-- 押すとその場で開く。一番上が写真、その下が設定 -->
+    <details id="set" class="set">
+      <summary>設定</summary>
+      <div class="setin">
+        <label class="photo">写真からシフトを入れる<input type="file" id="photo" accept="image/*" multiple></label>
+        <h4>シフトの種類と金額</h4>
+        <div id="tList" class="tlist"></div>
+        <button type="button" id="tAdd" class="wide">＋ 種類を増やす</button>
+        <h4>計算のしかた</h4>
+        <label>消費税（%）<input id="sTax" inputmode="numeric" autocomplete="off"></label>
+        <label>Amazon 給料の入金日
+          <select id="sDay"><option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option></select>
+        </label>
+        <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。入金日が祝日なら、次の平日に入ります。井上商事の報酬と燃料費は税込なのでそのまま合計し、翌月の末日に入ります。</p>
+        <h4>写真の読み取り</h4>
+        <label>シフト表での自分の名前<input id="sMe" autocomplete="off" placeholder="何人も並んだ表を使うときだけ"></label>
+        <label>Claude APIキー<input id="sKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+        <button type="button" id="bKey" class="wide">キーを保存して確認</button>
+        <p id="keyState" class="note"></p>
+        <h4>データ</h4>
+        <button type="button" id="bExport" class="wide">バックアップを書き出す</button>
+        <label class="wide filebtn">ファイルから取り込む<input type="file" id="bFile" accept=".json,application/json,text/plain"></label>
+        <p class="note">データはこのスマホの中にだけ保存されます。取り込むと、同じ日は上書きされ、ほかの日は残ります。</p>
+        <p class="note">バージョン <span id="ver"></span></p>
+      </div>
+    </details>
   </main>
 
   <div id="quick" class="bar quick" hidden>
@@ -98,31 +118,6 @@
     </div>
   </dialog>
 
-  <dialog id="set">
-    <div class="grab"></div>
-    <h3>設定</h3>
-    <h4>シフトの種類と金額</h4>
-    <div id="tList" class="tlist"></div>
-    <button type="button" id="tAdd" class="wide">＋ 種類を増やす</button>
-    <h4>計算のしかた</h4>
-    <label>消費税（%）<input id="sTax" inputmode="numeric" autocomplete="off"></label>
-    <label>Amazon 給料の入金日
-      <select id="sDay"><option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option></select>
-    </label>
-    <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。入金日が祝日なら、次の平日に入ります。井上商事の報酬と燃料費は税込なのでそのまま合計し、翌月の末日に入ります。</p>
-    <h4>写真の読み取り</h4>
-    <label>シフト表での自分の名前<input id="sMe" autocomplete="off" placeholder="何人も並んだ表を使うときだけ"></label>
-    <label>Claude APIキー<input id="sKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
-    <button type="button" id="bKey" class="wide">キーを保存して確認</button>
-    <p id="keyState" class="note"></p>
-    <h4>データ</h4>
-    <button type="button" id="bExport" class="wide">バックアップを書き出す</button>
-    <label class="wide filebtn">ファイルから取り込む<input type="file" id="bFile" accept=".json,application/json,text/plain"></label>
-    <p class="note">データはこのスマホの中にだけ保存されます。取り込むと、同じ日は上書きされ、ほかの日は残ります。</p>
-    <p class="note">バージョン <span id="ver"></span></p>
-    <div class="acts"><button type="button" data-close class="primary">閉じる</button></div>
-  </dialog>
-
   <dialog id="shot">
     <div class="grab"></div>
     <h3 id="pTitle"></h3>
@@ -153,6 +148,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23s"></script>
+  <script src="app.js?v=2026-12-23t"></script>
 </body>
 </html>
