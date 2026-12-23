@@ -70,7 +70,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .ds { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: center; border-top: 1px solid var(--line); height: 29px; }
 .ds:first-child { border-top: 0; height: 28px; }
 .ds .d { grid-template-columns: 50px 68px; border: 0; padding-right: 6px; }
-.ds input { height: 24px; margin: 0; padding: 0 8px; font-size: 16px; width: calc(100% - 6px); background: transparent; border-color: transparent; border-left-color: var(--line); border-radius: 5px; }
+.ds input { height: 22px; margin: 0; padding: 0 8px; font-size: 16px; width: calc(100% - 6px); background: transparent; border-color: transparent; border-left-color: var(--line); border-radius: 5px; }
 .ds input:focus { background: var(--bg); border-color: var(--accent); }
 .fu { color: var(--muted); font-size: 13px; }
 .dt { white-space: nowrap; }
@@ -133,7 +133,7 @@ input::-webkit-date-and-time-value { text-align: left; }
 input[type=color] { width: 72px; padding: 4px; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .colors { display: flex; gap: 10px; margin-top: 10px; }
-.colors button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); }
+.colors button { padding: 0; font-size: 12px; font-weight: 700; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); }
 .colors button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
 .acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .acts button:not(.primary) { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: none; padding: 8px 16px; }
