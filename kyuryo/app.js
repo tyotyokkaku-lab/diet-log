@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23k';
+  const APP_VERSION = '2026-12-23l';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -151,6 +151,7 @@
     for (const e of document.querySelectorAll('[data-for]')) e.hidden = e.dataset.for !== tab;
   }
 
+  let qk = null; // 1日ずつ入れる画面で選んでいる日
   function render() {
     drawTab();
     const ks = monthKeys(Y, M), today = key(new Date());
@@ -169,7 +170,7 @@
       const d = S.days[k] || {}, t = typeOf(d.t), w = parse(k).getDay();
       const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 0 || isHoliday(k) ? ' sun' : w === 6 ? ' sat' : ''}`;
       const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
-      if (tab === 'shift') return `<div class="ds${cls}" data-row="${k}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
+      if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}" data-row="${k}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
       const ins = payments(k).filter((p) => p.amount);
       // 週払いの入金は同じ行の右端に、月末の井上商事はその下に出す
@@ -213,19 +214,70 @@
     document.body.classList.toggle('painting', v !== null);
     if (v !== null) $('barTypes').innerHTML = typeButtons(v, '消す');
   }
-  $('paint').onclick = () => setBrush(live()[0]?.id ?? '');
+  $('paint').onclick = () => { closeQuick(); setBrush(live()[0]?.id ?? ''); };
   $('barDone').onclick = () => setBrush(null);
   $('barTypes').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) setBrush(b.dataset.t); };
 
   $('days').onclick = (e) => {
     const k = e.target.closest('[data-k]')?.dataset.k || (brush !== null && e.target.closest('[data-row]')?.dataset.row);
     if (!k) return;
-    if (brush === null) return openDay(k);
-    const old = S.days[k] || {};
-    if ((old.t || '') === brush) return; // 同じシフトなら、手で直した金額を残す
-    put(k, { ...fromType(typeOf(brush)), plan: old.plan || '', color: old.color || '' });
-    save(); render();
+    if (brush !== null) { if (setShift(k, brush)) render(); return; }
+    if (tab === 'shift') openQuick(k); else openDay(k);
   };
+  function setShift(k, id) {
+    const old = S.days[k] || {};
+    if ((old.t || '') === id) return false; // 同じシフトなら、手で直した金額を残す
+    put(k, { ...fromType(typeOf(id)), plan: old.plan || '', color: old.color || '' });
+    save();
+    return true;
+  }
+
+  // 1日ずつサクサク入れる：シフトを押すと入って次の日へ進む（月末の次は翌月の1日）
+  let undo = [];
+  function openQuick(k) {
+    if (qk === null) undo = [];
+    document.activeElement?.blur();
+    qk = k;
+    const d = parse(k), day = S.days[k] || {};
+    Y = d.getFullYear(); M = d.getMonth();
+    $('quick').hidden = false;
+    document.body.classList.add('quicking');
+    render();
+    $('qDate').textContent = `${md(k)}（${WD[d.getDay()]}${isHoliday(k) ? '・祝' : ''}）`;
+    $('qNow').textContent = [typeOf(day.t)?.name || '未入力', day.plan].filter(Boolean).join('・');
+    $('qTypes').innerHTML = typeButtons(day.t || null, '消す');
+    $('qUndo').disabled = !undo.length;
+    // 選んでいる日が、下の画面に隠れないようにする
+    const r = document.querySelector('.ds.cur').getBoundingClientRect(), bottom = $('quick').getBoundingClientRect().top - 40;
+    if (r.bottom > bottom) scrollBy(0, r.bottom - bottom); else if (r.top < 60) scrollBy(0, r.top - 60);
+  }
+  function closeQuick() {
+    if (qk === null) return;
+    qk = null; undo = [];
+    $('quick').hidden = true;
+    document.body.classList.remove('quicking');
+    document.querySelector('.ds.cur')?.classList.remove('cur');
+  }
+  $('qTypes').onclick = (e) => {
+    const b = e.target.closest('[data-t]');
+    if (!b) return;
+    undo.push([qk, S.days[qk]]);
+    setShift(qk, b.dataset.t);
+    openQuick(add(qk, 1));
+  };
+  $('qUndo').onclick = () => {
+    const [k, d] = undo.pop();
+    if (d) S.days[k] = d; else delete S.days[k];
+    save(); openQuick(k);
+  };
+  $('qPrev').onclick = () => openQuick(add(qk, -1));
+  $('qNext').onclick = () => openQuick(add(qk, 1));
+  $('qClose').onclick = closeQuick;
+  $('qMore').onclick = () => { const k = qk; closeQuick(); openDay(k); };
+  // 外側（日にちの行以外）をタップしたら閉じる
+  document.addEventListener('click', (e) => {
+    if (qk !== null && !e.composedPath().some((n) => n === $('quick') || n.dataset?.k)) closeQuick();
+  });
 
   // 予定は打つたびに保存する。打っている欄が消えないように、表は描き直さない
   $('days').oninput = (e) => {
@@ -508,12 +560,17 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
       if (e.target === dlg && out && !(dlg.id === 'shot' && ctl)) close();
     });
 
-    // 下に引っぱって閉じる。つまみ・見出しからはいつでも、中身からは一番上までスクロールしているときだけ
+    pullToClose(dlg, close);
+  }
+  pullToClose($('quick'), closeQuick);
+
+  // 下に引っぱって閉じる。つまみ・見出しからはいつでも、中身からは一番上までスクロールしているときだけ
+  function pullToClose(dlg, close) {
     let from = null, drag = false, dy = 0;
     const settle = (closing) => {
       dlg.style.transition = 'transform .18s ease-out';
       dlg.style.transform = closing ? 'translateY(100%)' : '';
-      setTimeout(() => { if (closing && dlg.open) close(); dlg.style.transition = dlg.style.transform = ''; }, 190);
+      setTimeout(() => { if (closing) close(); dlg.style.transition = dlg.style.transform = ''; }, 190);
     };
     dlg.addEventListener('touchstart', (e) => {
       const t = e.touches[0], r = dlg.getBoundingClientRect();
