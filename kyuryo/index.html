@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23h">
+  <link rel="stylesheet" href="style.css?v=2026-12-23i">
 </head>
 <body>
   <main>
@@ -50,7 +50,7 @@
     </div>
 
     <div class="cols" data-for="shift"><span>シフト</span><span>予定（タップして入力）</span></div>
-    <div class="cols pay" data-for="pay"><span></span><span>シフト</span><span>時間・燃料費</span><span>金額</span><span>入金</span></div>
+    <div class="cols pay" data-for="pay"><span></span><span>シフト</span><span>燃料費</span><span>金額</span><span>入金</span></div>
     <div id="days" class="days"></div>
 
     <section class="next" data-for="pay">
@@ -70,10 +70,6 @@
     <h3 id="dTitle"></h3>
     <div id="dTypes" class="chips"></div>
     <div id="dWork">
-      <div class="two">
-        <label>開始<input type="time" id="dIn"></label>
-        <label>終了<input type="time" id="dOut"></label>
-      </div>
       <label id="dPayL">この日の給料（税抜）<input id="dPay" inputmode="numeric" autocomplete="off"></label>
       <div class="two" id="dTruck">
         <label>井上商事の報酬（税込）<input id="dExtra" inputmode="numeric" autocomplete="off"></label>
@@ -135,13 +131,9 @@
     </label>
     <div id="tWork">
       <label><span id="tPayL"></span><input id="tPay" inputmode="numeric" autocomplete="off"></label>
-      <div class="two">
-        <label>開始<input type="time" id="tIn"></label>
-        <label>終了<input type="time" id="tOut"></label>
-      </div>
     </div>
     <label>色<input type="color" id="tColor"></label>
-    <p class="note">金額や時間を変えると、明日からの日に反映されます。今日までの日と、手で直した日はそのままです。</p>
+    <p class="note">金額を変えると、明日からの日に反映されます。今日までの日と、手で直した日はそのままです。</p>
     <div class="acts">
       <button type="button" id="tDel" class="del">消す</button>
       <button type="button" data-close>やめる</button>
@@ -149,6 +141,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23h"></script>
+  <script src="app.js?v=2026-12-23i"></script>
 </body>
 </html>
