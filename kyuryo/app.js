@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23p';
+  const APP_VERSION = '2026-12-23q';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
