@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23h';
+  const APP_VERSION = '2026-12-23i';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -9,6 +9,7 @@
   // ---------- データ ----------
   // types: kind = week（週払い・税抜）/ month（井上商事・税込・翌月末払い）/ off（休み）
   // days[YYYY-MM-DD] = { t, in, out, pay, extra, fuel, plan, color }
+  //   in / out（時間）は画面には出さない。種類の時間は、写真に「9-21」のように書かれたシフトを見分けるのに使う
   //   金額はその日に保存する（あとで種類の金額を変えても、過去の給料は変わらない）
   // paid['w:日付' / 'm:日付'] = 実際に入った金額（入れると計算より優先）
   const defaults = () => ({
@@ -73,11 +74,6 @@
   const live = () => S.types.filter((t) => !t.gone);
   const sumOf = (keys, f) => keys.reduce((a, k) => a + (S.days[k]?.[f] || 0), 0);
   const withTax = (n) => Math.floor((n * (100 + S.tax)) / 100);
-  const hours = (d) => {
-    if (!d?.in || !d.out) return 0;
-    const m = (s) => +s.slice(0, 2) * 60 + +s.slice(3);
-    return ((m(d.out) - m(d.in) + 1440) % 1440) / 60;
-  };
   // その日に入るお金。計算した金額と、実際の金額（入れてあれば）
   function payments(k) {
     const d = parse(k), out = [];
@@ -120,9 +116,7 @@
     $('split').innerHTML = `<div><span>週払い</span><b>${yen(week)}</b></div><div><span>井上商事${fuel ? `<small>ほかに燃料費 ${yen(fuel)}</small>` : ''}</span><b>${yen(inoue)}</b></div>`;
     $('split').hidden = !inoue && !fuel;
     $('rest').textContent = yen(ks.filter((k) => k > today).flatMap(payments).reduce((a, p) => a + p.amount, 0));
-    const h = ks.reduce((a, k) => a + hours(S.days[k]), 0);
     const cnt = S.types.map((t) => [t.name, ks.filter((k) => S.days[k]?.t === t.id).length]).filter((x) => x[1]).map(([n, c]) => `${esc(n)} ${c}日`);
-    if (h) cnt.push(`合計 ${+h.toFixed(2)}時間`);
     $('counts').innerHTML = cnt.join('・') || 'まだシフトが入っていません';
     $('hint').hidden = S.types.some((t) => t.pay) || Object.values(S.days).some((d) => d.pay || d.extra);
 
@@ -136,7 +130,7 @@
       // 週払いの入金は同じ行の右端に、月末の井上商事はその下に出す
       const w1 = ins.find((p) => p.id[0] === 'w'), m1 = ins.find((p) => p.id[0] === 'm');
       return `<button type="button" data-k="${k}" class="d${cls}">${head}
-        <span class="tm">${d.fuel ? `燃料 ${d.fuel.toLocaleString()}` : d.in && d.out ? `${d.in}〜${d.out}` : ''}</span><span class="am">${am}</span><span class="am got">${w1 ? w1.amount.toLocaleString() : ''}</span>${m1 ? `<span class="in"><span>入金 ${m1.label}</span><span>${m1.amount.toLocaleString()}</span></span>` : ''}</button>`;
+        <span class="am fu">${d.fuel ? d.fuel.toLocaleString() : ''}</span><span class="am">${am}</span><span class="am got">${w1 ? w1.amount.toLocaleString() : ''}</span>${m1 ? `<span class="in"><span>入金 ${m1.label}</span><span>${m1.amount.toLocaleString()}</span></span>` : ''}</button>`;
     }).join('');
 
     // 今月働いた分のうち、来月に入るもの
@@ -200,21 +194,20 @@
   };
   $('days').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset.plan) e.target.blur(); };
 
-  // 1日の編集（シフトのタブでは時間と予定、給料のタブではお金の欄を出す）
+  // 1日の編集（シフトのタブでは予定、給料のタブではお金の欄を出す）
   let cur = null, curType = '', curColor = '';
   const show = (n) => (n ? n.toLocaleString() : '');
   function drawDay() {
     const kind = typeOf(curType)?.kind;
     $('dTypes').innerHTML = typeButtons(curType, 'なし');
-    $('dWork').hidden = !kind || kind === 'off';
-    $('dPayL').hidden = kind !== 'week' || tab !== 'pay';
-    $('dTruck').hidden = kind !== 'month' || tab !== 'pay';
+    $('dWork').hidden = !kind || kind === 'off' || tab !== 'pay';
+    $('dPayL').hidden = kind !== 'week';
+    $('dTruck').hidden = kind !== 'month';
     $('dPaid').hidden = tab !== 'pay';
     $('dPlanBox').hidden = tab !== 'shift';
     $('dColors').innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" aria-label="${c ? '予定の色' : '色なし'}" aria-pressed="${c === curColor}" style="background:${c || 'var(--card)'}"></button>`).join('');
   }
   function fill(d) {
-    $('dIn').value = d.in || ''; $('dOut').value = d.out || '';
     $('dPay').value = show(d.pay); $('dExtra').value = show(d.extra); $('dFuel').value = show(d.fuel);
   }
   function openDay(k) {
@@ -235,9 +228,9 @@
   };
   $('dColors').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { curColor = b.dataset.c; drawDay(); } };
   $('dSave').onclick = () => {
-    const kind = typeOf(curType)?.kind, work = kind === 'week' || kind === 'month', plan = $('dPlan').value.trim();
+    const kind = typeOf(curType)?.kind, at = S.days[cur]?.t === curType ? S.days[cur] : fromType(typeOf(curType)), plan = $('dPlan').value.trim();
     put(cur, {
-      t: curType, in: work ? $('dIn').value : '', out: work ? $('dOut').value : '',
+      t: curType, in: at.in, out: at.out,
       pay: kind === 'week' ? num($('dPay').value) : 0,
       extra: kind === 'month' ? num($('dExtra').value) : 0, fuel: kind === 'month' ? num($('dFuel').value) : 0,
       plan, color: plan ? curColor : '',
@@ -248,7 +241,7 @@
 
   // ---------- 設定 ----------
   function drawSet() {
-    $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<small>${t.in && t.out ? `${t.in}〜${t.out}` : ''}</small><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
+    $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<span></span><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
     $('sTax').value = S.tax; $('sDay').value = S.payday; $('sMe').value = S.me; drawKey();
   }
   for (const b of document.querySelectorAll('.openset')) b.onclick = () => { setBrush(null); drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
@@ -264,7 +257,7 @@
     ed = t;
     $('tTitle').textContent = t ? `${t.name}を変える` : '種類を増やす';
     $('tName').value = t?.name || ''; $('tKind').value = t?.kind || 'week'; $('tPay').value = show(t?.pay);
-    $('tIn').value = t?.in || ''; $('tOut').value = t?.out || ''; $('tColor').value = t?.color || '#f6d3da';
+    $('tColor').value = t?.color || '#f6d3da';
     $('tDel').hidden = !t;
     drawKind(); $('type').showModal();
   }
@@ -275,12 +268,12 @@
     const name = $('tName').value.trim();
     if (!name) { alert('名前を入れてください'); return; }
     const kind = $('tKind').value, off = kind === 'off';
-    const t = { id: ed?.id || 't' + Date.now().toString(36), name, kind, color: $('tColor').value, in: off ? '' : $('tIn').value, out: off ? '' : $('tOut').value, pay: off ? 0 : num($('tPay').value) };
+    const t = { id: ed?.id || 't' + Date.now().toString(36), name, kind, color: $('tColor').value, in: off ? '' : ed?.in || '', out: off ? '' : ed?.out || '', pay: off ? 0 : num($('tPay').value) };
     if (ed) {
       const was = fromType(ed), will = fromType(t), today = key(new Date());
       for (const [k, d] of Object.entries(S.days)) {
         if (d.t !== t.id || k <= today) continue;
-        for (const f of ['in', 'out', 'pay', 'extra']) if (d[f] === was[f]) d[f] = will[f];
+        for (const f of ['pay', 'extra']) if (d[f] === was[f]) d[f] = will[f];
       }
       S.types[S.types.indexOf(ed)] = t;
     } else S.types.push(t);
@@ -349,13 +342,11 @@
       type: 'object', additionalProperties: false, required: ['entries', 'note'],
       properties: {
         entries: { type: 'array', items: {
-          type: 'object', additionalProperties: false, required: ['date', 'shift', 'label', 'start', 'end', 'plan'],
+          type: 'object', additionalProperties: false, required: ['date', 'shift', 'label', 'plan'],
           properties: {
             date: str('YYYY-MM-DD'),
             shift: { type: 'string', enum: [...live().map((t) => t.id), 'other', 'none'], description: 'シフトの種類の id。一覧に当てはまらない仕事は other、シフトが読み取れず予定だけなら none' },
             label: str('画像に書かれていたシフトの文字。なければ空文字'),
-            start: str('画像に開始時刻が書かれていれば HH:MM。なければ空文字'),
-            end: str('画像に終了時刻が書かれていれば HH:MM（24:00 は 00:00）。なければ空文字'),
             plan: str('仕事以外の予定の名前。なければ空文字'),
           } } },
         note: str('迷った点を日本語で短く。なければ空文字'),
@@ -384,18 +375,16 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
 
   // 読み取った内容をカレンダーに入れる。変わった日と、入れられなかった日を返す
   function applyPhoto(data) {
-    const tm = (v) => { const s = String(v || '').padStart(5, '0').replace('24:', '00:'); return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : ''; };
     const byDate = new Map((data.entries || []).filter((e) => DATE.test(e.date) && key(parse(e.date)) === e.date).map((e) => [e.date, e]));
     const list = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
     const changes = [], skipped = [];
-    const text = (d) => [typeOf(d.t)?.name, d.in && d.out ? `${d.in}〜${d.out}` : '', d.plan].filter(Boolean).join(' ') || 'なし';
+    const text = (d) => [typeOf(d.t)?.name, d.plan].filter(Boolean).join(' ') || 'なし';
     for (const e of list) {
       const old = { ...fromType(null), plan: '', color: '', ...S.days[e.date] };
       const t = live().find((x) => x.id === e.shift);
       if (e.shift === 'other') skipped.push(`${md(e.date)}「${e.label || '？'}」`);
       // 同じシフトなら、手で直した金額や燃料費を残す
       const d = t && t.id !== old.t ? { ...fromType(t), plan: old.plan, color: old.color } : { ...old };
-      if (t && t.kind !== 'off' && tm(e.start) && tm(e.end)) { d.in = tm(e.start); d.out = tm(e.end); }
       if (e.plan?.trim()) d.plan = e.plan.trim();
       if (text(d) === text(old)) continue;
       changes.push({ k: e.date, from: text(old), to: text(d) });

@@ -54,7 +54,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 .days { background: var(--card); border-radius: 12px; overflow: hidden; }
 /* 1行の高さはシフト共有アプリと同じ28px */
-.d, .cols.pay { width: 100%; display: grid; grid-template-columns: 50px 60px minmax(0, 1fr) 52px 64px; gap: 0 6px; align-items: center; padding: 0 8px; }
+.d, .cols.pay { width: 100%; display: grid; grid-template-columns: 50px 68px minmax(0, 1fr) 64px 72px; gap: 0 6px; align-items: center; padding: 0 8px; }
 .d { min-height: 28px; grid-auto-rows: minmax(27px, auto); border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: 14px; line-height: 1.2; }
 .d:first-child { border-top: 0; }
 .d.past, .ds.past { background: var(--past); }
@@ -64,7 +64,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .cols:not(.pay) span:first-child { padding: 0 6px 0 64px; text-align: center; }
 .cols:not(.pay) span + span { padding-left: 9px; }
 .cols.pay span:nth-child(2) { text-align: center; }
-.cols.pay span:nth-child(n+4) { text-align: right; }
+.cols.pay span:nth-child(n+3) { text-align: right; }
 /* シフトのタブ：左（日にち・シフト）はボタン、右は予定をそのまま打てる欄 */
 .ds { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: center; border-top: 1px solid var(--line); height: 29px; }
 .ds:first-child { border-top: 0; height: 28px; }
@@ -72,7 +72,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .ds input { height: 24px; margin: 0; padding: 0 8px; font-size: 16px; width: calc(100% - 6px); background: transparent; border-color: transparent; border-left-color: var(--line); border-radius: 5px; }
 .ds input:focus { background: var(--bg); border-color: var(--accent); }
 .painting .ds input { pointer-events: none; }
-.tm { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fu { color: var(--muted); font-size: 13px; }
 .dt { white-space: nowrap; }
 .dt i { font-style: normal; font-size: 11px; margin-left: 2px; color: var(--muted); }
 .sat .dt i { color: var(--sat); } .sun .dt i { color: var(--sun); }
