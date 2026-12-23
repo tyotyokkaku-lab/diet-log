@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23y';
+  const APP_VERSION = '2026-12-23z';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -235,13 +235,14 @@
     render();
   }
 
-  // 左右のスワイプでタブを切り替える（左へ＝報酬、右へ＝シフト）。文字を打っている欄の上では動かさない
+  // 左右のスワイプで移動する。12月シフト → 12月報酬 → 1月シフト → 1月報酬 … の順（左へ＝次、右へ＝前）
+  // 一番上の月の表示の上でスワイプすると、タブはそのままで月だけ動く。文字を打っている欄の上では動かさない
   (() => {
     const main = document.querySelector('main');
-    let from = null, side = false, dx = 0;
+    let from = null, side = false, dx = 0, head = false;
     document.addEventListener('touchstart', (e) => {
       const t = e.touches[0];
-      side = false; dx = 0;
+      side = false; dx = 0; head = !!e.target.closest?.('.month');
       from = e.touches.length === 1 && !(e.target === document.activeElement && e.target.matches('input, select')) && !e.target.closest?.('dialog, #quick') ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null;
     }, { passive: true });
     document.addEventListener('touchmove', (e) => {
@@ -253,20 +254,21 @@
         side = true;
       }
       if (e.cancelable) e.preventDefault();
-      // 切り替え先があるほうへは指について動き、ないほうへは少しだけ動く
       dx = x;
-      main.style.transform = `translateX(${(x < 0) === (tab === 'shift') ? x * 0.6 : x * 0.12}px)`;
+      main.style.transform = `translateX(${x * 0.6}px)`;
     }, { passive: false });
     const end = (e) => {
       if (side) {
         if (e.cancelable) e.preventDefault(); // 指を離したところの行を押したことにしない
-        const to = dx < 0 ? 'pay' : 'shift', far = Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - from.at) > 0.4);
+        const next = dx < 0, far = Math.abs(dx) > 70 || (Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - from.at) > 0.4);
         const at = main.style.transform;
         main.style.transform = '';
-        if (e.type === 'touchend' && far && to !== tab) {
+        if (e.type === 'touchend' && far) {
           if (qk !== null) closeQuick();
           document.activeElement?.blur();
-          setTab(to);
+          const month = head || next === (tab === 'pay'); // 報酬から次へ、シフトから前へは月をまたぐ
+          if (!head) setTab(tab === 'pay' ? 'shift' : 'pay');
+          if (month) go(next ? 1 : -1);
           main.animate([{ transform: `translateX(${dx < 0 ? 40 : -40}%)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
         } else main.animate([{ transform: at }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
       }
