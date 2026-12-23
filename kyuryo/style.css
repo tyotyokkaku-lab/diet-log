@@ -25,6 +25,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .nav { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--card); font-size: 28px; line-height: 1; }
 .title { border: 0; background: none; font-size: 22px; font-weight: 700; padding: 10px; }
 
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; padding: 4px; background: var(--past); border-radius: 12px; }
+.tabs button { min-height: 42px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--muted); }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.16); }
+.openset.wide { margin: 10px 0 12px; }
 .sum { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border-radius: 12px; margin-top: 10px; }
 .sum div { padding: 12px 14px; min-width: 0; }
 .sum div + div { border-left: 1px solid var(--line); }
@@ -56,13 +60,25 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .d:first-child { border-top: 0; }
 .d.past { background: var(--past); }
 .d.today { box-shadow: inset 4px 0 0 var(--accent); }
+/* シフトのタブ：左（日にち・シフト）はボタン、右は予定をそのまま打てる欄 */
+.cols { display: grid; grid-template-columns: 158px 1fr; padding-bottom: 6px; font-size: 13px; color: var(--muted); }
+.cols span:first-child { padding-left: 76px; width: 158px; text-align: center; padding-right: 8px; }
+.cols span + span { padding-left: 9px; }
+.ds { display: grid; grid-template-columns: 158px minmax(0, 1fr); align-items: center; border-top: 1px solid var(--line); min-height: 48px; }
+.ds:first-child { border-top: 0; }
+.ds .d { grid-template-columns: 58px 74px; border: 0; padding-right: 8px; }
+.ds.past { background: var(--past); }
+.ds.today { box-shadow: inset 4px 0 0 var(--accent); }
+.ds input { height: 38px; margin: 0; padding: 0 8px; font-size: 16px; width: calc(100% - 8px); background: transparent; border-color: transparent; border-left-color: var(--line); border-radius: 6px; }
+.ds input:focus { background: var(--bg); border-color: var(--accent); }
+.painting .ds input { pointer-events: none; }
+.tm { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .dt { white-space: nowrap; }
 .dt i { font-style: normal; font-size: 13px; margin-left: 4px; color: var(--muted); }
 .sat .dt i { color: var(--sat); } .sun .dt i { color: var(--sun); }
-.sh, .pl { border-radius: 6px; padding: 4px 6px; font-size: 14px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh { border-radius: 6px; padding: 4px 6px; font-size: 14px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh { font-weight: 700; }
 .sh.off { color: var(--sun); }
-.pl { justify-self: start; max-width: 100%; }
 .am { text-align: right; white-space: nowrap; }
 .am small { display: block; font-size: 12px; color: var(--muted); }
 .in { grid-column: 2 / -1; display: flex; justify-content: space-between; color: var(--money); font-weight: 700; font-size: 14px; }
