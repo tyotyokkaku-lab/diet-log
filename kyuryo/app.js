@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23q';
+  const APP_VERSION = '2026-12-23r';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -152,6 +152,8 @@
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
     return `background:${c};color:${r * 0.299 + g * 0.587 + b * 0.114 > 140 ? '#15181d' : '#fff'}`;
   };
+  // 予定の色：自分で選んだ色がなければ、彼女はピンク、それ以外はオレンジ
+  const planColor = (plan, c) => (!plan ? '' : c || (plan.includes('彼女') ? '#f8bfd2' : '#fbcf9d'));
   const chip = (t) => (t.kind === 'off' ? `<span class="sh off">${esc(t.name)}</span>` : `<span class="sh" style="${paintCss(t.color)}">${esc(t.name)}</span>`);
 
   // タブ（shift / pay）。最後に見ていたほうを覚えておく
@@ -181,7 +183,7 @@
       const d = S.days[k] || {}, t = typeOf(d.t), w = parse(k).getDay();
       const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 0 || isHoliday(k) ? ' sun' : w === 6 ? ' sat' : ''}`;
       const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
-      if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
+      if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${paintCss(planColor(d.plan, d.color))}"></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
       const ins = payments(k).filter((p) => p.amount);
       // 週払いの入金は同じ行の右端に、月末の井上商事はその下に出す
@@ -282,7 +284,7 @@
     const d = { ...fromType(null), plan: '', color: '', ...S.days[k] };
     d.plan = e.target.value.trim();
     if (!d.plan) d.color = '';
-    e.target.style.cssText = paintCss(d.color);
+    e.target.style.cssText = paintCss(planColor(d.plan, d.color));
     put(k, d); save();
   };
   $('days').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset.plan) e.target.blur(); };
@@ -298,7 +300,7 @@
     $('dTruck').hidden = kind !== 'month';
     $('dPaid').hidden = tab !== 'pay';
     $('dPlanBox').hidden = tab !== 'shift';
-    $('dColors').innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" aria-label="${c ? '予定の色' : '色なし'}" aria-pressed="${c === curColor}" style="background:${c || 'var(--card)'}"></button>`).join('');
+    $('dColors').innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" aria-label="${c ? '予定の色' : '自動の色'}" aria-pressed="${c === curColor}" style="${paintCss(c || planColor($('dPlan').value.trim() || '予定', ''))}">${c ? '' : '自動'}</button>`).join('');
   }
   function fill(d) {
     $('dPay').value = show(d.pay); $('dExtra').value = show(d.extra); $('dFuel').value = show(d.fuel);
@@ -319,6 +321,7 @@
     if (!b || b.dataset.t === curType) return;
     curType = b.dataset.t; fill(fromType(typeOf(curType))); drawDay();
   };
+  $('dPlan').oninput = drawDay;
   $('dColors').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { curColor = b.dataset.c; drawDay(); } };
   $('dSave').onclick = () => {
     const kind = typeOf(curType)?.kind, at = S.days[cur]?.t === curType ? S.days[cur] : fromType(typeOf(curType)), plan = $('dPlan').value.trim();
