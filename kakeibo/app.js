@@ -1,9 +1,9 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-23b';
+  const APP_VERSION = '2026-12-23c';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
-  let salCtx = null; // 給料の月ごと表の中身（タップで内訳を出すため）
+  let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
   const $ = (id) => document.getElementById(id);
 
   // ---------- データ ----------
@@ -11,8 +11,24 @@
   //   out=支出 in=収入 atm=口座→現金 dep=現金→口座。並びは日付、同じ日は入れた順
   const blank = () => ({ start: null, entries: [], seq: 0, hidden: [], custom: { out: [], in: [] } });
   let db;
-  try { db = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = blank(); }
+  // 前の呼び方「給料」は、全部「報酬」にそろえる（保存してある記録・取り込むデータ・手で打った項目）
+  const norm = (s) => String(s ?? '').replace(/給料/g, '報酬');
+  const load = (text) => {
+    const d = Object.assign(blank(), JSON.parse(norm(text)) || {});
+    // 候補の一覧に「給料」と「報酬」の両方があったら1つにする
+    const uniq = (a) => (Array.isArray(a) ? [...new Set(a)] : a);
+    ['hidden', 'erased'].forEach((k) => { if (d[k]) d[k] = uniq(d[k]); });
+    ['custom', 'fixed', 'order'].forEach((k) => { if (d[k]) Object.keys(d[k]).forEach((x) => { d[k][x] = uniq(d[k][x]); }); });
+    return d;
+  };
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+  const saved = (() => { try { return localStorage.getItem(KEY) || 'null'; } catch { return 'null'; } })();
+  try { db = load(saved); } catch { db = blank(); }
+  if (/給料/.test(saved)) {
+    // 変える前の記録を1回だけ控えておく
+    try { if (!localStorage.getItem(KEY + '.before-houshu')) localStorage.setItem(KEY + '.before-houshu', saved); } catch {}
+    persist();
+  }
 
   // 全角数字・カンマ・全角マイナスも受け付ける
   // 金額の欄に「962/2」「=1200+350」「500*3」のような式を入れたら計算する（端数は四捨五入）
@@ -105,7 +121,7 @@
   let ym = { y: now.getFullYear(), m: now.getMonth() + 1 };
   const ymKey = () => `${ym.y}-${pad(ym.m)}`;
   let year = now.getFullYear(); // 申告タブの年
-  const isSalary = (r) => r.kind === 'in' && /給料|給与|賞与|ボーナス/.test(r.item || '');
+  const isSalary = (r) => r.kind === 'in' && /報酬|給料|給与|賞与|ボーナス/.test(r.item || '');
   const moveMonth = (d) => {
     let m = ym.m + d, y = ym.y;
     if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
@@ -271,7 +287,7 @@
       const salM = done.filter(isSalary).reduce((x, r) => x + r.amount, 0);
       const keiM = done.filter((r) => r.kind === 'out' && r.keihi).reduce((x, r) => x + kAmt(r), 0);
       const cardM = done.filter((r) => r.kind === 'out' && r.wallet === 'card').reduce((x, r) => x + r.amount, 0);
-      $('sumMore').textContent = `この月の給料 ${fmt(salM)}円 ／ 経費 ${fmt(keiM)}円` + (cardM ? ` ／ カード払い ${fmt(cardM)}円` : '');
+      $('sumMore').textContent = `この月の報酬 ${fmt(salM)}円 ／ 経費 ${fmt(keiM)}円` + (cardM ? ` ／ カード払い ${fmt(cardM)}円` : '');
       const group = (kind) => {
         const g = new Map();
         done.filter((r) => r.kind === kind).forEach((r) => {
@@ -314,7 +330,7 @@
       kRows.forEach((r) => { mK[+r.date.slice(5, 7)] += kAmt(r); });
       inYear.filter(isSalary).forEach((r) => { mS[+r.date.slice(5, 7)] += r.amount; });
       const totK = mK.reduce((a, b) => a + b, 0), totS = mS.reduce((a, b) => a + b, 0);
-      setNum($('taxKeihi'), totK); setNum($('taxSalary'), totS); setNum($('taxIncome'), totS - totK); // 所得＝給料−経費
+      setNum($('taxKeihi'), totK); setNum($('taxSalary'), totS); setNum($('taxIncome'), totS - totK); // 所得＝報酬−経費
       $('yRows').innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
         `<tr data-m="${m}"><td>${m}月</td><td>${mK[m] ? fmt(mK[m]) : '–'}</td><td>${mS[m] ? fmt(mS[m]) : '–'}</td></tr>`).join('');
       $('yFoot').innerHTML = `<tr><td>合計</td><td>${fmt(totK)}</td><td>${fmt(totS)}</td></tr>`;
@@ -335,7 +351,7 @@
           const col = (item) => (cols.includes(item) ? item : 'その他');
           const cell = {}; cols.forEach((c) => { cell[c] = Array(13).fill(0); });
           inYear.filter(isSalary).forEach((r) => { cell[col(r.item)][+r.date.slice(5, 7)] += r.amount; });
-          const label = (c) => esc(c.replace(/\s*給料$/, '') || c);
+          const label = (c) => esc(c.replace(/\s*報酬$/, '') || c);
           st.tHead.innerHTML = `<tr><th>月</th>${cols.map((c) => `<th>${label(c)}</th>`).join('')}</tr>`;
           st.tBodies[0].innerHTML = Array.from({ length: 12 }, (_, i) => i + 1).map((m) =>
             `<tr data-m="${m}"><td>${m}月</td>${cols.map((c, ci) => `<td${cell[c][m] ? ` class="tap" data-c="${ci}"` : ''}>${cell[c][m] ? fmt(cell[c][m]) : '–'}</td>`).join('')}</tr>`).join('');
@@ -398,7 +414,7 @@
     const custom = (db.custom && db.custom[kind]) || [];
     const count = new Map();
     db.entries.forEach((e) => { if (e.kind === kind && e.item) count.set(e.item, (count.get(e.item) || 0) + 1); });
-    const defaults = kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ['給料'];
+    const defaults = kind === 'out' ? ['食費', '娯楽', '日用品', 'ガソリン'] : ['報酬'];
     defaults.forEach((d) => { if (!count.has(d)) count.set(d, 0); });
     const hidden = new Set([...(db.hidden || []), ...(db.erased || [])]);
     custom.forEach((c) => count.delete(c));
@@ -581,7 +597,7 @@
       const date = els.date.value;
       if (!date) { toast('日付を入れてください'); return null; }
       if (!Number.isFinite(amount) || (amount === 0 && !blankOk)) { toast('金額を入れてください'); els.amount.focus(); return null; }
-      const data = { date, item: els.item.value.trim(), amount, kind: st.kind, wallet: st.wallet };
+      const data = { date, item: norm(els.item.value.trim()), amount, kind: st.kind, wallet: st.wallet };
       if ((st.kind === 'atm' || st.kind === 'dep') && els.fee) {
         const fee = toNum(els.fee.value || '0');
         if (!Number.isFinite(fee) || fee < 0) { toast('手数料を数字で入れてください'); els.fee.focus(); return null; }
@@ -853,7 +869,7 @@
     ed.addEventListener('touchcancel', end);
   }
 
-  // ---------- 1つの記録をいくつかに分ける（例：給料 61,400 → 給料 12,000／井上商事 給料 40,000／ガス車 9,400） ----------
+  // ---------- 1つの記録をいくつかに分ける（例：報酬 61,400 → 報酬 12,000／井上商事 報酬 40,000／ガス車 9,400） ----------
   let splitTotal = 0;
   const splitInputs = () => [...$('splitRows').querySelectorAll('.splitRow')];
   function closeSplit() { $('splitBox').hidden = true; $('fSplit').hidden = false; }
@@ -900,7 +916,7 @@
   $('splitSave').addEventListener('click', () => {
     const data = editor.read(); if (!data) return;
     const parts = splitInputs().map((row, i) => ({
-      item: row.querySelector('.it').value.trim(),
+      item: norm(row.querySelector('.it').value.trim()),
       amount: toNum(row.querySelector('.am').value),
     })).filter((x, i) => i === 0 || Number.isFinite(x.amount));
     if (parts.some((x) => !Number.isFinite(x.amount))) { toast('金額を確かめてください'); return; }
@@ -976,7 +992,7 @@
   });
   // 設定：項目の検索（名前の一部・勘定科目で探して、日付順に並べて合計を出す）
   function renderSearch() {
-    const q = $('srchQ').value.trim().toLowerCase();
+    const q = norm($('srchQ').value.trim().toLowerCase());
     $('srchClr').hidden = !$('srchQ').value;
     if (!q) { $('srchRows').innerHTML = ''; $('srchSum').textContent = ''; return; }
     const hit = db.entries.filter((e) => (e.item || '').toLowerCase().includes(q) || (e.cat || '').toLowerCase().includes(q))
@@ -1070,7 +1086,7 @@
           if (!Number.isFinite(n0)) { toast('金額を数字で入れてください'); render(); return; }
           if (n0 !== ent.amount) { ent.amount = n0; delete ent.parts; persist(); toast('金額を直しました'); }
         } else {
-          const v = inp.value.trim();
+          const v = norm(inp.value.trim());
           if (v !== (ent.item || '')) { ent.item = v; persist(); toast('項目を直しました'); }
         }
       }
@@ -1265,7 +1281,7 @@
   $('candKind').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) { candKind = b.dataset.k; render(); } });
   $('candList').addEventListener('click', (e) => { const b = e.target.closest('button[data-hide]'); if (b) hideItem(b.dataset.hide); });
   $('candAdd').addEventListener('click', () => {
-    const name = $('candName').value.trim();
+    const name = norm($('candName').value.trim());
     if (!name) { toast('項目の名前を入れてください'); return; }
     db.custom = db.custom || { out: [], in: [] };
     db.custom[candKind] = [name, ...(db.custom[candKind] || []).filter((c) => c !== name)];
@@ -1310,7 +1326,7 @@
   if (window.ResizeObserver) new ResizeObserver(headObs).observe($('listHead'));
   headObs();
 
-  // ---------- Amazonの入金（報酬画面の16件）を「Amazon 給料」にする（1回だけ） ----------
+  // ---------- Amazonの入金（報酬画面の16件）を「Amazon 報酬」にする（1回だけ） ----------
   const AMZ = [['2026-12-02', 142658], ['2026-11-25', 74434], ['2026-11-18', 124858], ['2026-11-11', 100247],
     ['2026-11-04', 49923], ['2026-10-28', 153147], ['2026-10-21', 142658], ['2026-10-14', 100247], ['2026-10-07', 49222],
     ['2026-09-30', 124858], ['2026-09-16', 75035], ['2026-09-09', 100247], ['2026-09-02', 100247], ['2026-08-26', 124258],
@@ -1322,7 +1338,7 @@
     ['2026-04-15', 111748], ['2026-04-08', 75639], ['2026-04-01', 61432], ['2026-03-25', 100852], ['2026-03-18', 109652],
     ['2026-03-11', 99650], ['2026-03-04', 100852], ['2026-02-25', 72033], ['2026-02-18', 119602], ['2026-02-11', 121048],
     ['2026-02-04', 120445], ['2026-01-28', 120445], ['2026-01-21', 119602], ['2026-01-14', 116709], ['2026-01-07', 90786]];
-  const AMZ_NAME = 'Amazon 給料';
+  const AMZ_NAME = 'Amazon 報酬';
   const dayNo = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8)) / 864e5;
   function amzMatch() {
     const used = new Set();
@@ -1348,7 +1364,7 @@
       + `<td></td><td>${fmt(x.amount)}</td></tr>`).join('');
     $('amzInfo').textContent = `${m.length}件のうち ${found.length}件見つかりました` + (found.length < m.length ? `（${m.length - found.length}件は見つかりません。まだ記録していないか、金額か日付が違うかもしれません）` : '') + '。';
     $('amzApply').disabled = !todo.length;
-    $('amzApply').textContent = todo.length ? `見つかった${todo.length}件を「${AMZ_NAME}」にする` : 'もう全部「Amazon 給料」になっています';
+    $('amzApply').textContent = todo.length ? `見つかった${todo.length}件を「${AMZ_NAME}」にする` : 'もう全部「Amazon 報酬」になっています';
   }
   $('amzApply').addEventListener('click', () => {
     const todo = amzMatch().filter((x) => x.e && x.e.item !== AMZ_NAME);
@@ -1434,7 +1450,7 @@
     return { items, months, other: 0, seq: id };
   }
   const planYm = () => today().slice(0, 7);
-  const INC_NAMES = ['Amazon 給料', '井上商事 給料'];
+  const INC_NAMES = ['Amazon 報酬', '井上商事 報酬'];
   function planMonth() {
     db.plan = db.plan || planSeed();
     // 毎月の支払いにメルカード（金額は決まったら入れる）を1回だけ足す
@@ -1577,7 +1593,7 @@
     const mo2 = +planYm().slice(5);
     $('incDays').innerHTML = c.days.map((x, i) => {
       const late = !x.done && x.d <= c.tday;
-      const sel = `<select class="incName" aria-label="項目"${x.done ? ' disabled' : ''}>${INC_NAMES.map((n) => `<option value="${esc(n)}"${(x.name || INC_NAMES[0]) === n ? ' selected' : ''}>${esc(n.replace(/ 給料$/, ''))}</option>`).join('')}</select>`;
+      const sel = `<select class="incName" aria-label="項目"${x.done ? ' disabled' : ''}>${INC_NAMES.map((n) => `<option value="${esc(n)}"${(x.name || INC_NAMES[0]) === n ? ' selected' : ''}>${esc(n.replace(/ 報酬$/, ''))}</option>`).join('')}</select>`;
       const btn = x.done ? '<button type="button" class="incBack">戻</button>' : '<button type="button" class="incRec">記帳</button>';
       return `<li data-i="${i}" class="${x.done ? 'past' : late ? 'late' : ''}"><span>${mo2}/${x.d}</span>${sel}<b class="incAmt">${fmt(x.amt)}</b>${btn}<button type="button" class="incDel" aria-label="消す"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></li>`;
     }).join('') || '<li class="none">まだありません</li>';
@@ -1760,7 +1776,7 @@
   $('keihiList').addEventListener('click', rowTap);
   $('payRows').addEventListener('click', rowTap);
   $('payExtra').addEventListener('click', rowTap);
-  // 給料の月ごと：金額をタップすると、その入金の日付と金額を下に出す。月の名前をタップするとその月の一覧へ
+  // 報酬の月ごと：金額をタップすると、その入金の日付と金額を下に出す。月の名前をタップするとその月の一覧へ
   $('salaryTable').addEventListener('click', (e) => {
     const td = e.target.closest('td.tap');
     if (td && salCtx) {
@@ -1785,7 +1801,7 @@
   // まとめて経費にする：項目を選んで、その項目の支出（この年だけ／全部の年）に経費のマークを付ける・外す
   let bulkScope = 'year', bulkSel = '';
   const bulkTargets = () => db.entries.filter((e) => e.kind === 'out' && e.item === bulkSel && (bulkScope === 'all' || e.date.startsWith(year + '-')));
-  // ---------- 請求書アプリの請求額と、給料の入金を照らし合わせる ----------
+  // ---------- 請求書アプリの請求額と、報酬の入金を照らし合わせる ----------
   // 同じサイト（github.io）の請求書アプリのデータ（seikyu.v1）を読むだけ。書き換えない
   function invoices() {
     let sk; try { sk = JSON.parse(localStorage.getItem('seikyu.v1')); } catch { return []; }
@@ -1837,7 +1853,7 @@
     }).join('') || '<tr><td colspan="4" class="sub">この年の請求書はありません</td></tr>';
     const extra = sal.filter((r) => r.date.startsWith(year + '-') && !used.has(r.id));
     $('payExtra').innerHTML = extra.length
-      ? `<p class="sub">請求書と合わなかった給料</p><table class="klist"><tbody>${extra.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td></td><td>${fmt(r.amount)}</td></tr>`).join('')}</tbody></table>` : '';
+      ? `<p class="sub">請求書と合わなかった報酬</p><table class="klist"><tbody>${extra.map((r) => `<tr data-id="${r.id}"><td>${+r.date.slice(5, 7)}/${+r.date.slice(8)}</td><td>${esc(r.item)}</td><td></td><td>${fmt(r.amount)}</td></tr>`).join('')}</tbody></table>` : '';
   }
 
   function renderBulk() {
@@ -1900,7 +1916,7 @@
     try {
       const d = JSON.parse(text);
       if (!Array.isArray(d.entries)) throw 0;
-      db = Object.assign(blank(), d); persist(); render(); toast('取り込みました');
+      db = load(text); persist(); render(); toast('取り込みました');
     } catch { alert('データの形が正しくありません'); }
   });
 
@@ -2006,7 +2022,7 @@
       if (col.date >= 0) { const dt = cellDate(r[col.date]); if (dt) curDate = dt; }
       const bank = cellNum(r[col.bank]), cash = cellNum(r[col.cash]);
       if (!Number.isFinite(bank) || !Number.isFinite(cash)) continue;
-      rows.push({ date: curDate, item: cellText(r[col.item]), amt: cellNum(r[col.amt]), bank, cash });
+      rows.push({ date: curDate, item: norm(cellText(r[col.item])), amt: cellNum(r[col.amt]), bank, cash });
     }
     if (rows.length < 2) return null;
 
