@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23a">
+  <link rel="stylesheet" href="style.css?v=2026-12-23b">
 </head>
 <body>
   <main>
@@ -84,7 +84,7 @@
     <label>週払いの入金日
       <select id="sDay"><option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option></select>
     </label>
-    <p class="note">入金日までの7日分（その日も入れる）を合計し、消費税を足した金額が入る計算です。別給料と燃料費は、翌月の末日にまとめて入ります。</p>
+    <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。別給料と燃料費は、翌月の末日にまとめて入ります。</p>
     <h4>データ</h4>
     <button type="button" id="bExport" class="wide">バックアップを書き出す</button>
     <label class="wide filebtn">ファイルから取り込む<input type="file" id="bFile" accept=".json,application/json,text/plain"></label>
@@ -115,6 +115,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23a"></script>
+  <script src="app.js?v=2026-12-23b"></script>
 </body>
 </html>
