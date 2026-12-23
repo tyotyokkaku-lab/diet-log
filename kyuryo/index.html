@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23i">
+  <link rel="stylesheet" href="style.css?v=2026-12-23j">
 </head>
 <body>
   <main>
@@ -95,7 +95,7 @@
     <button type="button" id="tAdd" class="wide">＋ 種類を増やす</button>
     <h4>計算のしかた</h4>
     <label>消費税（%）<input id="sTax" inputmode="numeric" autocomplete="off"></label>
-    <label>週払いの入金日
+    <label>Amazon 給料の入金日
       <select id="sDay"><option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option></select>
     </label>
     <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。井上商事の報酬と燃料費は税込なのでそのまま合計し、翌月の末日に入ります。</p>
@@ -127,7 +127,7 @@
     <h3 id="tTitle"></h3>
     <label>名前<input id="tName" autocomplete="off"></label>
     <label>払われ方
-      <select id="tKind"><option value="week">週払い（税抜の金額＋消費税）</option><option value="month">井上商事・翌月末払い（税込の報酬＋燃料費）</option><option value="off">休み（給料なし）</option></select>
+      <select id="tKind"><option value="week">Amazon・週払い（税抜＋消費税）</option><option value="month">井上商事・翌月末払い（税込の報酬＋燃料費）</option><option value="off">休み（給料なし）</option></select>
     </label>
     <div id="tWork">
       <label><span id="tPayL"></span><input id="tPay" inputmode="numeric" autocomplete="off"></label>
@@ -141,6 +141,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23i"></script>
+  <script src="app.js?v=2026-12-23j"></script>
 </body>
 </html>
