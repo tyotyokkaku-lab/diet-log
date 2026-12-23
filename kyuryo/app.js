@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23o';
+  const APP_VERSION = '2026-12-23p';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -19,7 +19,7 @@
       { id: 'truck', name: 'トラック', kind: 'month', color: '#bfe0a5', in: '', out: '', pay: 20000, fuel: 6000 },
       { id: 'off', name: '休み', kind: 'off', color: '#ffffff', in: '', out: '', pay: 0 },
     ],
-    v: 2, days: {}, paid: {}, tax: 10, payday: 3, me: '',
+    v: 3, days: {}, paid: {}, tax: 10, payday: 3, me: '',
   });
   const num = (v) => {
     const s = String(v ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '');
@@ -52,6 +52,8 @@
       if (t) { const m = fromType(t); n.pay = m.pay; n.extra = m.extra; n.fuel = m.fuel; }
     }
     for (const [k, v] of Object.entries(src.paid || {})) if (/^[wm]:/.test(k) && DATE.test(k.slice(2))) base.paid[k] = num(v);
+    // 使い始める前（11月）の井上商事の分。一度だけ入れ、あとで直したり消したりしたらそちらを優先する
+    if (!(src.v >= 3)) base.paid['m:2026-12-31'] ??= 154470;
     if (src.tax != null) base.tax = Math.min(num(src.tax), 100);
     if (src.me != null) base.me = String(src.me);
     if (src.payday != null) base.payday = num(src.payday) % 7;
