@@ -33,7 +33,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 #rest { color: var(--money); }
 .counts { margin: 8px 4px 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
 .hint { margin: 10px 0 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; line-height: 1.6; }
-.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.photo { position: relative; display: grid; place-items: center; min-height: 48px; margin-top: 12px; border-radius: 10px; background: var(--accent); color: var(--on); font-weight: 700; overflow: hidden; }
+.photo input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.changes { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
+.changes li { display: grid; grid-template-columns: 100px 1fr; gap: 8px; padding: 9px 12px; font-size: 15px; }
+.changes li + li { border-top: 1px solid var(--line); }
+.changes small { color: var(--muted); font-size: 13px; }
+.warn { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--sun); border-radius: 10px; font-size: 14px; line-height: 1.6; }
+#pBody p:not(.warn) { margin: 0; line-height: 1.7; font-size: 15px; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 12px; }
 .tools button, .wide { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 15px; font-weight: 600; }
 
 .days { background: var(--card); border-radius: 12px; overflow: hidden; }

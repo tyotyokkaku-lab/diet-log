@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23c';
+  const APP_VERSION = '2026-12-23d';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -18,7 +18,7 @@
       { id: 'truck', name: 'トラック', kind: 'month', color: '#bfe0a5', in: '', out: '', pay: 0 },
       { id: 'off', name: '休み', kind: 'off', color: '#ffffff', in: '', out: '', pay: 0 },
     ],
-    days: {}, paid: {}, tax: 10, payday: 3,
+    days: {}, paid: {}, tax: 10, payday: 3, me: '',
   });
   const num = (v) => {
     const s = String(v ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '');
@@ -43,6 +43,7 @@
     }
     for (const [k, v] of Object.entries(src.paid || {})) if (/^[wm]:/.test(k) && DATE.test(k.slice(2))) base.paid[k] = num(v);
     if (src.tax != null) base.tax = Math.min(num(src.tax), 100);
+    if (src.me != null) base.me = String(src.me);
     if (src.payday != null) base.payday = num(src.payday) % 7;
     // 早番は使わないので選択肢から外す（前の版の保存データ・取り込みファイルに残っている分。入れてある日があれば残す）
     if (!Object.values(base.days).some((d) => d.t === 'early')) base.types = base.types.filter((t) => t.id !== 'early');
@@ -209,7 +210,7 @@
   // ---------- 設定 ----------
   function drawSet() {
     $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<small>${t.in && t.out ? `${t.in}〜${t.out}` : ''}</small><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
-    $('sTax').value = S.tax; $('sDay').value = S.payday;
+    $('sTax').value = S.tax; $('sDay').value = S.payday; $('sMe').value = S.me; drawKey();
   }
   $('openSet').onclick = () => { setBrush(null); drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
   $('sTax').onchange = () => { S.tax = Math.min(num($('sTax').value), 100); $('sTax').value = S.tax; save(); render(); };
@@ -251,6 +252,155 @@
     ed.gone = true;
     save(); render(); drawSet(); $('type').close();
   };
+
+  // ---------- 写真からシフトを入れる（Claude API） ----------
+  const MODEL = 'claude-opus-5-6';
+  const KEY_KEY = 'kyuryo.apiKey';
+  // 同じサイトのシフト共有・食事ログに入れたキーがあれば、それも使う
+  const KEYS = [KEY_KEY, 'shiftcal.apiKey', 'shiftcal.sharedKey', 'dietlog.apiKey'];
+  const getKey = () => { try { return KEYS.map((k) => localStorage.getItem(k)).find(Boolean) || ''; } catch { return ''; } };
+  const sdk = async () => {
+    try { return (await import('../vendor/anthropic-sdk-1.3.0.js')).default; } catch { throw new Error('通信できませんでした。電波の状態を確認してください。'); }
+  };
+  const drawKey = () => { $('keyState').textContent = getKey() ? 'キーは設定済みです。このスマホの中にだけ保存され、バックアップには入りません。' : 'シフト共有アプリで使っているのと同じキーを貼り付けてください。このスマホの中にだけ保存されます。'; };
+  $('sMe').onchange = () => { S.me = $('sMe').value.trim(); save(); };
+  $('bKey').onclick = async () => {
+    const v = $('sKey').value.replace(/[\s\u200b-\u200d\ufeff]/g, '');
+    if (v && !/^sk-ant-[A-Za-z0-9_-]{80,}$/.test(v)) { alert('APIキーの形ではないようです。sk-ant- で始まる長いキーを、全部コピーして貼り付けてください。'); return; }
+    if (v) { localStorage.setItem(KEY_KEY, v); $('sKey').value = ''; drawKey(); }
+    if (!getKey()) { alert('APIキーを貼り付けてください。'); return; }
+    $('bKey').disabled = true;
+    try {
+      const A = await sdk();
+      await new A({ apiKey: getKey(), dangerouslyAllowBrowser: true }).models.list({ limit: 1 }); // 料金はかからない
+      alert('このキーは使えます。');
+    } catch (e) { alert(await explain(e)); }
+    $('bKey').disabled = false;
+  };
+  async function explain(e) {
+    const A = await sdk().catch(() => null);
+    if (!A || !(e instanceof A.APIError)) return e.message;
+    if (e instanceof A.AuthenticationError) return 'APIキーが使えません。「設定」でキーを入れ直してください。';
+    if (e instanceof A.RateLimitError) return '混み合っています。少し待ってからもう一度試してください。';
+    if (e instanceof A.APIConnectionError) return '通信できませんでした。電波の状態を確認してください。';
+    if (e.status === 400 && /credit|balance/i.test(e.message)) return 'APIのクレジット残高が足りないようです。';
+    return `読み取りに失敗しました（${e.status ?? ''}）：${e.message}`;
+  }
+
+  // 小さい文字も読めるよう、長辺2400pxまでのJPEGにする
+  async function toJpeg(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise((ok, ng) => { img.onload = ok; img.onerror = () => ng(new Error('画像を読み込めませんでした。')); img.src = url; });
+      const r = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.naturalWidth * r); cv.height = Math.round(img.naturalHeight * r);
+      const c = cv.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  async function readPhotos(files, signal) {
+    const imgs = [];
+    for (const f of files) imgs.push(await toJpeg(f));
+    const str = (description) => ({ type: 'string', description });
+    const schema = {
+      type: 'object', additionalProperties: false, required: ['entries', 'note'],
+      properties: {
+        entries: { type: 'array', items: {
+          type: 'object', additionalProperties: false, required: ['date', 'shift', 'label', 'start', 'end', 'plan'],
+          properties: {
+            date: str('YYYY-MM-DD'),
+            shift: { type: 'string', enum: [...live().map((t) => t.id), 'other', 'none'], description: 'シフトの種類の id。一覧に当てはまらない仕事は other、シフトが読み取れず予定だけなら none' },
+            label: str('画像に書かれていたシフトの文字。なければ空文字'),
+            start: str('画像に開始時刻が書かれていれば HH:MM。なければ空文字'),
+            end: str('画像に終了時刻が書かれていれば HH:MM（24:00 は 00:00）。なければ空文字'),
+            plan: str('仕事以外の予定の名前。なければ空文字'),
+          } } },
+        note: str('迷った点を日本語で短く。なければ空文字'),
+      },
+    };
+    const prompt = `勤務シフトが写った画像です（シフト表、Excel、カレンダー、LINEなど）。本人のシフトを日ごとに entries に入れてください。
+
+シフトの種類（id：名前）：
+${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.out}）` : ''}${t.kind === 'off' ? '（公休・有給・希望休・「休」「×」なども）' : ''}`).join('\n')}
+
+- 今日は ${key(new Date())}、アプリで表示中の月は ${Y}年${M + 1}月です。画像に年や月がなければ、表示中の月として読んでください。曜日が書かれていれば、日付と合うか確かめてください。
+- 名前の略や、時刻だけの書き方（例「9-21」）も、上の一覧で当てはまるものにしてください。当てはまらないものを無理に近いものにせず、other にしてください。
+- 本人の名前：${S.me || '（未設定）'}。何人も並んだ表では本人の行・列だけを読んでください。どれが本人かわからないときは entries を空にして、note に「どの行が自分かわかりませんでした。設定で自分の名前を入れてください」と書いてください。
+- 空欄が明らかに休みを表す表なら休みにし、そうでない空欄の日は出力しないでください。
+- 1日1件にまとめ、はっきり読めない日は出力せずに note に日付を書いてください。`;
+    const A = await sdk();
+    const res = await new A({ apiKey: getKey(), dangerouslyAllowBrowser: true }).beta.messages.create({
+      model: MODEL, max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+      messages: [{ role: 'user', content: [...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text: prompt }] }],
+    }, { signal });
+    if (res.stop_reason !== 'end_turn') throw new Error('うまく読み取れませんでした。もう一度試すか、別の写真を選んでください。');
+    try { return JSON.parse(res.content.filter((b) => b.type === 'text').pop().text); } catch { throw new Error('うまく読み取れませんでした。もう一度試してください。'); }
+  }
+
+  // 読み取った内容をカレンダーに入れる。変わった日と、入れられなかった日を返す
+  function applyPhoto(data) {
+    const tm = (v) => { const s = String(v || '').padStart(5, '0').replace('24:', '00:'); return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : ''; };
+    const byDate = new Map((data.entries || []).filter((e) => DATE.test(e.date) && key(parse(e.date)) === e.date).map((e) => [e.date, e]));
+    const list = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+    const changes = [], skipped = [];
+    const text = (d) => [typeOf(d.t)?.name, d.in && d.out ? `${d.in}〜${d.out}` : '', d.plan].filter(Boolean).join(' ') || 'なし';
+    for (const e of list) {
+      const old = { ...fromType(null), plan: '', color: '', ...S.days[e.date] };
+      const t = live().find((x) => x.id === e.shift);
+      if (e.shift === 'other') skipped.push(`${md(e.date)}「${e.label || '？'}」`);
+      // 同じシフトなら、手で直した金額や燃料費を残す
+      const d = t && t.id !== old.t ? { ...fromType(t), plan: old.plan, color: old.color } : { ...old };
+      if (t && t.kind !== 'off' && tm(e.start) && tm(e.end)) { d.in = tm(e.start); d.out = tm(e.end); }
+      if (e.plan?.trim()) d.plan = e.plan.trim();
+      if (text(d) === text(old)) continue;
+      changes.push({ k: e.date, from: text(old), to: text(d) });
+      put(e.date, d);
+    }
+    return { list, changes, skipped };
+  }
+
+  let before = null, ctl = null;
+  function photoView(title, body, ok) {
+    $('pTitle').textContent = title; $('pBody').innerHTML = body; $('pOk').textContent = ok;
+    $('pUndo').hidden = !before;
+    if (!$('shot').open) $('shot').showModal();
+    $('shot').scrollTop = 0;
+  }
+  $('photo').onchange = async () => {
+    const files = [...$('photo').files].slice(0, 6);
+    $('photo').value = '';
+    if (!files.length) return;
+    setBrush(null); before = null;
+    if (!getKey()) { photoView('APIキーが必要です', '<p>「設定」の「写真の読み取り」に、シフト共有アプリと同じ Claude APIキーを入れてください。</p>', '閉じる'); return; }
+    const my = ctl = new AbortController();
+    photoView('読み取っています…', '<p>十数秒〜1分ほどかかります。終わるとそのままシフトが入ります。</p>', 'やめる');
+    try {
+      const data = await readPhotos(files, my.signal);
+      if (my.signal.aborted) return;
+      const prev = JSON.stringify(S.days), { list, changes, skipped } = applyPhoto(data);
+      if (changes.length) {
+        before = prev; save();
+        const d = parse(changes[0].k); Y = d.getFullYear(); M = d.getMonth(); render();
+      }
+      const warn = [skipped.length ? `「設定」にない種類なので入れていません：${skipped.join('、')}` : '', data.note].filter(Boolean).map((s) => `<p class="warn">${esc(s)}</p>`).join('');
+      photoView(changes.length ? `${changes.length}日分を入れました` : list.length ? '変わった日はありません' : '読み取れませんでした',
+        (list.length ? `<p>${list.length}日分を読み取りました。${changes.length ? '変わった日を確認してください。' : ''}</p>` : '<p>シフトが見つかりませんでした。</p>') + warn
+        + (changes.length ? `<ul class="changes">${changes.map((c) => `<li><span>${md(c.k)}（${WD[parse(c.k).getDay()]}）</span><span>${esc(c.to)}${c.from !== 'なし' ? `<br><small>前：${esc(c.from)}</small>` : ''}</span></li>`).join('')}</ul>` : ''), 'OK');
+    } catch (e) {
+      if (!my.signal.aborted) photoView('読み取れませんでした', `<p>${esc(await explain(e))}</p>`, '閉じる');
+    } finally { if (ctl === my) ctl = null; }
+  };
+  // close イベントは遅れて届き、次に始めた読み取りまで止めてしまうので使わない
+  const endPhoto = () => { ctl?.abort(); before = null; $('shot').close(); };
+  $('pOk').onclick = endPhoto;
+  $('shot').addEventListener('cancel', (e) => { e.preventDefault(); endPhoto(); });
+  $('pUndo').onclick = () => { S.days = JSON.parse(before); save(); render(); endPhoto(); };
 
   // バックアップ
   $('bExport').onclick = async () => {
