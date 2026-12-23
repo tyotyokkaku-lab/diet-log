@@ -11,12 +11,16 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, button, input, select, textarea, label, a { touch-action: manipulation; }
 [hidden] { display: none !important; }
-html, body { margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+html { overflow-x: hidden; } /* body に付けると、上の固定が効かなくなる */
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
   padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom); font-variant-numeric: tabular-nums;
 }
-main { max-width: 520px; margin: 0 auto; padding: 8px 0 40px; }
+/* 上の固定：月・タブ・（報酬のタブでは）3つの金額 */
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: calc(-1 * env(safe-area-inset-top)) -12px 0; padding: calc(8px + env(safe-area-inset-top)) max(12px, calc(50% - 248px)) 2px; }
+.top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+main { max-width: 520px; margin: 0 auto; padding: 0 0 40px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -156,7 +160,7 @@ label.filebtn { display: grid; place-items: center; position: relative; color: v
 .tlist small { color: var(--muted); font-size: 13px; }
 
 /* 設定：ふだんは「▶ 設定」だけ。押すとその場で開く */
-.set { margin-top: 10px; scroll-margin-top: calc(env(safe-area-inset-top) + 4px); }
+.set { margin-top: 10px; scroll-margin-top: 4px; }
 .set summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 6px; list-style: none; font-size: 14px; color: var(--muted); cursor: pointer; touch-action: manipulation; }
 .set summary::-webkit-details-marker { display: none; }
 .set summary::before { content: ""; border: 5px solid transparent; border-left: 8px solid currentColor; border-right: 0; transition: transform .15s; }

@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-24a';
+  const APP_VERSION = '2026-12-24b';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -183,6 +183,7 @@
   let qk = null; // 1日ずつ入れる画面で選んでいる日
   function render() {
     drawTab();
+    document.documentElement.style.scrollPaddingTop = `${$('top').offsetHeight}px`; // 固定した部分の下に隠れないように
     const ks = monthKeys(Y, M), today = key(new Date()), gray = drawnGray = grayBefore();
     $('title').textContent = `${Y}年 ${M + 1}月`;
     // 週払いは税抜に消費税を足す。井上商事の報酬・燃料費は税込なのでそのまま
@@ -313,7 +314,7 @@
     $('qUndo').disabled = !undo.length;
     // 選んでいる日が、下の画面に隠れないようにする
     const r = document.querySelector('.ds.cur').getBoundingClientRect(), bottom = $('quick').getBoundingClientRect().top - 40;
-    if (r.bottom > bottom) scrollBy(0, r.bottom - bottom); else if (r.top < 60) scrollBy(0, r.top - 60);
+    if (r.bottom > bottom) scrollBy(0, r.bottom - bottom); else { const top = $('top').offsetHeight + 6; if (r.top < top) scrollBy(0, r.top - top); }
   }
   function closeQuick() {
     if (qk === null) return;

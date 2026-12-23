@@ -15,10 +15,11 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト報酬">
-  <link rel="stylesheet" href="style.css?v=2026-12-24a">
+  <link rel="stylesheet" href="style.css?v=2026-12-24b">
 </head>
 <body>
-  <main>
+  <!-- ここはスクロールしても動かない -->
+  <div id="top" class="top">
     <header class="month">
       <button type="button" id="prev" class="nav" aria-label="前の月">‹</button>
       <button type="button" id="title" class="title" aria-label="今月にもどる"></button>
@@ -30,12 +31,15 @@
       <button type="button" role="tab" data-tab="pay">報酬</button>
     </div>
 
+    <section class="sum" data-for="pay">
+      <div><span id="totalL"></span><b id="total"></b></div>
+      <div><span>振込額</span><b id="paidIn"></b></div>
+      <div><span>残額</span><b id="rest"></b></div>
+    </section>
+  </div>
+
+  <main>
     <div data-for="pay">
-      <section class="sum">
-        <div><span id="totalL"></span><b id="total"></b></div>
-        <div><span>振込額</span><b id="paidIn"></b></div>
-        <div><span>残額</span><b id="rest"></b></div>
-      </section>
       <div id="split" class="split" hidden></div>
       <p id="hint" class="hint" hidden>1日の金額がまだ0円なので、計算できません。「設定」で中番・遅番・トラックの金額を入れると、入っているシフトにも反映されます。</p>
     </div>
@@ -151,6 +155,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-24a"></script>
+  <script src="app.js?v=2026-12-24b"></script>
 </body>
 </html>
