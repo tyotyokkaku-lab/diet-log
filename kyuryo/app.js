@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23z';
+  const APP_VERSION = '2026-12-24a';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -671,6 +671,20 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
 
   // ---------- 起動 ----------
   $('ver').textContent = APP_VERSION;
+  // 公開中のバージョンを確かめて、新しければ読み込み直す。データは消えない
+  $('bUpdate').onclick = async () => {
+    const say = (t) => { $('upState').textContent = t; };
+    $('bUpdate').disabled = true;
+    say('確認しています…');
+    try {
+      const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+      const v = (await r.text()).trim();
+      if (!r.ok || !v) throw 0;
+      if (v === APP_VERSION) say(`最新バージョンです（${APP_VERSION}）`);
+      else { say(`新しいバージョン（${v}）に更新します…`); location.replace(location.pathname + '?v=' + Date.now()); return; }
+    } catch { say(`確認できませんでした。電波の状態を確認してください。（今は ${APP_VERSION}）`); }
+    $('bUpdate').disabled = false;
+  };
   render();
   // 開いたまま日付が変わったときに「今日」を直す
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.activeElement?.dataset?.plan) render(); });
