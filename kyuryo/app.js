@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23j';
+  const APP_VERSION = '2026-12-23k';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -68,6 +68,48 @@
   let Y = now.getFullYear(), M = now.getMonth();
   const monthKeys = (y, m) => Array.from({ length: lastDay(y, m) }, (_, i) => key(new Date(y, m, i + 1)));
 
+  // ---------- 祝日（家計簿アプリと同じ計算） ----------
+  const holCache = {};
+  function holidays(y) {
+    if (holCache[y]) return holCache[y];
+    const set = new Set(), k = (m, d) => `${m}-${d}`;
+    const nthMon = (m, n) => { const w = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - w) % 7) + (n - 1) * 7; };
+    const fixed = [[1, 1], [2, 11], [4, 29], [5, 3], [5, 4], [5, 5], [8, 11], [11, 3], [11, 23]];
+    if (y >= 2020) fixed.push([2, 23]); else if (y >= 1989 && y <= 2018) fixed.push([12, 23]);
+    fixed.forEach(([m, d]) => set.add(k(m, d)));
+    if (y === 2019) { set.add(k(5, 1)); set.add(k(10, 22)); }
+    set.add(k(1, nthMon(1, 2)));   // 成人の日
+    set.add(k(9, nthMon(9, 3)));   // 敬老の日
+    if (y === 2020) { set.add(k(7, 23)); set.add(k(7, 24)); set.delete(k(10, nthMon(10, 2))); set.delete(k(8, 11)); set.add(k(8, 10)); }
+    else if (y === 2021) { set.add(k(7, 22)); set.add(k(7, 23)); set.delete(k(8, 11)); set.add(k(8, 8)); }
+    else { set.add(k(7, nthMon(7, 3))); set.add(k(10, nthMon(10, 2))); } // 海の日・スポーツの日
+    if (y === 2021) set.delete(k(7, nthMon(7, 3)));
+    const sp = Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+    const au = Math.floor(23.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+    set.add(k(3, sp)); set.add(k(9, au));
+    // 国民の休日（祝日にはさまれた平日）
+    for (let d = new Date(y, 0, 2); d.getFullYear() === y; d.setDate(d.getDate() + 1)) {
+      const p = new Date(d), n = new Date(d); p.setDate(p.getDate() - 1); n.setDate(n.getDate() + 1);
+      if (d.getDay() !== 0 && !set.has(k(d.getMonth() + 1, d.getDate())) && set.has(k(p.getMonth() + 1, p.getDate())) && set.has(k(n.getMonth() + 1, n.getDate()))) set.add(k(d.getMonth() + 1, d.getDate()));
+    }
+    // 振替休日（日曜の祝日の次の、祝日でない日）
+    [...set].forEach((t) => {
+      const [m, d] = t.split('-').map(Number), dt = new Date(y, m - 1, d);
+      if (dt.getDay() !== 0) return;
+      do dt.setDate(dt.getDate() + 1); while (set.has(k(dt.getMonth() + 1, dt.getDate())));
+      if (dt.getFullYear() === y) set.add(k(dt.getMonth() + 1, dt.getDate()));
+    });
+    return (holCache[y] = set);
+  }
+  const isHoliday = (k) => { const [y, m, d] = k.split('-').map(Number); return holidays(y).has(`${m}-${d}`); };
+  // 祝日なら、次の平日（土日・祝日でない日）
+  function paidOn(k) {
+    if (!isHoliday(k)) return k;
+    let d = add(k, 1);
+    while (isHoliday(d) || [0, 6].includes(parse(d).getDay())) d = add(d, 1);
+    return d;
+  }
+
   // ---------- 計算 ----------
   const yen = (n) => '¥' + n.toLocaleString('ja-JP');
   const typeOf = (id) => S.types.find((t) => t.id === id);
@@ -77,9 +119,12 @@
   // その日に入るお金。計算した金額と、実際の金額（入れてあれば）
   function payments(k) {
     const d = parse(k), out = [];
-    if (d.getDay() === S.payday) {
-      const from = add(k, -7); // 前の入金日〜入金日の前日（水曜入金なら、水曜〜翌週火曜）
-      out.push({ id: 'w:' + k, label: 'Amazon 給料', sub: `${md(from)}〜${md(add(k, -1))}の分`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, i) => add(from, i)), 'pay')) });
+    // Amazon 給料：決まった曜日が祝日なら次の平日に入る。合計する7日間は変わらない
+    for (let i = 0; i < 14; i++) {
+      const w = add(k, -i);
+      if (parse(w).getDay() !== S.payday || paidOn(w) !== k) continue;
+      const from = add(w, -7); // 前の入金日〜入金日の前日（水曜入金なら、水曜〜翌週火曜）
+      out.push({ id: 'w:' + w, label: 'Amazon 給料', sub: `${md(from)}〜${md(add(w, -1))}の分${i ? `・${md(w)}が祝日のため` : ''}`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, n) => add(from, n)), 'pay')) });
     }
     if (d.getDate() === lastDay(d.getFullYear(), d.getMonth())) {
       const p = new Date(d.getFullYear(), d.getMonth() - 1, 1), ks = monthKeys(p.getFullYear(), p.getMonth());
@@ -122,7 +167,7 @@
 
     $('days').innerHTML = ks.map((k) => {
       const d = S.days[k] || {}, t = typeOf(d.t), w = parse(k).getDay();
-      const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}`;
+      const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 0 || isHoliday(k) ? ' sun' : w === 6 ? ' sat' : ''}`;
       const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
       if (tab === 'shift') return `<div class="ds${cls}" data-row="${k}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
@@ -137,7 +182,7 @@
     const lastPay = ks.filter((k) => parse(k).getDay() === S.payday).pop();
     const restKeys = ks.filter((k) => k >= lastPay);
     const n = new Date(Y, M + 2, 0);
-    $('carry').innerHTML = (restKeys.length ? `<div><span>Amazon 給料<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(add(lastPay, 7))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
+    $('carry').innerHTML = (restKeys.length ? `<div><span>Amazon 給料<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(paidOn(add(lastPay, 7)))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
       + `<div class="big"><span>井上商事 ${M + 1}月の合計<small>報酬＋燃料費（税込）・${md(key(n))}に入金</small></span><b>${yen(inoue + fuel)}</b></div>`;
   }
 
@@ -213,7 +258,7 @@
   function openDay(k) {
     const d = S.days[k] || {};
     cur = k; curType = d.t || ''; curColor = d.color || '';
-    $('dTitle').textContent = `${+k.slice(5, 7)}月${+k.slice(8)}日（${WD[parse(k).getDay()]}）`;
+    $('dTitle').textContent = `${+k.slice(5, 7)}月${+k.slice(8)}日（${WD[parse(k).getDay()]}${isHoliday(k) ? '・祝' : ''}）`;
     fill(d);
     $('dPlan').value = d.plan || '';
     $('dPaid').innerHTML = payments(k).map((p) => `<label>実際の入金：${p.label}（${p.sub}）<input data-p="${p.id}" inputmode="numeric" autocomplete="off" placeholder="計算では ${p.calc.toLocaleString()}" value="${p.id in S.paid ? S.paid[p.id].toLocaleString() : ''}"></label>`).join('');
