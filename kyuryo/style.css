@@ -71,7 +71,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .ds:first-child { border-top: 0; height: 28px; }
 .ds .d { grid-template-columns: 50px 68px; border: 0; padding-right: 6px; }
 .ds input { height: 22px; margin: 0; padding: 0 8px; font-size: 16px; width: calc(100% - 6px); background: transparent; border-color: transparent; border-left-color: var(--line); border-radius: 5px; }
-.ds input:focus { background: var(--bg); border-color: var(--accent); }
+.ds input:focus { border-color: var(--accent); }
+/* 予定の色は文字の長さだけ。入力欄の後ろに同じ文字を敷いて幅を合わせる */
+.pl { position: relative; min-width: 0; height: 22px; }
+.pl span { position: absolute; left: 0; top: 0; height: 22px; line-height: 22px; max-width: calc(100% - 6px); padding: 0 9px; border-radius: 5px; font-size: 16px; white-space: pre; overflow: hidden; -webkit-text-fill-color: transparent; }
+.pl span:empty { display: none; }
+.pl input { position: absolute; left: 0; top: 0; }
+.pl span:not(:empty) + input { color: #15181d; }
+.pl span:not(:empty) + input:not(:focus) { border-left-color: transparent; }
 .fu { color: var(--muted); font-size: 13px; }
 .dt { white-space: nowrap; }
 .dt i { font-style: normal; font-size: 11px; margin-left: 2px; color: var(--muted); }

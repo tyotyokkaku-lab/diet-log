@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23r';
+  const APP_VERSION = '2026-12-23s';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -183,7 +183,7 @@
       const d = S.days[k] || {}, t = typeOf(d.t), w = parse(k).getDay();
       const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 0 || isHoliday(k) ? ' sun' : w === 6 ? ' sat' : ''}`;
       const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
-      if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${paintCss(planColor(d.plan, d.color))}"></div>`;
+      if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}"><button type="button" class="d" data-k="${k}">${head}</button><div class="pl"><span style="${paintCss(planColor(d.plan, d.color))}">${esc(d.plan || '')}</span><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}"></div></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
       const ins = payments(k).filter((p) => p.amount);
       // 週払いの入金は同じ行の右端に、月末の井上商事はその下に出す
@@ -284,7 +284,9 @@
     const d = { ...fromType(null), plan: '', color: '', ...S.days[k] };
     d.plan = e.target.value.trim();
     if (!d.plan) d.color = '';
-    e.target.style.cssText = paintCss(planColor(d.plan, d.color));
+    const s = e.target.previousElementSibling; // 文字の後ろに敷く色
+    s.textContent = d.plan && e.target.value;
+    s.style.cssText = paintCss(planColor(d.plan, d.color));
     put(k, d); save();
   };
   $('days').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset.plan) e.target.blur(); };
