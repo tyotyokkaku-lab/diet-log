@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23l';
+  const APP_VERSION = '2026-12-23m';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -170,7 +170,7 @@
       const d = S.days[k] || {}, t = typeOf(d.t), w = parse(k).getDay();
       const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 0 || isHoliday(k) ? ' sun' : w === 6 ? ' sat' : ''}`;
       const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
-      if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}" data-row="${k}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
+      if (tab === 'shift') return `<div class="ds${cls}${k === qk ? ' cur' : ''}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? d.extra.toLocaleString() : '');
       const ins = payments(k).filter((p) => p.amount);
       // 週払いの入金は同じ行の右端に、月末の井上商事はその下に出す
@@ -197,7 +197,7 @@
     if (!b || b.dataset.tab === tab) return;
     tab = b.dataset.tab;
     try { localStorage.setItem('kyuryo.tab', tab); } catch {}
-    setBrush(null); render();
+    render();
   };
 
   // ---------- シフトを入れる ----------
@@ -206,30 +206,16 @@
   const typeButtons = (sel, none) => live().map((t) => `<button type="button" data-t="${esc(t.id)}" aria-pressed="${t.id === sel}" style="${t.kind === 'off' ? 'color:var(--sun)' : paintCss(t.color)}">${esc(t.name)}</button>`).join('')
     + `<button type="button" data-t="" aria-pressed="${sel === ''}">${none}</button>`;
 
-  // まとめて入力
-  let brush = null;
-  function setBrush(v) {
-    brush = v;
-    $('bar').hidden = v === null;
-    document.body.classList.toggle('painting', v !== null);
-    if (v !== null) $('barTypes').innerHTML = typeButtons(v, '消す');
-  }
-  $('paint').onclick = () => { closeQuick(); setBrush(live()[0]?.id ?? ''); };
-  $('barDone').onclick = () => setBrush(null);
-  $('barTypes').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) setBrush(b.dataset.t); };
-
   $('days').onclick = (e) => {
-    const k = e.target.closest('[data-k]')?.dataset.k || (brush !== null && e.target.closest('[data-row]')?.dataset.row);
+    const k = e.target.closest('[data-k]')?.dataset.k;
     if (!k) return;
-    if (brush !== null) { if (setShift(k, brush)) render(); return; }
     if (tab === 'shift') openQuick(k); else openDay(k);
   };
   function setShift(k, id) {
     const old = S.days[k] || {};
-    if ((old.t || '') === id) return false; // 同じシフトなら、手で直した金額を残す
+    if ((old.t || '') === id) return; // 同じシフトなら、手で直した金額を残す
     put(k, { ...fromType(typeOf(id)), plan: old.plan || '', color: old.color || '' });
     save();
-    return true;
   }
 
   // 1日ずつサクサク入れる：シフトを押すと入って次の日へ進む（月末の次は翌月の1日）
@@ -341,7 +327,7 @@
     $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<span></span><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
     $('sTax').value = S.tax; $('sDay').value = S.payday; $('sMe').value = S.me; drawKey();
   }
-  for (const b of document.querySelectorAll('.openset')) b.onclick = () => { setBrush(null); drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
+  for (const b of document.querySelectorAll('.openset')) b.onclick = () => { drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
   $('sTax').onchange = () => { S.tax = Math.min(num($('sTax').value), 100); $('sTax').value = S.tax; save(); render(); };
   $('sDay').onchange = () => { S.payday = +$('sDay').value; save(); render(); };
 
@@ -501,7 +487,7 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
     const files = [...$('photo').files].slice(0, 6);
     $('photo').value = '';
     if (!files.length) return;
-    setBrush(null); before = null;
+    before = null;
     if (!getKey()) { photoView('APIキーが必要です', '<p>「設定」の「写真の読み取り」に、シフト共有アプリと同じ Claude APIキーを入れてください。</p>', '閉じる'); return; }
     const my = ctl = new AbortController();
     photoView('読み取っています…', '<p>十数秒〜1分ほどかかります。終わるとそのままシフトが入ります。</p>', 'やめる');
