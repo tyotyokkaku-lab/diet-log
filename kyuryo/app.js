@@ -1,13 +1,13 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23i';
+  const APP_VERSION = '2026-12-23j';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
   const COLORS = ['', '#eccfec', '#f7e1d5', '#dcf0d0', '#c5e1f2', '#fbe9a9'];
 
   // ---------- データ ----------
-  // types: kind = week（週払い・税抜）/ month（井上商事・税込・翌月末払い）/ off（休み）
+  // types: kind = week（Amazon・税抜・週払い）/ month（井上商事・税込・翌月末払い）/ off（休み）
   // days[YYYY-MM-DD] = { t, in, out, pay, extra, fuel, plan, color }
   //   in / out（時間）は画面には出さない。種類の時間は、写真に「9-21」のように書かれたシフトを見分けるのに使う
   //   金額はその日に保存する（あとで種類の金額を変えても、過去の給料は変わらない）
@@ -79,7 +79,7 @@
     const d = parse(k), out = [];
     if (d.getDay() === S.payday) {
       const from = add(k, -7); // 前の入金日〜入金日の前日（水曜入金なら、水曜〜翌週火曜）
-      out.push({ id: 'w:' + k, label: '週払い', sub: `${md(from)}〜${md(add(k, -1))}の分`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, i) => add(from, i)), 'pay')) });
+      out.push({ id: 'w:' + k, label: 'Amazon 給料', sub: `${md(from)}〜${md(add(k, -1))}の分`, calc: withTax(sumOf(Array.from({ length: 7 }, (_, i) => add(from, i)), 'pay')) });
     }
     if (d.getDate() === lastDay(d.getFullYear(), d.getMonth())) {
       const p = new Date(d.getFullYear(), d.getMonth() - 1, 1), ks = monthKeys(p.getFullYear(), p.getMonth());
@@ -113,7 +113,7 @@
     // 週払いは税抜に消費税を足す。井上商事の報酬・燃料費は税込なのでそのまま
     const week = Math.round((sumOf(ks, 'pay') * (100 + S.tax)) / 100), inoue = sumOf(ks, 'extra'), fuel = sumOf(ks, 'fuel');
     $('total').textContent = yen(week + inoue);
-    $('split').innerHTML = `<div><span>週払い</span><b>${yen(week)}</b></div><div><span>井上商事${fuel ? `<small>ほかに燃料費 ${yen(fuel)}</small>` : ''}</span><b>${yen(inoue)}</b></div>`;
+    $('split').innerHTML = `<div><span>Amazon 給料</span><b>${yen(week)}</b></div><div><span>井上商事${fuel ? `<small>ほかに燃料費 ${yen(fuel)}</small>` : ''}</span><b>${yen(inoue)}</b></div>`;
     $('split').hidden = !inoue && !fuel;
     $('rest').textContent = yen(ks.filter((k) => k > today).flatMap(payments).reduce((a, p) => a + p.amount, 0));
     const cnt = S.types.map((t) => [t.name, ks.filter((k) => S.days[k]?.t === t.id).length]).filter((x) => x[1]).map(([n, c]) => `${esc(n)} ${c}日`);
@@ -137,7 +137,7 @@
     const lastPay = ks.filter((k) => parse(k).getDay() === S.payday).pop();
     const restKeys = ks.filter((k) => k >= lastPay);
     const n = new Date(Y, M + 2, 0);
-    $('carry').innerHTML = (restKeys.length ? `<div><span>週払い<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(add(lastPay, 7))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
+    $('carry').innerHTML = (restKeys.length ? `<div><span>Amazon 給料<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(add(lastPay, 7))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
       + `<div class="big"><span>井上商事 ${M + 1}月の合計<small>報酬＋燃料費（税込）・${md(key(n))}に入金</small></span><b>${yen(inoue + fuel)}</b></div>`;
   }
 
