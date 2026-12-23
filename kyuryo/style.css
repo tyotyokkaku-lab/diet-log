@@ -27,7 +27,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; padding: 4px; background: var(--past); border-radius: 12px; }
 .tabs button { min-height: 42px; border: 0; border-radius: 9px; background: none; font-weight: 700; color: var(--muted); }
 .tabs button[aria-selected="true"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.16); }
-.openset.wide { margin: 16px 0 0; }
 .sum { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border-radius: 12px; margin-top: 10px; }
 .sum div { padding: 12px 14px; min-width: 0; }
 .sum div + div { border-left: 1px solid var(--line); }
@@ -48,9 +47,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .changes small { color: var(--muted); font-size: 13px; }
 .warn { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--sun); border-radius: 10px; font-size: 14px; line-height: 1.6; }
 #pBody p:not(.warn) { margin: 0; line-height: 1.7; font-size: 15px; }
-.tools { display: grid; grid-template-columns: 1fr 88px; gap: 8px; margin: 16px 0 0; }
-.tools .photo { margin: 0; }
-.tools button, .wide { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 15px; font-weight: 600; }
+.wide { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 15px; font-weight: 600; }
 
 .days { background: var(--card); border-radius: 12px; overflow: hidden; }
 /* 1行の高さはシフト共有アプリと同じ28px */
@@ -130,8 +127,8 @@ dialog {
 .grab::after { content: ""; position: absolute; left: 50%; top: 10px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--muted); opacity: .5; }
 dialog::backdrop { background: rgba(0,0,0,.45); }
 dialog h3 { margin: 0 0 12px; font-size: 19px; }
-dialog h4 { margin: 22px 0 8px; font-size: 15px; }
-dialog label { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
+dialog h4, .set h4 { margin: 22px 0 8px; font-size: 15px; }
+dialog label, :where(.set) label { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
 input, select {
   display: block; width: 100%; min-width: 0; height: 44px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 17px; color: var(--fg);
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px; -webkit-appearance: none; appearance: none; text-align: left;
@@ -154,3 +151,12 @@ label.filebtn { display: grid; place-items: center; position: relative; color: v
 .tlist button:first-child { border-top: 0; }
 .tlist .sh { padding: 5px 6px; font-size: 14px; }
 .tlist small { color: var(--muted); font-size: 13px; }
+
+/* 設定：ふだんは「▶ 設定」だけ。押すとその場で開く */
+.set { margin-top: 10px; scroll-margin-top: calc(env(safe-area-inset-top) + 4px); }
+.set summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 6px; list-style: none; font-size: 14px; color: var(--muted); cursor: pointer; touch-action: manipulation; }
+.set summary::-webkit-details-marker { display: none; }
+.set summary::before { content: ""; border: 5px solid transparent; border-left: 8px solid currentColor; border-right: 0; transition: transform .15s; }
+.set[open] summary::before { transform: rotate(90deg); }
+.setin { background: var(--card); border-radius: 12px; padding: 14px 14px 16px; }
+.setin .photo { margin-top: 0; font-size: 16px; color: var(--on); }
