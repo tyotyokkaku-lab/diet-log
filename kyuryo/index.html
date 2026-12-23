@@ -7,15 +7,15 @@
   <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
   <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
   <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
-  <title>シフトと給料</title>
+  <title>シフトと報酬</title>
   <meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23t">
+  <meta name="apple-mobile-web-app-title" content="シフト報酬">
+  <link rel="stylesheet" href="style.css?v=2026-12-23u">
 </head>
 <body>
   <main>
@@ -27,12 +27,12 @@
 
     <div class="tabs" role="tablist">
       <button type="button" role="tab" data-tab="shift">シフト</button>
-      <button type="button" role="tab" data-tab="pay">給料</button>
+      <button type="button" role="tab" data-tab="pay">報酬</button>
     </div>
 
     <div data-for="pay">
       <section class="sum">
-        <div><span>給料</span><b id="total"></b></div>
+        <div><span>報酬</span><b id="total"></b></div>
         <div><span>あと入る</span><b id="rest"></b></div>
       </section>
       <div id="split" class="split" hidden></div>
@@ -62,7 +62,7 @@
         <button type="button" id="tAdd" class="wide">＋ 種類を増やす</button>
         <h4>計算のしかた</h4>
         <label>消費税（%）<input id="sTax" inputmode="numeric" autocomplete="off"></label>
-        <label>Amazon 給料の入金日
+        <label>Amazon 報酬の入金日
           <select id="sDay"><option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option></select>
         </label>
         <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。入金日が祝日なら、次の平日に入ります。井上商事の報酬と燃料費は税込なのでそのまま合計し、翌月の末日に入ります。</p>
@@ -101,7 +101,7 @@
     <h3 id="dTitle"></h3>
     <div id="dTypes" class="chips"></div>
     <div id="dWork">
-      <label id="dPayL">この日の給料（税抜）<input id="dPay" inputmode="numeric" autocomplete="off"></label>
+      <label id="dPayL">この日の報酬（税抜）<input id="dPay" inputmode="numeric" autocomplete="off"></label>
       <div class="two" id="dTruck">
         <label>井上商事の報酬（税込）<input id="dExtra" inputmode="numeric" autocomplete="off"></label>
         <label>燃料費（税込）<input id="dFuel" inputmode="numeric" autocomplete="off"></label>
@@ -133,7 +133,7 @@
     <h3 id="tTitle"></h3>
     <label>名前<input id="tName" autocomplete="off"></label>
     <label>払われ方
-      <select id="tKind"><option value="week">Amazon・週払い（税抜＋消費税）</option><option value="month">井上商事・翌月末払い（税込の報酬＋燃料費）</option><option value="off">休み（給料なし）</option></select>
+      <select id="tKind"><option value="week">Amazon・週払い（税抜＋消費税）</option><option value="month">井上商事・翌月末払い（税込の報酬＋燃料費）</option><option value="off">休み（報酬なし）</option></select>
     </label>
     <div id="tWork">
       <label><span id="tPayL"></span><input id="tPay" inputmode="numeric" autocomplete="off"></label>
@@ -148,6 +148,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23t"></script>
+  <script src="app.js?v=2026-12-23u"></script>
 </body>
 </html>

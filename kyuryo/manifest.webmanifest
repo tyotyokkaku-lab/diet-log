@@ -1,6 +1,6 @@
 {
-  "name": "シフトと給料",
-  "short_name": "シフト給料",
+  "name": "シフトと報酬",
+  "short_name": "シフト報酬",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
