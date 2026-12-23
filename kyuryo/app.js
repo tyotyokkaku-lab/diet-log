@@ -1,13 +1,13 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23d';
+  const APP_VERSION = '2026-12-23e';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
   const COLORS = ['', '#eccfec', '#f7e1d5', '#dcf0d0', '#c5e1f2', '#fbe9a9'];
 
   // ---------- データ ----------
-  // types: kind = week（週払い・税抜）/ month（翌月末払い）/ off（休み）
+  // types: kind = week（週払い・税抜）/ month（井上商事・税込・翌月末払い）/ off（休み）
   // days[YYYY-MM-DD] = { t, in, out, pay, extra, fuel, plan, color }
   //   金額はその日に保存する（あとで種類の金額を変えても、過去の給料は変わらない）
   // paid['w:日付' / 'm:日付'] = 実際に入った金額（入れると計算より優先）
@@ -87,7 +87,7 @@
     }
     if (d.getDate() === lastDay(d.getFullYear(), d.getMonth())) {
       const p = new Date(d.getFullYear(), d.getMonth() - 1, 1), ks = monthKeys(p.getFullYear(), p.getMonth());
-      out.push({ id: 'm:' + k, label: '先月の別給料', sub: `${p.getMonth() + 1}月の分・燃料費込み`, calc: sumOf(ks, 'extra') + sumOf(ks, 'fuel') });
+      out.push({ id: 'm:' + k, label: '井上商事', sub: `${p.getMonth() + 1}月の分・燃料費込み`, calc: sumOf(ks, 'extra') + sumOf(ks, 'fuel') });
     }
     return out.map((p) => ({ ...p, amount: S.paid[p.id] ?? p.calc }));
   }
@@ -105,7 +105,11 @@
   function render() {
     const ks = monthKeys(Y, M), today = key(new Date());
     $('title').textContent = `${Y}年 ${M + 1}月`;
-    $('total').textContent = yen(Math.round((sumOf(ks, 'pay') * (100 + S.tax)) / 100 + sumOf(ks, 'extra')));
+    // 週払いは税抜に消費税を足す。井上商事の報酬・燃料費は税込なのでそのまま
+    const week = Math.round((sumOf(ks, 'pay') * (100 + S.tax)) / 100), inoue = sumOf(ks, 'extra'), fuel = sumOf(ks, 'fuel');
+    $('total').textContent = yen(week + inoue);
+    $('split').innerHTML = `<div><span>週払い</span><b>${yen(week)}</b></div><div><span>井上商事${fuel ? `<small>ほかに燃料費 ${yen(fuel)}</small>` : ''}</span><b>${yen(inoue)}</b></div>`;
+    $('split').hidden = !inoue && !fuel;
     $('rest').textContent = yen(ks.filter((k) => k > today).flatMap(payments).reduce((a, p) => a + p.amount, 0));
     const h = ks.reduce((a, k) => a + hours(S.days[k]), 0);
     const cnt = S.types.map((t) => [t.name, ks.filter((k) => S.days[k]?.t === t.id).length]).filter((x) => x[1]).map(([n, c]) => `${esc(n)} ${c}日`);
@@ -127,7 +131,7 @@
     const restKeys = ks.filter((k) => k >= lastPay);
     const n = new Date(Y, M + 2, 0);
     $('carry').innerHTML = (restKeys.length ? `<div><span>週払い<small>${md(restKeys[0])}〜${md(ks.at(-1))}に働いた分・${md(add(lastPay, 7))}に入金</small></span><b>${yen(withTax(sumOf(restKeys, 'pay')))}</b></div>` : '')
-      + `<div><span>別給料<small>燃料費込み・${md(key(n))}に入金</small></span><b>${yen(sumOf(ks, 'extra') + sumOf(ks, 'fuel'))}</b></div>`;
+      + `<div class="big"><span>井上商事 ${M + 1}月の合計<small>報酬＋燃料費（税込）・${md(key(n))}に入金</small></span><b>${yen(inoue + fuel)}</b></div>`;
   }
 
   const go = (n) => { const d = new Date(Y, M + n, 1); Y = d.getFullYear(); M = d.getMonth(); render(); };
@@ -219,7 +223,7 @@
   let ed = null;
   function drawKind() {
     $('tWork').hidden = $('tKind').value === 'off';
-    $('tPayL').textContent = $('tKind').value === 'month' ? '1日の別給料' : '1日の給料（税抜）';
+    $('tPayL').textContent = $('tKind').value === 'month' ? '1日の報酬（税込）' : '1日の給料（税抜）';
   }
   function openType(t) {
     ed = t;

@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23d">
+  <link rel="stylesheet" href="style.css?v=2026-12-23e">
 </head>
 <body>
   <main>
@@ -29,6 +29,7 @@
       <div><span>給料</span><b id="total"></b></div>
       <div><span>あと入る</span><b id="rest"></b></div>
     </section>
+    <div id="split" class="split" hidden></div>
     <p id="counts" class="counts"></p>
     <p id="hint" class="hint" hidden>はじめに下の「設定」で、中番・遅番などの1日の金額を入れてください。</p>
 
@@ -62,8 +63,8 @@
       </div>
       <label id="dPayL">この日の給料（税抜）<input id="dPay" inputmode="numeric" autocomplete="off"></label>
       <div class="two" id="dTruck">
-        <label>別給料<input id="dExtra" inputmode="numeric" autocomplete="off"></label>
-        <label>燃料費<input id="dFuel" inputmode="numeric" autocomplete="off"></label>
+        <label>井上商事の報酬（税込）<input id="dExtra" inputmode="numeric" autocomplete="off"></label>
+        <label>燃料費（税込）<input id="dFuel" inputmode="numeric" autocomplete="off"></label>
       </div>
     </div>
     <label>予定<input id="dPlan" autocomplete="off" placeholder="なし"></label>
@@ -85,7 +86,7 @@
     <label>週払いの入金日
       <select id="sDay"><option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option></select>
     </label>
-    <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。別給料と燃料費は、翌月の末日にまとめて入ります。</p>
+    <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。井上商事の報酬と燃料費は税込なのでそのまま合計し、翌月の末日に入ります。</p>
     <h4>写真の読み取り</h4>
     <label>シフト表での自分の名前<input id="sMe" autocomplete="off" placeholder="何人も並んだ表を使うときだけ"></label>
     <label>Claude APIキー<input id="sKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
@@ -112,7 +113,7 @@
     <h3 id="tTitle"></h3>
     <label>名前<input id="tName" autocomplete="off"></label>
     <label>払われ方
-      <select id="tKind"><option value="week">週払い（税抜の金額＋消費税）</option><option value="month">翌月末払い（別給料＋燃料費）</option><option value="off">休み（給料なし）</option></select>
+      <select id="tKind"><option value="week">週払い（税抜の金額＋消費税）</option><option value="month">井上商事・翌月末払い（税込の報酬＋燃料費）</option><option value="off">休み（給料なし）</option></select>
     </label>
     <div id="tWork">
       <label><span id="tPayL"></span><input id="tPay" inputmode="numeric" autocomplete="off"></label>
@@ -130,6 +131,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23d"></script>
+  <script src="app.js?v=2026-12-23e"></script>
 </body>
 </html>
