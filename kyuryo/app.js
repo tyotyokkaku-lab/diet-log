@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23e';
+  const APP_VERSION = '2026-12-23f';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -102,7 +102,16 @@
   };
   const chip = (t) => (t.kind === 'off' ? `<span class="sh off">${esc(t.name)}</span>` : `<span class="sh" style="${paintCss(t.color)}">${esc(t.name)}</span>`);
 
+  // タブ（shift / pay）。最後に見ていたほうを覚えておく
+  let tab = 'shift';
+  try { if (localStorage.getItem('kyuryo.tab') === 'pay') tab = 'pay'; } catch {}
+  function drawTab() {
+    for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
+    for (const e of document.querySelectorAll('[data-for]')) e.hidden = e.dataset.for !== tab;
+  }
+
   function render() {
+    drawTab();
     const ks = monthKeys(Y, M), today = key(new Date());
     $('title').textContent = `${Y}年 ${M + 1}月`;
     // 週払いは税抜に消費税を足す。井上商事の報酬・燃料費は税込なのでそのまま
@@ -119,11 +128,13 @@
 
     $('days').innerHTML = ks.map((k) => {
       const d = S.days[k] || {}, t = typeOf(d.t), w = parse(k).getDay();
+      const cls = `${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}`;
+      const head = `<span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}`;
+      if (tab === 'shift') return `<div class="ds${cls}" data-row="${k}"><button type="button" class="d" data-k="${k}">${head}</button><input data-plan="${k}" aria-label="${md(k)}の予定" autocomplete="off" enterkeyhint="done" value="${esc(d.plan || '')}" style="${d.plan ? paintCss(d.color) : ''}"></div>`;
       const am = (d.pay ? d.pay.toLocaleString() : '') + (d.extra ? (d.pay ? '<br>' : '') + d.extra.toLocaleString() : '') + (d.fuel ? `<small>燃料 ${d.fuel.toLocaleString()}</small>` : '');
       const ins = payments(k).filter((p) => p.amount).map((p) => `<span class="in"><span>入金 ${p.label}</span><span>${yen(p.amount)}</span></span>`).join('');
-      return `<button type="button" data-k="${k}" class="d${k < today ? ' past' : ''}${k === today ? ' today' : ''}${w === 6 ? ' sat' : w === 0 ? ' sun' : ''}">
-        <span class="dt">${+k.slice(8)}日<i>${WD[w]}</i></span>${t ? chip(t) : '<span></span>'}
-        ${d.plan ? `<span class="pl" style="${paintCss(d.color)}">${esc(d.plan)}</span>` : '<span></span>'}<span class="am">${am}</span>${ins}</button>`;
+      return `<button type="button" data-k="${k}" class="d${cls}">${head}
+        <span class="tm">${d.in && d.out ? `${d.in}〜${d.out}` : ''}</span><span class="am">${am}</span>${ins}</button>`;
     }).join('');
 
     // 今月働いた分のうち、来月に入るもの
@@ -138,6 +149,14 @@
   $('prev').onclick = () => go(-1);
   $('next').onclick = () => go(1);
   $('title').onclick = () => { const d = new Date(); Y = d.getFullYear(); M = d.getMonth(); render(); };
+
+  document.querySelector('.tabs').onclick = (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b || b.dataset.tab === tab) return;
+    tab = b.dataset.tab;
+    try { localStorage.setItem('kyuryo.tab', tab); } catch {}
+    setBrush(null); render();
+  };
 
   // ---------- シフトを入れる ----------
   const fromType = (t) => ({ t: t?.id || '', in: t?.in || '', out: t?.out || '', pay: t?.kind === 'week' ? t.pay : 0, extra: t?.kind === 'month' ? t.pay : 0, fuel: 0 });
@@ -158,7 +177,7 @@
   $('barTypes').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) setBrush(b.dataset.t); };
 
   $('days').onclick = (e) => {
-    const k = e.target.closest('[data-k]')?.dataset.k;
+    const k = e.target.closest('[data-k]')?.dataset.k || (brush !== null && e.target.closest('[data-row]')?.dataset.row);
     if (!k) return;
     if (brush === null) return openDay(k);
     const old = S.days[k] || {};
@@ -167,15 +186,29 @@
     save(); render();
   };
 
-  // 1日の編集
+  // 予定は打つたびに保存する。打っている欄が消えないように、表は描き直さない
+  $('days').oninput = (e) => {
+    const k = e.target.dataset.plan;
+    if (!k) return;
+    const d = { ...fromType(null), plan: '', color: '', ...S.days[k] };
+    d.plan = e.target.value.trim();
+    if (!d.plan) d.color = '';
+    e.target.style.cssText = paintCss(d.color);
+    put(k, d); save();
+  };
+  $('days').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.dataset.plan) e.target.blur(); };
+
+  // 1日の編集（シフトのタブでは時間と予定、給料のタブではお金の欄を出す）
   let cur = null, curType = '', curColor = '';
   const show = (n) => (n ? n.toLocaleString() : '');
   function drawDay() {
     const kind = typeOf(curType)?.kind;
     $('dTypes').innerHTML = typeButtons(curType, 'なし');
     $('dWork').hidden = !kind || kind === 'off';
-    $('dPayL').hidden = kind !== 'week';
-    $('dTruck').hidden = kind !== 'month';
+    $('dPayL').hidden = kind !== 'week' || tab !== 'pay';
+    $('dTruck').hidden = kind !== 'month' || tab !== 'pay';
+    $('dPaid').hidden = tab !== 'pay';
+    $('dPlanBox').hidden = tab !== 'shift';
     $('dColors').innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" aria-label="${c ? '予定の色' : '色なし'}" aria-pressed="${c === curColor}" style="background:${c || 'var(--card)'}"></button>`).join('');
   }
   function fill(d) {
@@ -216,7 +249,7 @@
     $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<small>${t.in && t.out ? `${t.in}〜${t.out}` : ''}</small><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
     $('sTax').value = S.tax; $('sDay').value = S.payday; $('sMe').value = S.me; drawKey();
   }
-  $('openSet').onclick = () => { setBrush(null); drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
+  for (const b of document.querySelectorAll('.openset')) b.onclick = () => { setBrush(null); drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
   $('sTax').onchange = () => { S.tax = Math.min(num($('sTax').value), 100); $('sTax').value = S.tax; save(); render(); };
   $('sDay').onchange = () => { S.payday = +$('sDay').value; save(); render(); };
 
@@ -437,7 +470,7 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
   $('ver').textContent = APP_VERSION;
   render();
   // 開いたまま日付が変わったときに「今日」を直す
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.activeElement?.dataset?.plan) render(); });
   // 公開中の最新版と違えば、自動で読み込み直す
   (async () => {
     try {

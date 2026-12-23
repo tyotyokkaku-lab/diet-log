@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23e">
+  <link rel="stylesheet" href="style.css?v=2026-12-23f">
 </head>
 <body>
   <main>
@@ -25,23 +25,34 @@
       <button type="button" id="next" class="nav" aria-label="次の月">›</button>
     </header>
 
-    <section class="sum">
-      <div><span>給料</span><b id="total"></b></div>
-      <div><span>あと入る</span><b id="rest"></b></div>
-    </section>
-    <div id="split" class="split" hidden></div>
-    <p id="counts" class="counts"></p>
-    <p id="hint" class="hint" hidden>はじめに下の「設定」で、中番・遅番などの1日の金額を入れてください。</p>
-
-    <label class="photo">写真からシフトを入れる<input type="file" id="photo" accept="image/*" multiple></label>
-    <div class="tools">
-      <button type="button" id="paint">まとめて入力</button>
-      <button type="button" id="openSet">設定</button>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="shift">シフト</button>
+      <button type="button" role="tab" data-tab="pay">給料</button>
     </div>
 
+    <div data-for="pay">
+      <section class="sum">
+        <div><span>給料</span><b id="total"></b></div>
+        <div><span>あと入る</span><b id="rest"></b></div>
+      </section>
+      <div id="split" class="split" hidden></div>
+      <p id="hint" class="hint" hidden>はじめに「設定」で、中番・遅番などの1日の金額を入れてください。</p>
+      <button type="button" class="wide openset">設定</button>
+    </div>
+
+    <div data-for="shift">
+      <p id="counts" class="counts"></p>
+      <label class="photo">写真からシフトを入れる<input type="file" id="photo" accept="image/*" multiple></label>
+      <div class="tools">
+        <button type="button" id="paint">まとめて入力</button>
+        <button type="button" class="openset">設定</button>
+      </div>
+    </div>
+
+    <div class="cols" data-for="shift"><span>シフト</span><span>予定（タップして入力）</span></div>
     <div id="days" class="days"></div>
 
-    <section class="next">
+    <section class="next" data-for="pay">
       <h2>来月に入る分</h2>
       <div id="carry"></div>
     </section>
@@ -67,8 +78,10 @@
         <label>燃料費（税込）<input id="dFuel" inputmode="numeric" autocomplete="off"></label>
       </div>
     </div>
-    <label>予定<input id="dPlan" autocomplete="off" placeholder="なし"></label>
-    <div id="dColors" class="colors"></div>
+    <div id="dPlanBox">
+      <label>予定<input id="dPlan" autocomplete="off" placeholder="なし"></label>
+      <div id="dColors" class="colors"></div>
+    </div>
     <div id="dPaid"></div>
     <div class="acts">
       <button type="button" data-close>やめる</button>
@@ -131,6 +144,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23e"></script>
+  <script src="app.js?v=2026-12-23f"></script>
 </body>
 </html>
