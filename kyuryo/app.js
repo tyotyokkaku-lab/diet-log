@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23f';
+  const APP_VERSION = '2026-12-23g';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -463,7 +463,46 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
   };
 
   for (const dlg of document.querySelectorAll('dialog')) {
-    dlg.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) dlg.close(); });
+    const close = () => (dlg.id === 'shot' ? endPhoto() : dlg.close());
+    dlg.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) return close();
+      // 外側をタップしたら閉じる。写真を読み取っている間は、うっかり止めないように閉じない
+      const r = dlg.getBoundingClientRect();
+      const out = e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right;
+      if (e.target === dlg && out && !(dlg.id === 'shot' && ctl)) close();
+    });
+
+    // 下に引っぱって閉じる。つまみ・見出しからはいつでも、中身からは一番上までスクロールしているときだけ
+    let from = null, drag = false, dy = 0;
+    const settle = (closing) => {
+      dlg.style.transition = 'transform .18s ease-out';
+      dlg.style.transform = closing ? 'translateY(100%)' : '';
+      setTimeout(() => { if (closing && dlg.open) close(); dlg.style.transition = dlg.style.transform = ''; }, 190);
+    };
+    dlg.addEventListener('touchstart', (e) => {
+      const t = e.touches[0], r = dlg.getBoundingClientRect();
+      drag = false; dy = 0;
+      const ok = e.touches.length === 1 && t.clientY >= r.top && e.target !== document.activeElement && (e.target.closest('.grab, h3') || dlg.scrollTop <= 0);
+      from = ok ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null;
+    }, { passive: true });
+    dlg.addEventListener('touchmove', (e) => {
+      if (!from || e.touches.length !== 1) return;
+      const x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
+      if (!drag) {
+        if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+        if (y <= 0 || Math.abs(x) > y) { from = null; return; }
+        drag = true; dlg.style.transition = 'none';
+      }
+      e.preventDefault();
+      dy = Math.max(0, y);
+      dlg.style.transform = `translateY(${dy}px)`;
+    }, { passive: false });
+    const end = (e) => {
+      if (drag) settle(e.type === 'touchend' && (dy > Math.min(110, dlg.offsetHeight * 0.3) || (dy > 40 && dy / (e.timeStamp - from.at) > 0.5)));
+      from = null; drag = false;
+    };
+    dlg.addEventListener('touchend', end);
+    dlg.addEventListener('touchcancel', end);
   }
 
   // ---------- 起動 ----------
