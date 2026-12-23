@@ -31,6 +31,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .sum span { display: block; font-size: 13px; color: var(--muted); }
 .sum b { font-size: 25px; letter-spacing: -.01em; white-space: nowrap; }
 #rest { color: var(--money); }
+.split { background: var(--card); border-radius: 12px; margin-top: 8px; padding: 4px 14px; }
+.split div { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; font-size: 15px; }
+.split small { color: var(--muted); font-size: 12px; margin-left: 8px; }
+#carry .big b { font-size: 20px; }
 .counts { margin: 8px 4px 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
 .hint { margin: 10px 0 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; line-height: 1.6; }
 .photo { position: relative; display: grid; place-items: center; min-height: 48px; margin-top: 12px; border-radius: 10px; background: var(--accent); color: var(--on); font-weight: 700; overflow: hidden; }
