@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト給料">
-  <link rel="stylesheet" href="style.css?v=2026-12-23j">
+  <link rel="stylesheet" href="style.css?v=2026-12-23k">
 </head>
 <body>
   <main>
@@ -98,7 +98,7 @@
     <label>Amazon 給料の入金日
       <select id="sDay"><option value="0">日曜</option><option value="1">月曜</option><option value="2">火曜</option><option value="3">水曜</option><option value="4">木曜</option><option value="5">金曜</option><option value="6">土曜</option></select>
     </label>
-    <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。井上商事の報酬と燃料費は税込なのでそのまま合計し、翌月の末日に入ります。</p>
+    <p class="note">入金日の前日までの7日分（水曜入金なら、水曜〜翌週火曜）を合計し、消費税を足した金額が入る計算です。入金日が祝日なら、次の平日に入ります。井上商事の報酬と燃料費は税込なのでそのまま合計し、翌月の末日に入ります。</p>
     <h4>写真の読み取り</h4>
     <label>シフト表での自分の名前<input id="sMe" autocomplete="off" placeholder="何人も並んだ表を使うときだけ"></label>
     <label>Claude APIキー<input id="sKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
@@ -141,6 +141,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23j"></script>
+  <script src="app.js?v=2026-12-23k"></script>
 </body>
 </html>
