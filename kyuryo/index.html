@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="シフト報酬">
-  <link rel="stylesheet" href="style.css?v=2026-12-23z">
+  <link rel="stylesheet" href="style.css?v=2026-12-24a">
 </head>
 <body>
   <main>
@@ -76,7 +76,9 @@
         <button type="button" id="bExport" class="wide">バックアップを書き出す</button>
         <label class="wide filebtn">ファイルから取り込む<input type="file" id="bFile" accept=".json,application/json,text/plain"></label>
         <p class="note">データはこのスマホの中にだけ保存されます。取り込むと、同じ日は上書きされ、ほかの日は残ります。</p>
-        <p class="note">バージョン <span id="ver"></span></p>
+        <h4>アプリの更新</h4>
+        <button type="button" id="bUpdate" class="wide">最新バージョンに更新</button>
+        <p id="upState" class="note" role="status">今のバージョン <span id="ver"></span></p>
       </div>
     </details>
   </main>
@@ -149,6 +151,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-23z"></script>
+  <script src="app.js?v=2026-12-24a"></script>
 </body>
 </html>
