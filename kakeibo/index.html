@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=105">
+  <link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -117,7 +117,7 @@
     </details>
   </main>
 
-  <!-- 申告（経費と給料を年ごとに集計。確定申告用） -->
+  <!-- 申告（経費と報酬を年ごとに集計。確定申告用） -->
   <main id="view-tax" class="view" hidden>
     <nav class="month">
       <button type="button" class="yprev" aria-label="前の年">‹</button>
@@ -125,19 +125,19 @@
       <button type="button" class="ynext" aria-label="次の年">›</button>
     </nav>
     <div class="kpis">
-      <div><span>給料（年）</span><b id="taxSalary">0</b></div>
+      <div><span>報酬（年）</span><b id="taxSalary">0</b></div>
       <div><span>経費（年）</span><b id="taxKeihi">0</b></div>
       <div><span>所得（年）</span><b id="taxIncome">0</b></div>
     </div>
     <h2>月ごと</h2>
     <table class="ytable">
-      <thead><tr><th>月</th><th>経費</th><th>給料</th></tr></thead>
+      <thead><tr><th>月</th><th>経費</th><th>報酬</th></tr></thead>
       <tbody id="yRows"></tbody>
       <tfoot id="yFoot"></tfoot>
     </table>
-    <h2>給料の項目ごと</h2>
+    <h2>報酬の項目ごと</h2>
     <ul class="bars" id="salaryBars"></ul>
-    <h2>給料の月ごと</h2>
+    <h2>報酬の月ごと</h2>
     <p class="sub">金額をタップすると、何日にいくら入ったかが出ます。</p>
     <table class="ytable stable" id="salaryTable"><thead></thead><tbody></tbody><tfoot></tfoot></table>
     <div class="salDetail" id="salaryDetail" hidden></div>
@@ -150,7 +150,7 @@
 
     <section class="card pay" id="payCard" hidden>
       <h2>請求書と入金</h2>
-      <p class="sub">請求書アプリの毎月の請求額と、同じ金額の「給料」の入金を探して並べます（だいたい翌月の入金）。</p>
+      <p class="sub">請求書アプリの毎月の請求額と、同じ金額の「報酬」の入金を探して並べます（だいたい翌月の入金）。</p>
       <table class="ytable ptable">
         <thead><tr><th>請求</th><th>金額</th><th>入金日</th><th>入金</th></tr></thead>
         <tbody id="payRows"></tbody>
@@ -174,7 +174,7 @@
         <button id="bulkOff" type="button">経費から外す</button>
       </div>
     </section>
-    <p class="sub">経費は、支出に「経費」のマークを付けた記録です。給料は、収入のうち項目に「給料・給与・賞与・ボーナス」が入っている記録です。</p>
+    <p class="sub">経費は、支出に「経費」のマークを付けた記録です。報酬は、収入のうち項目に「報酬・給与・賞与・ボーナス」が入っている記録です。</p>
   </main>
 
   <!-- 設定 -->
@@ -195,11 +195,11 @@
       <table class="klist srch"><tbody id="srchRows"></tbody></table>
     </section>
     <section class="card amz" id="amzCard" hidden>
-      <h2>Amazonの入金を「Amazon 給料」にする</h2>
+      <h2>Amazonの入金を「Amazon 報酬」にする</h2>
       <p class="sub">Amazonの報酬画面の入金（2026年1月〜12月の47件）と同じ金額の収入を探しました。入金の日から5日以内の記録だけです。</p>
       <table class="klist"><tbody id="amzList"></tbody></table>
       <p class="sub" id="amzInfo"></p>
-      <button type="button" id="amzApply" class="primary">見つかった記録を「Amazon 給料」にする</button>
+      <button type="button" id="amzApply" class="primary">見つかった記録を「Amazon 報酬」にする</button>
       <button type="button" id="amzSkip">やめる（このお知らせを消す）</button>
     </section>
     <section class="card">
@@ -373,6 +373,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=105"></script>
+  <script src="app.js?v=106"></script>
 </body>
 </html>
