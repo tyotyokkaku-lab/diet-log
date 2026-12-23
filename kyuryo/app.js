@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23n';
+  const APP_VERSION = '2026-12-23o';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -14,12 +14,12 @@
   // paid['w:日付' / 'm:日付'] = 実際に入った金額（入れると計算より優先）
   const defaults = () => ({
     types: [
-      { id: 'mid', name: '中番', kind: 'week', color: '#c8d0d8', in: '09:00', out: '21:00', pay: 0 },
-      { id: 'late', name: '遅番', kind: 'week', color: '#cddcef', in: '12:00', out: '00:00', pay: 0 },
-      { id: 'truck', name: 'トラック', kind: 'month', color: '#bfe0a5', in: '', out: '', pay: 0 },
+      { id: 'mid', name: '中番', kind: 'week', color: '#c8d0d8', in: '09:00', out: '21:00', pay: 22374 },
+      { id: 'late', name: '遅番', kind: 'week', color: '#cddcef', in: '12:00', out: '00:00', pay: 22920 },
+      { id: 'truck', name: 'トラック', kind: 'month', color: '#bfe0a5', in: '', out: '', pay: 20000, fuel: 6000 },
       { id: 'off', name: '休み', kind: 'off', color: '#ffffff', in: '', out: '', pay: 0 },
     ],
-    days: {}, paid: {}, tax: 10, payday: 3, me: '',
+    v: 2, days: {}, paid: {}, tax: 10, payday: 3, me: '',
   });
   const num = (v) => {
     const s = String(v ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '');
@@ -27,13 +27,20 @@
   };
   const time = (v) => (/^\d\d:\d\d$/.test(v) ? v : '');
   const color = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? v : '');
+  // その種類のシフトを入れた日の、最初の中身
+  const fromType = (t) => ({ t: t?.id || '', in: t?.in || '', out: t?.out || '', pay: t?.kind === 'week' ? t.pay : 0, extra: t?.kind === 'month' ? t.pay : 0, fuel: t?.kind === 'month' ? t.fuel || 0 : 0 });
   const DATE = /^\d{4}-\d\d-\d\d$/;
   // 保存データ・取り込みファイルを、決まった形だけにして base に重ねる
   function merge(base, src) {
+    // v1（最初の金額が0円だったころ）のデータ：0円のままの種類には最初の金額を入れ、0円の日にもその金額を入れる
+    const v1 = !(src.v >= 2), first = v1 ? defaults().types : [];
     for (const t of Array.isArray(src.types) ? src.types : []) {
       if (!t || !t.id || !t.name) continue;
       const c = { id: String(t.id), name: String(t.name), kind: ['week', 'month', 'off'].includes(t.kind) ? t.kind : 'week',
-        color: color(t.color) || '#ffffff', in: time(t.in), out: time(t.out), pay: num(t.pay), ...(t.gone ? { gone: true } : {}) };
+        color: color(t.color) || '#ffffff', in: time(t.in), out: time(t.out), pay: num(t.pay), fuel: num(t.fuel), ...(t.gone ? { gone: true } : {}) };
+      const f = first.find((x) => x.id === c.id);
+      if (f && !c.pay) c.pay = f.pay;
+      if (f && t.fuel == null) c.fuel = num(f.fuel);
       const i = base.types.findIndex((x) => x.id === c.id);
       if (i < 0) base.types.push(c); else base.types[i] = c;
     }
@@ -41,6 +48,8 @@
       if (!DATE.test(k) || !d) continue;
       base.days[k] = { t: String(d.t || ''), in: time(d.in), out: time(d.out), pay: num(d.pay), extra: num(d.extra), fuel: num(d.fuel),
         plan: String(d.plan || ''), color: color(d.color) };
+      const n = base.days[k], t = v1 && !n.pay && !n.extra && !n.fuel && base.types.find((x) => x.id === n.t);
+      if (t) { const m = fromType(t); n.pay = m.pay; n.extra = m.extra; n.fuel = m.fuel; }
     }
     for (const [k, v] of Object.entries(src.paid || {})) if (/^[wm]:/.test(k) && DATE.test(k.slice(2))) base.paid[k] = num(v);
     if (src.tax != null) base.tax = Math.min(num(src.tax), 100);
@@ -201,7 +210,6 @@
   };
 
   // ---------- シフトを入れる ----------
-  const fromType = (t) => ({ t: t?.id || '', in: t?.in || '', out: t?.out || '', pay: t?.kind === 'week' ? t.pay : 0, extra: t?.kind === 'month' ? t.pay : 0, fuel: 0 });
   const put = (k, d) => { if (d.t || d.plan) S.days[k] = d; else delete S.days[k]; };
   const typeButtons = (sel, none) => live().map((t) => `<button type="button" data-t="${esc(t.id)}" aria-pressed="${t.id === sel}" style="${t.kind === 'off' ? 'color:var(--sun)' : paintCss(t.color)}">${esc(t.name)}</button>`).join('')
     + `<button type="button" data-t="" aria-pressed="${sel === ''}">${none}</button>`;
@@ -324,7 +332,7 @@
 
   // ---------- 設定 ----------
   function drawSet() {
-    $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<span></span><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
+    $('tList').innerHTML = live().map((t) => `<button type="button" data-t="${esc(t.id)}">${chip(t)}<small>${t.fuel ? `＋燃料費 ${yen(t.fuel)}` : ''}</small><span>${t.kind === 'off' ? '' : yen(t.pay)}</span></button>`).join('');
     $('sTax').value = S.tax; $('sDay').value = S.payday; $('sMe').value = S.me; drawKey();
   }
   for (const b of document.querySelectorAll('.openset')) b.onclick = () => { drawSet(); $('set').showModal(); $('set').scrollTop = 0; };
@@ -334,12 +342,13 @@
   let ed = null;
   function drawKind() {
     $('tWork').hidden = $('tKind').value === 'off';
+    $('tFuelL').hidden = $('tKind').value !== 'month';
     $('tPayL').textContent = $('tKind').value === 'month' ? '1日の報酬（税込）' : '1日の給料（税抜）';
   }
   function openType(t) {
     ed = t;
     $('tTitle').textContent = t ? `${t.name}を変える` : '種類を増やす';
-    $('tName').value = t?.name || ''; $('tKind').value = t?.kind || 'week'; $('tPay').value = show(t?.pay);
+    $('tName').value = t?.name || ''; $('tKind').value = t?.kind || 'week'; $('tPay').value = show(t?.pay); $('tFuel').value = show(t?.fuel);
     $('tColor').value = t?.color || '#f6d3da';
     $('tDel').hidden = !t;
     drawKind(); $('type').showModal();
@@ -351,13 +360,14 @@
     const name = $('tName').value.trim();
     if (!name) { alert('名前を入れてください'); return; }
     const kind = $('tKind').value, off = kind === 'off';
-    const t = { id: ed?.id || 't' + Date.now().toString(36), name, kind, color: $('tColor').value, in: off ? '' : ed?.in || '', out: off ? '' : ed?.out || '', pay: off ? 0 : num($('tPay').value) };
+    const t = { id: ed?.id || 't' + Date.now().toString(36), name, kind, color: $('tColor').value, in: off ? '' : ed?.in || '', out: off ? '' : ed?.out || '', pay: off ? 0 : num($('tPay').value), fuel: kind === 'month' ? num($('tFuel').value) : 0 };
     if (ed) {
       const was = fromType(ed), will = fromType(t), today = key(new Date());
       for (const [k, d] of Object.entries(S.days)) {
         if (d.t !== t.id) continue;
         // まだ0円の日には、過去の日でも入れる（金額を決める前にシフトを入れた分）
-        for (const f of ['pay', 'extra']) if (!d[f] || (k > today && d[f] === was[f])) d[f] = will[f];
+        const empty = !d.pay && !d.extra && !d.fuel;
+        for (const f of ['pay', 'extra', 'fuel']) if (empty || (k > today && d[f] === was[f])) d[f] = will[f];
       }
       S.types[S.types.indexOf(ed)] = t;
     } else S.types.push(t);
