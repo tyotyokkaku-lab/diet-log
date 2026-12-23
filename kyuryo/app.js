@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23v';
+  const APP_VERSION = '2026-12-23w';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -19,7 +19,7 @@
       { id: 'truck', name: 'トラック', kind: 'month', color: '#bfe0a5', in: '', out: '', pay: 20000, fuel: 6000 },
       { id: 'off', name: '休み', kind: 'off', color: '#ffffff', in: '', out: '', pay: 0 },
     ],
-    v: 4, days: {}, paid: {}, tax: 10, payday: 3, me: '',
+    v: 5, days: {}, paid: {}, tax: 10, payday: 3, me: '',
   });
   const num = (v) => {
     const s = String(v ?? '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^0-9]/g, '');
@@ -56,6 +56,15 @@
     if (!(src.v >= 3)) base.paid['m:2026-12-31'] ??= 154470;
     // 同じく、11月の終わりに働いた分の Amazon 報酬（12/2に振込済み）
     if (!(src.v >= 4)) base.paid['w:2026-12-02'] ??= 142659;
+    // 2026年12月の実際の金額（Excelの分）。シフトが同じで、まだ基本の金額のままの日にだけ一度入れる
+    if (!(src.v >= 5)) {
+      const real = { late: { pay: { '03': 23009, '04': 23009, '05': 83009, 10: 23009, 11: 23009, 12: 83009 } }, mid: { pay: { '06': 30465, '07': 30465 } },
+        truck: { fuel: { '01': 5750, '08': 7700, '09': 5700, 17: 9040, 21: 5180, 22: 5580 } } };
+      for (const [id, fs] of Object.entries(real)) for (const [f, days] of Object.entries(fs)) for (const [n, val] of Object.entries(days)) {
+        const d = base.days['2026-12-' + n], t = base.types.find((x) => x.id === id);
+        if (d?.t === id && (!d[f] || d[f] === fromType(t)[f])) d[f] = val;
+      }
+    }
     if (src.tax != null) base.tax = Math.min(num(src.tax), 100);
     if (src.me != null) base.me = String(src.me);
     if (src.payday != null) base.payday = num(src.payday) % 7;
