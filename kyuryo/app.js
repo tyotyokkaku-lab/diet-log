@@ -1,6 +1,6 @@
 // シフトと給料：日ごとのシフト・予定・給料と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-23b';
+  const APP_VERSION = '2026-12-23c';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -13,7 +13,6 @@
   // paid['w:日付' / 'm:日付'] = 実際に入った金額（入れると計算より優先）
   const defaults = () => ({
     types: [
-      { id: 'early', name: '早番', kind: 'week', color: '#fbe3b5', in: '', out: '', pay: 0 },
       { id: 'mid', name: '中番', kind: 'week', color: '#c8d0d8', in: '09:00', out: '21:00', pay: 0 },
       { id: 'late', name: '遅番', kind: 'week', color: '#cddcef', in: '12:00', out: '00:00', pay: 0 },
       { id: 'truck', name: 'トラック', kind: 'month', color: '#bfe0a5', in: '', out: '', pay: 0 },
@@ -45,6 +44,8 @@
     for (const [k, v] of Object.entries(src.paid || {})) if (/^[wm]:/.test(k) && DATE.test(k.slice(2))) base.paid[k] = num(v);
     if (src.tax != null) base.tax = Math.min(num(src.tax), 100);
     if (src.payday != null) base.payday = num(src.payday) % 7;
+    // 早番は使わないので選択肢から外す（前の版の保存データ・取り込みファイルに残っている分。入れてある日があれば残す）
+    if (!Object.values(base.days).some((d) => d.t === 'early')) base.types = base.types.filter((t) => t.id !== 'early');
     return base;
   }
   function load() {
