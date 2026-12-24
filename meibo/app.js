@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-24d";
+import { compare, gaps, pairKey } from "./match.js?v=2026-12-24e";
 
-const APP_VERSION = "2026-12-24d";
+const APP_VERSION = "2026-12-24e";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
