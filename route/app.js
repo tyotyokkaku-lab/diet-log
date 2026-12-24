@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-24c";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25a";
 
-const APP_VERSION = "2026-12-24c";
+const APP_VERSION = "2026-12-25a";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -112,7 +112,16 @@ $("reset").onclick = () => {
   setStatus(""); scrollTo(0, 0);
 };
 document.querySelectorAll("dialog").forEach((d) => {
-  d.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) d.close(); });
+  // 外側を押したら閉じる。指を置いたところも離したところも外のときだけ
+  const outside = (ev) => { const b = d.getBoundingClientRect(); return ev.target === d && (ev.clientX < b.left || ev.clientX > b.right || ev.clientY < b.top || ev.clientY > b.bottom); };
+  let downOut = false;
+  d.addEventListener("pointerdown", (ev) => { downOut = outside(ev); });
+  d.addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-close]")) return d.close();
+    if (!downOut || !outside(ev)) return;
+    if (d.id === "importDlg" && !confirm("読み取った内容を入れずに閉じますか？")) return; // 読み取り直しは時間も料金もかかるため
+    d.close();
+  });
 });
 
 // ---------- 手で足す・直す
