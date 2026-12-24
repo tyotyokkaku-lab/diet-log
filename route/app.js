@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-24b";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-24c";
 
-const APP_VERSION = "2026-12-24b";
+const APP_VERSION = "2026-12-24c";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -52,12 +52,12 @@ function cutAfter(goneNames) {
 }
 
 // ---------- 表示
-function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !t; $("status").classList.toggle("err", !!err); }
+function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !t; $("status").classList.toggle("err", !!err); if (t) scrollTo(0, 0); fit(); }
 function rowHtml(r) {
   const tags = (r.dsp ? `<span class="tag dsp">DSP</span>` : "") + (!r.done && r.prio ? `<span class="tag">${r.prio > 0 ? "先" : "後回し"}</span>` : "");
-  const sub = [r.area, r.memo].filter(Boolean).join("　");
+  const sub = [r.memo, r.area].filter(Boolean).join("　");
   return `<li><button class="tick" data-tick="${esc(r.name)}" aria-label="${esc(r.name)}を${r.done ? "残りに戻す" : "渡したにする"}"><i>${r.done ? "戻す" : "渡す"}</i></button>
-    <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="num">${fmtTime(r.min)}</span><span class="num">${r.count ?? "—"}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</button></li>`;
+    <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="sub">${esc(sub)}</span><span class="num">${fmtTime(r.min)}</span><span class="num">${r.count ?? "—"}</span></button></li>`;
 }
 function render() {
   const list = remaining(), done = doneRoutes(), any = state.routes.length > 0;
@@ -65,9 +65,8 @@ function render() {
   $("old").hidden = !any || state.date === today();
   $("old").textContent = `${md(state.date)} のリストです。新しい日は、一番下の「全部消して新しいリストにする」から始めてください。`;
   const noCount = list.filter((r) => r.count == null).length;
-  $("total").hidden = !any;
-  $("total").innerHTML = `<span>残り <b>${list.length}</b> ルート</span><span><b>${num(sum(list))}</b> 個</span><small>渡した ${done.length}ルート・${num(sum(done))}個${noCount ? `　／　個数がわからない ${noCount}ルートは足していません` : ""}</small>`;
-  $("controls").hidden = $("bar").hidden = !list.length;
+  $("total").innerHTML = any ? `残り${list.length}ルート<small>${num(sum(list))}個${noCount ? `（不明${noCount}）` : ""}・渡した${done.length}</small>` : "残りルート";
+  $("controls").hidden = $("image").hidden = $("copy").hidden = !list.length;
   for (const b of $("sort").children) b.setAttribute("aria-pressed", b.dataset.sort === state.sort);
   $("dspLast").checked = state.dspLast;
   $("cut").textContent = state.cut || "なし";
@@ -75,12 +74,24 @@ function render() {
   const groups = split(list, state.cut);
   $("list").innerHTML = list.length
     ? groups.map((g) => (g.title ? `<h3 class="grp"><span>${g.title} ${g.list.length}ルート</span><span>${num(sum(g.list))}個</span></h3>` : "") + `<ul class="routes">${g.list.map(rowHtml).join("")}</ul>`).join("")
-    : `<p class="empty">${any ? "残りのルートはありません。全部渡しました。" : "ルートの表のスクショを選ぶと、ルート名・時間・個数を読み取ってリストにします。横に長くて2枚に分かれた表は、2枚いっしょに選んでください。"}</p>`;
+    : `<p class="empty">${any ? "残りのルートはありません。全部渡しました。" : "下の「スクショ」でルートの表の画像を選ぶと、ルート名・時間・個数を読み取ってリストにします。横に長くて2枚に分かれた表は、2枚いっしょに選んでください。"}</p>`;
   $("doneBox").hidden = !done.length;
   $("doneN").textContent = `${done.length}ルート`;
   $("doneList").innerHTML = done.map(rowHtml).join("");
   $("reset").hidden = !any;
+  fit();
 }
+// 残りのルートが1画面に収まるように、行の高さをルートの数に合わせる（小さくしすぎない）
+function fit() {
+  const n = remaining().length;
+  if (!n) return;
+  const rows = $("list").querySelectorAll(".routes"), heads = $("list").querySelectorAll(".grp");
+  const top = $("list").getBoundingClientRect().top + scrollY;
+  const other = [...heads].reduce((a, h) => a + h.offsetHeight, 0) + rows.length * 2 + ($("doneBox").hidden ? 0 : $("doneBox").querySelector("summary").offsetHeight + 22);
+  const space = innerHeight - top - other - $("bar").offsetHeight - 6;
+  $("list").style.setProperty("--row", Math.max(27, Math.min(44, Math.floor(space / n * 2) / 2)) + "px");
+}
+addEventListener("resize", fit);
 function onRow(ev) {
   const t = ev.target.closest("[data-tick]"), e = ev.target.closest("[data-edit]");
   if (e) return openEdit(find(e.dataset.edit));
@@ -230,7 +241,7 @@ $("file").onchange = async (ev) => {
   const files = [...ev.target.files];
   ev.target.value = "";
   if (!files.length) return;
-  $("shot").disabled = true; $("shot").textContent = "読み取り中…";
+  $("shot").disabled = true; $("shot").textContent = "読取中…";
   setStatus(`${files.length}枚を読み取り中です。1分ほどかかることがあります。`);
   try {
     const images = [];
@@ -238,7 +249,7 @@ $("file").onchange = async (ev) => {
     openImport(await readShots(images));
     setStatus("");
   } catch (e) { setStatus(e.message || "読み取りに失敗しました。", true); }
-  $("shot").disabled = false; $("shot").textContent = "スクショから入れる";
+  $("shot").disabled = false; $("shot").textContent = "スクショ";
 };
 
 // ---------- 読み取った内容の確認
@@ -356,8 +367,8 @@ $("share").onclick = async () => {
 // ルート名だけを1行ずつコピーする
 async function copyNames(btn, list) {
   const label = btn.dataset.label ||= btn.textContent;
-  try { await navigator.clipboard.writeText(list.map((r) => r.name).join("\n")); btn.textContent = "コピーしました"; }
-  catch { btn.textContent = "コピーできませんでした"; }
+  try { await navigator.clipboard.writeText(list.map((r) => r.name).join("\n")); btn.textContent = "コピー済み"; }
+  catch { btn.textContent = "失敗"; }
   setTimeout(() => { btn.textContent = label; }, 1800);
 }
 $("copy").onclick = (ev) => copyNames(ev.currentTarget, remaining());

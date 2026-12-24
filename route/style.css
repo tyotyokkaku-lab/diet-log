@@ -91,3 +91,31 @@ details{overflow:hidden}
 .done summary{padding-right:120px}
 .done>.btn{position:absolute;top:5px;right:8px;min-height:44px;font-size:14px}
 .done details{padding-top:14px}
+/* 1画面に収めるための詰めた並び */
+header .wrap{min-height:44px}
+h1{font-size:16px;line-height:1.2}
+h1 small{display:block;font-size:12px;font-weight:400}
+header input[type=date]{min-height:32px}
+main{gap:6px;padding-top:6px;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.controls{gap:4px}
+.controls .seg{padding:2px}.controls .seg button{min-height:32px;font-size:13px}
+.opts{flex-wrap:nowrap}
+.step,.opts .chk{font-size:13px}.opts .chk{min-height:36px;gap:6px}
+.step button{height:34px}.step b{min-width:34px}
+.grp,.grp:first-child{font-size:13px;margin:0;padding:3px 2px 1px}
+.routes{border-radius:10px}
+.routes li{height:var(--row,36px)}
+.tick{width:60px;padding:0}
+.tick i{margin:0 7px;padding:0;font-size:12px;line-height:20px;border-width:1px;border-radius:6px}
+.r{grid-template-columns:auto minmax(0,1fr) 40px 34px;min-height:0;padding:0 12px 0 10px}
+.r .nm{font-size:15px;white-space:nowrap}.r .num{font-size:15px}
+.r .sub{grid-column:auto;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:10px;padding:0 5px;margin-left:5px;vertical-align:1px}
+.done details{padding:7px 14px}.done summary{font-size:14px;min-height:22px}
+.done details .routes{margin:7px -14px -7px}
+.done>.btn{top:2px;right:4px;min-height:32px;padding:2px 14px;font-size:13px;border-radius:8px}
+.bar{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.bar .wrap{gap:6px}.bar .btn{min-height:42px;padding:2px;font-size:14px;white-space:nowrap}
+.toast{bottom:calc(62px + env(safe-area-inset-bottom))}
+.grid{gap:4px;margin-top:4px}.grid input{min-height:36px!important;padding:3px 8px!important}
+@media (max-width:350px){.bar .btn{font-size:13px}.step button{width:38px}}
