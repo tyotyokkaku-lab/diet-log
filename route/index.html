@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <title>残りルート</title>
+  <meta name="theme-color" content="#2c4560">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="残りルート">
+  <link rel="stylesheet" href="style.css?v=2026-12-24a">
+</head>
+<body>
+<header><div class="wrap"><h1>残りルート</h1><input type="date" id="date" aria-label="リストの日付"><button class="link" id="openSettings">設定</button></div></header>
+<main class="wrap">
+  <p class="note" id="old" hidden></p>
+  <section class="total" id="total" aria-live="polite"></section>
+  <div class="row two">
+    <button class="btn primary" id="shot">スクショから入れる</button>
+    <button class="btn" id="manual">手で足す</button>
+  </div>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <p id="status" class="status" role="status" hidden></p>
+
+  <div id="controls" class="controls">
+    <div class="seg" id="sort" role="group" aria-label="並び順">
+      <button data-sort="time">時間が長い順</button><button data-sort="count">個数が多い順</button><button data-sort="added">入れた順</button>
+    </div>
+    <div class="opts">
+      <div class="step"><span>先に出す</span><button id="cutDown" aria-label="先に出すルートを減らす">−</button><b id="cut"></b><button id="cutUp" aria-label="先に出すルートを増やす">＋</button></div>
+      <label class="chk"><input type="checkbox" id="dspLast">DSPは下に</label>
+    </div>
+  </div>
+  <div id="list"></div>
+
+  <details id="doneBox" hidden>
+    <summary>渡したルート <span class="n" id="doneN"></span></summary>
+    <ul class="routes" id="doneList"></ul>
+  </details>
+  <button class="link reset" id="reset">全部消して新しいリストにする</button>
+</main>
+
+<div class="bar" id="bar"><div class="wrap"><button class="btn primary" id="image">画像にする</button><button class="btn" id="copy">ルート名をコピー</button></div></div>
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button id="undo">元に戻す</button></div>
+
+<dialog id="importDlg" aria-labelledby="importH">
+  <h2 tabindex="-1" autofocus id="importH">読み取った内容</h2>
+  <p class="hint">違うところは直してください。黄色は自信がないところです。</p>
+  <div id="importWarn"></div>
+  <div class="grid gh"><span>ルート</span><span>時間</span><span>個数</span><span></span></div>
+  <div id="importRows"></div>
+  <p class="sum" id="importSum"></p>
+  <div id="modeBox">
+    <label class="mode"><input type="radio" name="mode" value="replace"><span><b>これが最新の残りリスト</b><br><small>写っていないルートは「渡した」にします</small></span></label>
+    <label class="mode"><input type="radio" name="mode" value="add"><span><b>今のリストに足す</b><br><small>今あるルートはそのまま残します</small></span></label>
+  </div>
+  <div id="importDiff"></div>
+  <div class="row two foot"><button class="btn" data-close>やめる</button><button class="btn primary" id="importOk">入れる</button></div>
+</dialog>
+
+<dialog id="editDlg" aria-labelledby="editH">
+  <h2 tabindex="-1" autofocus id="editH"></h2>
+  <div class="fields">
+    <label>ルート名<input id="eName" autocomplete="off" autocapitalize="characters"></label>
+    <label>シフトタイム（4:18 は 418 でもOK）<input id="eTime" inputmode="numeric" autocomplete="off" placeholder="418"></label>
+    <label>個数<input id="eCount" inputmode="numeric" autocomplete="off"></label>
+    <label>地域<input id="eArea" autocomplete="off"></label>
+    <label>メモ（ドライバー名など）<input id="eMemo" autocomplete="off"></label>
+    <label class="chk"><input type="checkbox" id="eDsp">DSPのルート</label>
+    <div class="seg" id="ePrio" role="group" aria-label="優先順位"><button data-p="1">先に出す</button><button data-p="0">ふつう</button><button data-p="-1">後回し</button></div>
+  </div>
+  <p class="status err" id="editErr" role="alert"></p>
+  <div class="row two foot"><button class="btn" data-close>やめる</button><button class="btn primary" id="eSave">保存</button></div>
+  <button class="link danger" id="eDel">このルートを消す</button>
+</dialog>
+
+<dialog id="imageDlg" aria-label="画像">
+  <img tabindex="-1" autofocus id="png" alt="残りルートの表" data-copy>
+  <p class="hint">「保存・送る」が出ないときは、画像を長押しして保存できます。</p>
+  <div class="row two foot"><button class="btn" data-close>とじる</button><button class="btn primary" id="share">保存・送る</button></div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setH">
+  <h2 tabindex="-1" autofocus id="setH">設定</h2>
+  <p class="hint">スクショの読み取りに Claude の APIキーを使います。キーはこのスマホの中にだけ保存されます。食事ログなどに入れたキーがあれば、それを使います。</p>
+  <p>いまの状態：<b id="keyStatus"></b></p>
+  <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="APIキー">
+  <div class="row"><button class="btn" id="saveKey">保存する</button><button class="btn" id="checkKey" hidden>キーが使えるか確認する</button><button class="btn" id="delKey" hidden>キーを消す</button></div>
+  <p id="keyMsg" role="status"></p>
+  <p class="hint">スクショは読み取りのために Anthropic（Claude）に送られます。このアプリはスクショを保存しません。ルートのリストはこのスマホの中にだけ残ります。</p>
+  <p class="hint">バージョン：<span id="appVersion"></span></p>
+  <div class="row two foot"><button class="btn" id="forceUpdate">最新バージョンに更新</button><button class="btn primary" data-close>とじる</button></div>
+</dialog>
+<script type="module" src="app.js?v=2026-12-24a"></script>
+</body>
+</html>

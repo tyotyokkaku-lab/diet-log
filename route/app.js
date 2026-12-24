@@ -1,0 +1,404 @@
+import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-24a";
+
+const APP_VERSION = "2026-12-24a";
+const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
+const SAVE_KEY = "route.state";
+const KEY_KEY = "route.apiKey";
+const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey", "meibo.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
+const SORT_LABEL = { time: "シフトタイム長い順", count: "個数の多い順", added: "入れた順" };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const md = (iso) => { const [, m, d] = iso.split("-"); return `${+m}/${+d}`; };
+const num = (n) => n.toLocaleString("ja-JP");
+
+// ---------- 状態
+let state = { date: today(), routes: [], sort: "time", dspLast: false, cut: 0 };
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+  if (Array.isArray(s?.routes)) state = { ...state, ...s };
+} catch {}
+if (!state.routes.length) state.date = today();
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+  catch { setStatus("保存できませんでした。アプリを閉じるとリストが消えるかもしれません。", true); }
+}
+const remaining = () => order(state.routes, state.sort, state.dspLast);
+const find = (name) => state.routes.find((r) => r.name === name);
+
+// 直前の状態を1つだけ覚えて「元に戻す」で戻す
+let snap = null, toastTimer = 0;
+function hideToast() { clearTimeout(toastTimer); $("toast").hidden = true; snap = null; }
+function change(fn, text) {
+  const before = JSON.stringify(state);
+  hideToast();
+  fn();
+  state.cut = Math.max(0, Math.min(state.cut, remaining().length));
+  save(); render();
+  if (!text) return;
+  snap = before;
+  $("toastText").textContent = text; $("toast").hidden = false;
+  toastTimer = setTimeout(hideToast, 7000);
+}
+$("undo").onclick = () => { if (!snap) return; state = JSON.parse(snap); hideToast(); save(); render(); };
+
+// 渡した分だけ「先に出す」の数も減らす
+function cutAfter(goneNames) {
+  if (!state.cut) return;
+  state.cut -= remaining().slice(0, state.cut).filter((r) => goneNames.has(r.name)).length;
+}
+
+// ---------- 表示
+function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !t; $("status").classList.toggle("err", !!err); }
+function rowHtml(r) {
+  const tags = (r.dsp ? `<span class="tag dsp">DSP</span>` : "") + (!r.done && r.prio ? `<span class="tag">${r.prio > 0 ? "先" : "後回し"}</span>` : "");
+  const sub = [r.area, r.memo].filter(Boolean).join("　");
+  return `<li><button class="tick" data-tick="${esc(r.name)}" aria-label="${esc(r.name)}を${r.done ? "残りに戻す" : "渡したにする"}"><i>${r.done ? "戻す" : "渡す"}</i></button>
+    <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="num">${fmtTime(r.min)}</span><span class="num">${r.count ?? "—"}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</button></li>`;
+}
+function render() {
+  const list = remaining(), done = state.routes.filter((r) => r.done).sort((a, b) => b.done - a.done || a.no - b.no), any = state.routes.length > 0;
+  $("date").value = state.date;
+  $("old").hidden = !any || state.date === today();
+  $("old").textContent = `${md(state.date)} のリストです。新しい日は、一番下の「全部消して新しいリストにする」から始めてください。`;
+  const noCount = list.filter((r) => r.count == null).length;
+  $("total").hidden = !any;
+  $("total").innerHTML = `<span>残り <b>${list.length}</b> ルート</span><span><b>${num(sum(list))}</b> 個</span><small>渡した ${done.length}ルート・${num(sum(done))}個${noCount ? `　／　個数がわからない ${noCount}ルートは足していません` : ""}</small>`;
+  $("controls").hidden = $("bar").hidden = !list.length;
+  for (const b of $("sort").children) b.setAttribute("aria-pressed", b.dataset.sort === state.sort);
+  $("dspLast").checked = state.dspLast;
+  $("cut").textContent = state.cut || "なし";
+  $("cutDown").disabled = !state.cut; $("cutUp").disabled = state.cut >= list.length;
+  const groups = split(list, state.cut);
+  $("list").innerHTML = list.length
+    ? groups.map((g) => (g.title ? `<h3 class="grp"><span>${g.title} ${g.list.length}ルート</span><span>${num(sum(g.list))}個</span></h3>` : "") + `<ul class="routes">${g.list.map(rowHtml).join("")}</ul>`).join("")
+    : `<p class="empty">${any ? "残りのルートはありません。全部渡しました。" : "ルートの表のスクショを選ぶと、ルート名・時間・個数を読み取ってリストにします。横に長くて2枚に分かれた表は、2枚いっしょに選んでください。"}</p>`;
+  $("doneBox").hidden = !done.length;
+  $("doneN").textContent = `${done.length}ルート`;
+  $("doneList").innerHTML = done.map(rowHtml).join("");
+  $("reset").hidden = !any;
+}
+function onRow(ev) {
+  const t = ev.target.closest("[data-tick]"), e = ev.target.closest("[data-edit]");
+  if (e) return openEdit(find(e.dataset.edit));
+  if (!t) return;
+  const r = find(t.dataset.tick);
+  if (r.done) change(() => { r.done = 0; }, `${r.name} を残りに戻しました`);
+  else change(() => { cutAfter(new Set([r.name])); r.done = Date.now(); }, `${r.name} を渡した`);
+}
+$("list").onclick = $("doneList").onclick = onRow;
+$("sort").onclick = (ev) => { const b = ev.target.closest("[data-sort]"); if (b) change(() => { state.sort = b.dataset.sort; }); };
+$("dspLast").onchange = (ev) => change(() => { state.dspLast = ev.target.checked; });
+$("cutUp").onclick = () => change(() => { state.cut++; });
+$("cutDown").onclick = () => change(() => { state.cut--; });
+$("date").onchange = (ev) => change(() => { state.date = ev.target.value || today(); });
+$("reset").onclick = () => {
+  if (!confirm("渡したルートも含めて全部消して、新しいリストにしますか？")) return;
+  change(() => { state.routes = []; state.cut = 0; state.date = today(); }, "リストを消しました");
+  setStatus(""); scrollTo(0, 0);
+};
+document.querySelectorAll("dialog").forEach((d) => {
+  d.addEventListener("click", (ev) => { if (ev.target.closest("[data-close]")) d.close(); });
+});
+
+// ---------- 手で足す・直す
+let editing = null, prio = 0;
+function setPrio(p) { prio = p; for (const b of $("ePrio").children) b.setAttribute("aria-pressed", +b.dataset.p === p); }
+function openEdit(r) {
+  editing = r ? r.name : null;
+  $("editH").textContent = r ? `${r.name} を直す` : "ルートを足す";
+  $("eName").value = r?.name ?? ""; $("eTime").value = r?.min != null ? fmtTime(r.min) : ""; $("eCount").value = r?.count ?? "";
+  $("eArea").value = r?.area ?? ""; $("eMemo").value = r?.memo ?? ""; $("eDsp").checked = !!r?.dsp;
+  setPrio(r?.prio ?? 0); $("editErr").textContent = ""; $("eDel").hidden = !r;
+  $("editDlg").showModal(); $("editDlg").scrollTop = 0;
+}
+$("manual").onclick = () => openEdit(null);
+$("ePrio").onclick = (ev) => { const b = ev.target.closest("[data-p]"); if (b) setPrio(+b.dataset.p); };
+$("eSave").onclick = () => {
+  const name = normName($("eName").value), min = parseTime($("eTime").value), count = parseCount($("eCount").value);
+  const err = !name ? "ルート名を入れてください。"
+    : name !== editing && find(name) ? `${name} はもうリストにあります${find(name).done ? "（渡したルート）" : ""}。`
+    : $("eTime").value.trim() && min == null ? "時間は 418 か 4:18 のように入れてください。"
+    : $("eCount").value.trim() && count == null ? "個数は数字で入れてください。" : "";
+  $("editErr").textContent = err;
+  if (err) return;
+  const v = { name, min, count, area: $("eArea").value.trim(), memo: $("eMemo").value.trim(), dsp: $("eDsp").checked, prio };
+  change(() => {
+    if (editing) Object.assign(find(editing), v);
+    else state.routes.push({ ...v, done: 0, no: Math.max(0, ...state.routes.map((r) => r.no)) + 1 });
+  });
+  $("editDlg").close();
+};
+$("eDel").onclick = () => {
+  const name = editing;
+  change(() => { if (!find(name).done) cutAfter(new Set([name])); state.routes = state.routes.filter((r) => r.name !== name); }, `${name} を消しました`);
+  $("editDlg").close();
+};
+
+// ---------- スクショの読み取り
+function readKey(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
+const otherKey = () => OTHER_KEYS.map(readKey).find(Boolean) || "";
+const getKey = () => readKey(KEY_KEY) || otherKey();
+
+const obj = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+const str = (description) => ({ type: "string", description });
+const SCHEMA = obj({
+  routes: { type: "array", items: obj({
+    name: str("ルート名（例 CX12）。かっこや DSP の文字は入れない"),
+    time: str("かかる時間を 時:分 で（例 4:18）。写っていなければ空文字"),
+    count: str("個数の数字だけ。写っていなければ空文字"),
+    area: str("主要地域。写っていなければ空文字"),
+    dsp: { type: "boolean", description: "ルート名の横に DSP と書いてあるとき true" },
+    unsure: { type: "boolean", description: "字が読みにくい、または2枚の行の対応に自信がないとき true" },
+  }) },
+  total: str("表に個数の合計の行があれば、その数字。なければ空文字"),
+});
+const PROMPT = `配達ルートの表が写ったスマホのスクリーンショットです。全部の画像をあわせて、ルートごとに1件ずつ routes に入れてください。
+- 列は画像によって違います。ルート名（Route など。同じルート名の列が2つ並ぶこともある）、かかる時間（RouteTime、シフトタイム。「4h 18m」「4:18」のような長さ）、個数（Ship など）、主要地域を読み取ってください。
+- 「06:45:00 JST」のような時刻の列は、かかる時間ではありません。無視してください。
+- 横に長い表は、左側と右側が別の画像に分かれていることがあります。ルート名のない画像は、ルート名のある画像の続き（右側）です。同じ行数の画像どうしを、上から同じ順番の行で組み合わせてください。両方に写っている列があれば、それで合っているか確かめてください。どの画像の続きかわからないときは、時間と個数を空文字にして unsure を true にしてください。
+- 縦に長い表も、何枚かに分かれていることがあります。同じ画像や同じ行が重なっていたら、1件だけにしてください。
+- 見出しが切れて、1行目が太字になっていることがあります。1行目がルートなら、忘れずに入れてください。
+- 上から順に、1行も飛ばさずに入れてください。合計の行は routes に入れず total に入れてください。
+- 写っているとおりに書き写し、写っていない値を想像で入れないでください。少しでも迷ったら unsure を true にしてください。
+- ルートの表が写っていなければ routes を空にしてください。`;
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした。別の画像で試してください。")); };
+    img.src = url;
+  });
+}
+function toJpeg(img) {
+  const w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, 2000 / Math.max(w, h));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const url = cv.toDataURL("image/jpeg", 0.9);
+  if (!url.startsWith("data:image/jpeg")) throw new Error("画像の変換に失敗しました。");
+  return url.split(",")[1];
+}
+async function readShots(images) {
+  const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
+  let res;
+  try {
+    res = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      messages: [{ role: "user", content: [
+        ...images.flatMap((data, i) => [
+          { type: "text", text: `画像${i + 1}` },
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data } },
+        ]),
+        { type: "text", text: PROMPT },
+      ] }],
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new Error("APIキーが正しくないようです。「設定」で確認してください。");
+    if (e instanceof Anthropic.RateLimitError) throw new Error("混み合っています。少し待ってからもう一度試してください。");
+    if (e instanceof Anthropic.APIConnectionError) throw new Error("通信できませんでした。電波の状態を確認してください。");
+    if (e instanceof Anthropic.APIError && e.status === 400 && /credit|balance/i.test(e.message)) throw new Error("APIのクレジット残高が足りないようです。");
+    if (e instanceof Anthropic.APIError) throw new Error(`AIの呼び出しに失敗しました（${e.status ?? ""}）：${e.message}`);
+    throw e;
+  }
+  if (res.stop_reason === "refusal") throw new Error("AIが読み取れませんでした。別のスクショで試してください。");
+  if (res.stop_reason === "max_tokens") throw new Error("行が多すぎて途中で切れました。スクショを分けて試してください。");
+  if (res.stop_reason !== "end_turn") throw new Error("AIの回答の形が崩れていました。もう一度試してください。");
+  let out;
+  try { out = JSON.parse([...res.content].reverse().find((b) => b.type === "text").text); }
+  catch { throw new Error("AIの回答を受け取れませんでした。もう一度試してください。"); }
+  const t = tidy(out.routes.map((r) => ({ name: r.name, min: parseTime(r.time), count: parseCount(r.count), area: r.area.trim(), dsp: r.dsp, unsure: r.unsure })));
+  if (!t.rows.length) throw new Error("ルートの表が見つかりませんでした。ルート名が写ったスクショもいっしょに選んでください。");
+  return { ...t, total: parseCount(out.total) };
+}
+$("shot").onclick = () => {
+  if (getKey()) return $("file").click();
+  setStatus("スクショの読み取りには Claude の APIキーが必要です。「設定」で入れてください。", true);
+  openSettings();
+};
+$("file").onchange = async (ev) => {
+  const files = [...ev.target.files];
+  ev.target.value = "";
+  if (!files.length) return;
+  $("shot").disabled = true; $("shot").textContent = "読み取り中…";
+  setStatus(`${files.length}枚を読み取り中です。1分ほどかかることがあります。`);
+  try {
+    const images = [];
+    for (const f of files) images.push(toJpeg(await loadImage(f)));
+    openImport(await readShots(images));
+    setStatus("");
+  } catch (e) { setStatus(e.message || "読み取りに失敗しました。", true); }
+  $("shot").disabled = false; $("shot").textContent = "スクショから入れる";
+};
+
+// ---------- 読み取った内容の確認
+let imp = null; // { rows, conflicts, total }
+const mode = () => document.querySelector("[name=mode]:checked")?.value;
+function openImport(data) {
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  imp = data;
+  const has = state.routes.length > 0;
+  $("modeBox").hidden = !has;
+  // 今のリストと重なるルートがあれば最新版、なければ続きの表とみて選んでおく
+  const overlap = imp.rows.some((r) => find(r.name));
+  document.querySelector(`[name=mode][value=${has && overlap ? "replace" : "add"}]`).checked = true;
+  $("importRows").innerHTML = imp.rows.map((r, i) => `<div class="grid${r.unsure || r.min == null || r.count == null ? " uns" : ""}" data-i="${i}">
+    <input data-k="name" value="${esc(r.name)}" aria-label="ルート名" autocomplete="off" autocapitalize="characters"><input data-k="min" value="${r.min == null ? "" : fmtTime(r.min)}" aria-label="${esc(r.name)}の時間" inputmode="numeric" autocomplete="off"><input data-k="count" value="${r.count ?? ""}" aria-label="${esc(r.name)}の個数" inputmode="numeric" autocomplete="off"><button aria-label="${esc(r.name)}を外す">×</button></div>`).join("");
+  renderImport();
+  $("importDlg").showModal(); $("importDlg").scrollTop = 0;
+}
+const impRows = () => tidy(imp.rows.filter((r) => !r.removed)).rows;
+function renderImport() {
+  const rows = impRows(), d = diff(state.routes, rows), w = [], replace = mode() === "replace";
+  if (imp.total != null && imp.total !== sum(rows)) w.push(`表の合計は ${num(imp.total)}個ですが、読み取った個数を足すと ${num(sum(rows))}個です。抜けや読み違いがないか見てください。`);
+  if (imp.conflicts.length) w.push(`画像によって数字が違うルート：${imp.conflicts.join("、")}`);
+  const lack = rows.filter((r) => r.min == null || r.count == null);
+  if (lack.length) w.push(`時間か個数がないルート：${lack.map((r) => r.name).join("、")}`);
+  $("importWarn").innerHTML = w.map((t) => `<p class="note">${esc(t)}</p>`).join("");
+  $("importSum").textContent = `合計 ${rows.length}ルート・${num(sum(rows))}個`;
+  $("importOk").disabled = !rows.length;
+  if (!state.routes.length) { $("importDiff").innerHTML = ""; return; }
+  const line = (t, list) => list.length ? `<p><b>${t} ${list.length}ルート（${num(sum(list))}個）</b><br>${list.map((r) => esc(r.name)).join("・")}</p>` : "";
+  $("importDiff").innerHTML = line("新しく増える", d.added) + (replace ? line("「渡した」にする", d.gone) : "") +
+    (d.changed.length ? `<p><b>数字が変わる ${d.changed.length}ルート</b><br>${d.changed.map(({ from, to }) => `${esc(to.name)}（${[
+      to.min != null && to.min !== from.min ? `${fmtTime(from.min)}→${fmtTime(to.min)}` : "", to.count != null && to.count !== from.count ? `${from.count ?? "—"}個→${to.count}個` : ""].filter(Boolean).join("、")}）`).join("・")}</p>` : "") +
+    line("もう渡したのに表に残っている（渡したままにします）", d.doneStill) || "<p>今のリストと同じです。</p>";
+}
+$("importRows").onchange = (ev) => {
+  const g = ev.target.closest("[data-i]"), r = imp.rows[+g.dataset.i], k = ev.target.dataset.k, v = ev.target.value;
+  r[k] = k === "name" ? normName(v) : k === "min" ? parseTime(v) : parseCount(v);
+  ev.target.value = k === "min" ? (r.min == null ? "" : fmtTime(r.min)) : r[k] ?? "";
+  r.unsure = false;
+  g.classList.toggle("uns", r.min == null || r.count == null);
+  renderImport();
+};
+$("importRows").onclick = (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  const g = b.closest("[data-i]");
+  imp.rows[+g.dataset.i].removed = true; g.remove(); renderImport();
+};
+$("modeBox").onchange = renderImport;
+$("importOk").onclick = () => {
+  const rows = impRows(), replace = state.routes.length > 0 && mode() === "replace";
+  change(() => {
+    if (replace) cutAfter(new Set(diff(state.routes, rows).gone.map((r) => r.name)));
+    state.routes = merge(state.routes, rows, replace, Date.now());
+  }, "リストに入れました");
+  $("importDlg").close();
+};
+
+// ---------- 画像・コピー
+function drawTable() {
+  const list = remaining(), groups = split(list, state.cut);
+  const W = 1080, P = 48, RH = 64, HH = 64, TH = 82, GH = 66, top = 150;
+  const H = top + HH + groups.reduce((a, g) => a + (g.title ? GH : 0) + g.list.length * RH, 0) + TH + 40;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d"), F = `"Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif`, NAVY = "#2c4560", FG = "#17212b";
+  const X = [P + (W - 2 * P) * 0.2, P + (W - 2 * P) * 0.56, P + (W - 2 * P) * 0.86];
+  const text = (t, x, y, size, { bold, color = FG, align = "center", max } = {}) => {
+    c.font = `${bold ? 700 : 400} ${size}px ${F}`; c.fillStyle = color; c.textAlign = align; c.textBaseline = "middle"; c.fillText(t, x, y, max);
+  };
+  const bar = (y, h, r) => { c.fillStyle = NAVY; c.beginPath(); c.roundRect(P, y, W - 2 * P, h, r); c.fill(); };
+  c.fillStyle = "#fff"; c.fillRect(0, 0, W, H);
+  text(`残り${list.length}ルート`, P, 62, 50, { bold: true, align: "left" });
+  text(md(state.date), W - P, 62, 36, { align: "right" });
+  text(SORT_LABEL[state.sort], P, 116, 31, { color: "#566471", align: "left" });
+  let y = top;
+  bar(y, HH, [12, 12, 0, 0]);
+  ["ルート", "シフトタイム", "個数"].forEach((t, i) => text(t, X[i], y + HH / 2, 32, { bold: true, color: "#fff" }));
+  y += HH;
+  for (const g of groups) {
+    if (g.title) {
+      c.fillStyle = "#cfdae4"; c.fillRect(P, y, W - 2 * P, GH);
+      text(`${g.title} ${g.list.length}ルート`, P + 24, y + GH / 2, 34, { bold: true, align: "left" });
+      text(`${num(sum(g.list))}個`, W - P - 24, y + GH / 2, 34, { bold: true, align: "right" });
+      y += GH;
+    }
+    g.list.forEach((r, i) => {
+      if (i % 2 === 0) { c.fillStyle = "#eff3f7"; c.fillRect(P, y, W - 2 * P, RH); }
+      const m = y + RH / 2, name = r.dsp ? `(${r.name})` : r.name;
+      text(name, X[0], m, 40, { bold: true, max: 300 });
+      if (r.dsp) { const w = Math.min(300, c.measureText(name).width); text("DSP", X[0] + w / 2 + 14, m, 23, { bold: true, color: NAVY, align: "left" }); }
+      text(fmtTime(r.min), X[1], m, 40); text(r.count == null ? "—" : num(r.count), X[2], m, 40);
+      y += RH;
+    });
+  }
+  bar(y, TH, [0, 0, 12, 12]);
+  text("合計", X[0], y + TH / 2, 38, { bold: true, color: "#fff" });
+  text(num(sum(list)), X[2], y + TH / 2, 44, { bold: true, color: "#fff" });
+  return cv;
+}
+let png = null;
+$("image").onclick = async () => {
+  const blob = await new Promise((ok) => drawTable().toBlob(ok, "image/png"));
+  if (!blob) { setStatus("画像を作れませんでした。もう一度試してください。", true); return; }
+  if (png) URL.revokeObjectURL($("png").src);
+  png = new File([blob], `残りルート_${state.date}.png`, { type: "image/png" });
+  $("png").src = URL.createObjectURL(blob);
+  $("share").hidden = !navigator.canShare?.({ files: [png] });
+  $("imageDlg").showModal(); $("imageDlg").scrollTop = 0;
+};
+$("share").onclick = async () => {
+  try { await navigator.share({ files: [png] }); } catch {} // やめたとき
+};
+$("copy").onclick = async () => {
+  const text = split(remaining(), state.cut).map((g) => (g.title ? `${g.title}${g.list.length}ルート（${num(sum(g.list))}個）\n` : "") + g.list.map((r) => r.dsp ? `(${r.name}) DSP` : r.name).join("\n")).join("\n\n");
+  try { await navigator.clipboard.writeText(text); $("copy").textContent = "コピーしました"; }
+  catch { $("copy").textContent = "コピーできませんでした"; }
+  setTimeout(() => { $("copy").textContent = "ルート名をコピー"; }, 1800);
+};
+
+// ---------- 設定
+function renderKey() {
+  const own = readKey(KEY_KEY);
+  $("keyStatus").textContent = own ? `設定済み（最後の4文字：${own.slice(-4)}）` : otherKey() ? "ほかのアプリに入れたキーを使います" : "未設定";
+  $("checkKey").hidden = !getKey(); $("delKey").hidden = !own;
+}
+function openSettings() { renderKey(); $("keyMsg").textContent = ""; $("settings").showModal(); $("settings").scrollTop = 0; }
+$("openSettings").onclick = openSettings;
+$("saveKey").onclick = () => {
+  const v = $("apiKey").value.replace(/[\s\u200b-\u200d\ufeff]/g, "");
+  if (!v) return;
+  if (!/^sk-ant-[A-Za-z0-9_-]{80,}$/.test(v)) { $("keyMsg").textContent = "APIキーの形ではないようです。sk-ant- で始まる長いキーを全部コピーして貼り付けてください。"; return; }
+  try { localStorage.setItem(KEY_KEY, v); } catch { $("keyMsg").textContent = "保存できませんでした。"; return; }
+  $("apiKey").value = ""; setStatus(""); renderKey(); $("checkKey").click();
+};
+$("delKey").onclick = () => { try { localStorage.removeItem(KEY_KEY); } catch {} $("keyMsg").textContent = "このアプリのキーを消しました。"; renderKey(); };
+$("checkKey").onclick = async () => {
+  $("checkKey").disabled = true; $("keyMsg").textContent = "確認中…";
+  try {
+    await new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true }).models.list({ limit: 1 }); // 料金はかからない
+    $("keyMsg").textContent = "このAPIキーは使えます。";
+  } catch (e) {
+    $("keyMsg").textContent = e instanceof Anthropic.AuthenticationError ? "このAPIキーは使えません（間違っているか、無効になったキーです）。"
+      : e instanceof Anthropic.APIConnectionError ? "通信できませんでした。電波の状態を確認してください。" : "確認できませんでした：" + e.message;
+  }
+  $("checkKey").disabled = false;
+};
+$("appVersion").textContent = APP_VERSION;
+$("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Date.now());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); }); // 日付が変わったとき
+render();
+
+// 公開中の最新版と違えば読み込み直す（Safariが古いページを覚えていることがあるため）
+(async () => {
+  try {
+    const r = await fetch("version.txt?t=" + Date.now(), { cache: "no-store" });
+    const v = (await r.text()).trim();
+    if (r.ok && v && v !== APP_VERSION && !sessionStorage.getItem("route.reloaded." + v)) {
+      sessionStorage.setItem("route.reloaded." + v, "1");
+      location.replace(location.pathname + "?v=" + Date.now());
+    }
+  } catch {}
+})();
