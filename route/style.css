@@ -86,3 +86,8 @@ input:not([type=file],[type=checkbox],[type=radio],[type=date]){font:inherit;fon
 dialog [tabindex="-1"]:focus{outline:0}
 .link{white-space:nowrap}
 header input[type=date]{min-width:0;flex:0 1 auto}
+details{overflow:hidden}
+.done{position:relative}
+.done summary{padding-right:120px}
+.done>.btn{position:absolute;top:5px;right:8px;min-height:44px;font-size:14px}
+.done details{padding-top:14px}

@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="残りルート">
-  <link rel="stylesheet" href="style.css?v=2026-12-24a">
+  <link rel="stylesheet" href="style.css?v=2026-12-24b">
 </head>
 <body>
 <header><div class="wrap"><h1>残りルート</h1><input type="date" id="date" aria-label="リストの日付"><button class="link" id="openSettings">設定</button></div></header>
@@ -40,14 +40,17 @@
   </div>
   <div id="list"></div>
 
-  <details id="doneBox" hidden>
-    <summary>渡したルート <span class="n" id="doneN"></span></summary>
-    <ul class="routes" id="doneList"></ul>
-  </details>
+  <div class="done" id="doneBox" hidden>
+    <details>
+      <summary>渡したルート <span class="n" id="doneN"></span></summary>
+      <ul class="routes" id="doneList"></ul>
+    </details>
+    <button class="btn" id="copyDone" aria-label="渡したルートの名前をコピー">コピー</button>
+  </div>
   <button class="link reset" id="reset">全部消して新しいリストにする</button>
 </main>
 
-<div class="bar" id="bar"><div class="wrap"><button class="btn primary" id="image">画像にする</button><button class="btn" id="copy">ルート名をコピー</button></div></div>
+<div class="bar" id="bar"><div class="wrap"><button class="btn primary" id="image">画像にする</button><button class="btn" id="copy" aria-label="残りルートの名前をコピー">残りをコピー</button></div></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button id="undo">元に戻す</button></div>
 
 <dialog id="importDlg" aria-labelledby="importH">
@@ -98,6 +101,6 @@
   <p class="hint">バージョン：<span id="appVersion"></span></p>
   <div class="row two foot"><button class="btn" id="forceUpdate">最新バージョンに更新</button><button class="btn primary" data-close>とじる</button></div>
 </dialog>
-<script type="module" src="app.js?v=2026-12-24a"></script>
+<script type="module" src="app.js?v=2026-12-24b"></script>
 </body>
 </html>
