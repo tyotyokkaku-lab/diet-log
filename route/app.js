@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-24a";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-24b";
 
-const APP_VERSION = "2026-12-24a";
+const APP_VERSION = "2026-12-24b";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -26,6 +26,7 @@ function save() {
   catch { setStatus("保存できませんでした。アプリを閉じるとリストが消えるかもしれません。", true); }
 }
 const remaining = () => order(state.routes, state.sort, state.dspLast);
+const doneRoutes = () => state.routes.filter((r) => r.done).sort((a, b) => b.done - a.done || a.no - b.no); // 新しく渡した順
 const find = (name) => state.routes.find((r) => r.name === name);
 
 // 直前の状態を1つだけ覚えて「元に戻す」で戻す
@@ -59,7 +60,7 @@ function rowHtml(r) {
     <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="num">${fmtTime(r.min)}</span><span class="num">${r.count ?? "—"}</span>${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</button></li>`;
 }
 function render() {
-  const list = remaining(), done = state.routes.filter((r) => r.done).sort((a, b) => b.done - a.done || a.no - b.no), any = state.routes.length > 0;
+  const list = remaining(), done = doneRoutes(), any = state.routes.length > 0;
   $("date").value = state.date;
   $("old").hidden = !any || state.date === today();
   $("old").textContent = `${md(state.date)} のリストです。新しい日は、一番下の「全部消して新しいリストにする」から始めてください。`;
@@ -352,12 +353,15 @@ $("image").onclick = async () => {
 $("share").onclick = async () => {
   try { await navigator.share({ files: [png] }); } catch {} // やめたとき
 };
-$("copy").onclick = async () => {
-  const text = split(remaining(), state.cut).map((g) => (g.title ? `${g.title}${g.list.length}ルート（${num(sum(g.list))}個）\n` : "") + g.list.map((r) => r.dsp ? `(${r.name}) DSP` : r.name).join("\n")).join("\n\n");
-  try { await navigator.clipboard.writeText(text); $("copy").textContent = "コピーしました"; }
-  catch { $("copy").textContent = "コピーできませんでした"; }
-  setTimeout(() => { $("copy").textContent = "ルート名をコピー"; }, 1800);
-};
+// ルート名だけを1行ずつコピーする
+async function copyNames(btn, list) {
+  const label = btn.dataset.label ||= btn.textContent;
+  try { await navigator.clipboard.writeText(list.map((r) => r.name).join("\n")); btn.textContent = "コピーしました"; }
+  catch { btn.textContent = "コピーできませんでした"; }
+  setTimeout(() => { btn.textContent = label; }, 1800);
+}
+$("copy").onclick = (ev) => copyNames(ev.currentTarget, remaining());
+$("copyDone").onclick = (ev) => copyNames(ev.currentTarget, doneRoutes());
 
 // ---------- 設定
 function renderKey() {
