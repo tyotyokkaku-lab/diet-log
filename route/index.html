@@ -15,17 +15,12 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="残りルート">
-  <link rel="stylesheet" href="style.css?v=2026-12-24b">
+  <link rel="stylesheet" href="style.css?v=2026-12-24c">
 </head>
 <body>
-<header><div class="wrap"><h1>残りルート</h1><input type="date" id="date" aria-label="リストの日付"><button class="link" id="openSettings">設定</button></div></header>
+<header><div class="wrap"><h1 id="total" aria-live="polite">残りルート</h1><input type="date" id="date" aria-label="リストの日付"><button class="link" id="openSettings">設定</button></div></header>
 <main class="wrap">
   <p class="note" id="old" hidden></p>
-  <section class="total" id="total" aria-live="polite"></section>
-  <div class="row two">
-    <button class="btn primary" id="shot">スクショから入れる</button>
-    <button class="btn" id="manual">手で足す</button>
-  </div>
   <input type="file" id="file" accept="image/*" multiple hidden>
   <p id="status" class="status" role="status" hidden></p>
 
@@ -50,7 +45,7 @@
   <button class="link reset" id="reset">全部消して新しいリストにする</button>
 </main>
 
-<div class="bar" id="bar"><div class="wrap"><button class="btn primary" id="image">画像にする</button><button class="btn" id="copy" aria-label="残りルートの名前をコピー">残りをコピー</button></div></div>
+<div class="bar" id="bar"><div class="wrap"><button class="btn primary" id="shot" aria-label="スクショから入れる">スクショ</button><button class="btn" id="manual">手で足す</button><button class="btn" id="image">画像にする</button><button class="btn" id="copy" aria-label="残りルートの名前をコピー">残りコピー</button></div></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button id="undo">元に戻す</button></div>
 
 <dialog id="importDlg" aria-labelledby="importH">
@@ -101,6 +96,6 @@
   <p class="hint">バージョン：<span id="appVersion"></span></p>
   <div class="row two foot"><button class="btn" id="forceUpdate">最新バージョンに更新</button><button class="btn primary" data-close>とじる</button></div>
 </dialog>
-<script type="module" src="app.js?v=2026-12-24b"></script>
+<script type="module" src="app.js?v=2026-12-24c"></script>
 </body>
 </html>
