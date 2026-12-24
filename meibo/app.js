@@ -1,11 +1,12 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-24c";
+import { compare, gaps, pairKey } from "./match.js?v=2026-12-24d";
 
-const APP_VERSION = "2026-12-24c";
+const APP_VERSION = "2026-12-24d";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
 const SAVE_KEY = "meibo.state"; // sessionStorage：アプリを閉じると消える
+const MEMO_KEY = "meibo.same"; // localStorage：「同じ人」と選んだ組 { "紙|シート": { p, s } }
 const SIDES = ["paper", "sheet"];
 const LABEL = { paper: "紙の名簿", sheet: "スプレッドシート" };
 
@@ -24,6 +25,23 @@ function save() {
   const slim = (l) => l.filter((p) => p.rows).map(({ thumb, rows }) => ({ thumb, rows }));
   try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ photos: { paper: slim(state.photos.paper), sheet: slim(state.photos.sheet) }, decided: state.decided })); } catch {}
 }
+
+// ---------- 名前の記憶（「別の人」は覚えない）
+let memo = {};
+try { memo = JSON.parse(localStorage.getItem(MEMO_KEY) || "{}") || {}; } catch {}
+function saveMemo() { try { localStorage.setItem(MEMO_KEY, JSON.stringify(memo)); } catch {} }
+const decisions = () => ({ ...Object.fromEntries(Object.keys(memo).map((k) => [k, "same"])), ...state.decided });
+function renderMemo() {
+  const ks = Object.keys(memo);
+  $("memo-n").textContent = ks.length + "組";
+  $("memo-list").innerHTML = ks.map((k) => `<li><span>紙 <b>${esc(memo[k].p)}</b><br>シート <b>${esc(memo[k].s)}</b></span><button class="btn" data-forget="${esc(k)}" aria-label="${esc(memo[k].p)} の記憶を消す">消す</button></li>`).join("");
+}
+$("memo-list").onclick = (ev) => {
+  const b = ev.target.closest("[data-forget]");
+  if (!b) return;
+  delete memo[b.dataset.forget];
+  saveMemo(); renderMemo(); renderResult();
+};
 
 // ---------- APIキー
 function readKey(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } }
@@ -188,18 +206,18 @@ function warnings(r) {
 let last = null;
 function renderResult() {
   if (busy || !ready()) { last = null; $("result").innerHTML = ""; return; }
-  const r = last = compare(all("paper"), all("sheet"), state.decided);
+  const r = last = compare(all("paper"), all("sheet"), decisions());
   const w = warnings(r);
   const group = (cls, title, sub, list, meta) => `<section class="group ${cls}"><h2><span>${title}${cls === "can" && list.length ? `<button class="btn copy" id="copyCan" aria-label="キャンセルDP全員の名前をコピー">コピー</button>` : ""}</span><b>${list.length}<small>人</small></b></h2><p class="hint">${sub}</p>${
     list.length ? `<ul>${list.map((x) => `<li><div class="name" data-copy>${esc(x.name)}</div><div class="meta" data-copy>${esc(meta(x))}</div></li>`).join("")}</ul>` : ""}</section>`;
   $("result").innerHTML =
-    (r.check.length ? `<section class="group chk"><h2>要確認<b>${r.check.length}<small>組</small></b></h2><p class="hint">名前が少しだけ違います。同じ人か選んでください。</p><ul>${r.check.map((c, i) =>
+    (r.check.length ? `<section class="group chk"><h2>要確認<b>${r.check.length}<small>組</small></b></h2><p class="hint">名前が少しだけ違います。同じ人か選んでください。「同じ人」は覚えて、次からは聞きません。</p><ul>${r.check.map((c, i) =>
       `<li><div class="pair"><span>紙</span><div class="name">${esc(c.p.name)}</div><span>シート</span><div class="name">${esc(c.s.name)}</div></div>
        <div class="row"><button class="btn" data-dec="same" data-i="${i}">同じ人</button><button class="btn" data-dec="diff" data-i="${i}">別の人</button></div></li>`).join("")}</ul></section>` : "") +
     group("add", "追加DP", "スプレッドシートにいて、紙の名簿にいない", r.added, sheetMeta) +
     group("can", "キャンセルDP", "紙の名簿にいて、スプレッドシートにいない", r.canceled, paperMeta) +
     (w.length ? `<section class="group warn"><h2>読み取りの注意</h2><ul>${w.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>` : "") +
-    `<p class="sum">紙 ${r.paperCount}人・スプレッドシート ${r.sheetCount}人・両方にいる ${r.same}人</p>
+    `<p class="sum">紙 ${r.paperCount}人・スプレッドシート ${r.sheetCount}人・両方にいる ${r.same}人</p>${r.joined.length ? `<p class="sum">記憶から同じ人にした組：${r.joined.map((j) => esc(`${j.p.name} ＝ ${j.s.name}`)).join("、")}</p>` : ""}
      <button class="btn" id="copy">結果をコピー</button>`;
 }
 async function copyText(btn, text) {
@@ -212,8 +230,10 @@ $("result").onclick = (ev) => {
   const d = ev.target.closest("[data-dec]");
   if (d) {
     const c = last.check[+d.dataset.i];
-    state.decided[pairKey(c.p, c.s)] = d.dataset.dec;
-    save(); render();
+    const k = pairKey(c.p, c.s);
+    if (d.dataset.dec === "same") { memo[k] = { p: c.p.name, s: c.s.name }; saveMemo(); renderMemo(); }
+    else { state.decided[k] = "diff"; save(); }
+    render();
     return;
   }
   if (ev.target.id === "copyCan") copyText(ev.target, last.canceled.map((x) => x.name).join("\n")); // 名前だけを1行ずつ
@@ -290,7 +310,7 @@ $("checkKey").onclick = async () => {
 };
 $("appVersion").textContent = APP_VERSION;
 $("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Date.now());
-renderKey(); render();
+renderKey(); renderMemo(); render();
 
 // 公開中の最新版と違えば読み込み直す（Safariが古いページを覚えていることがあるため）
 (async () => {

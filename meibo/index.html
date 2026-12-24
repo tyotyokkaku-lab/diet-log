@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="名簿チェック">
-  <link rel="stylesheet" href="style.css?v=2026-12-24c">
+  <link rel="stylesheet" href="style.css?v=2026-12-24d">
 </head>
 <body>
 <header><div class="wrap"><h1>名簿チェック</h1><button class="link" id="reset">最初から</button></div></header>
@@ -57,11 +57,14 @@
       <button class="btn" id="delKey" hidden>キーを消す</button>
     </div>
     <p id="keyMsg" role="status"></p>
-    <p class="hint">写真は読み取りのために Anthropic（Claude）に送られます。このアプリは写真を保存しません。読み取った名前は、アプリを閉じると消えます。</p>
+    <h3>覚えた「同じ人」 <span class="n" id="memo-n"></span></h3>
+    <p class="hint">「要確認」で「同じ人」を選んだ組です。間違えて選んだときは消すと、また聞くようになります。</p>
+    <ul id="memo-list"></ul>
+    <p class="hint">写真は読み取りのために Anthropic（Claude）に送られます。このアプリは写真を保存しません。読み取った名前は、アプリを閉じると消えます。覚えた「同じ人」の名前だけは、このスマホの中に残ります。</p>
     <p class="hint">バージョン：<span id="appVersion"></span></p>
     <button class="btn" id="forceUpdate">最新バージョンに更新</button>
   </details>
 </main>
-<script type="module" src="app.js?v=2026-12-24c"></script>
+<script type="module" src="app.js?v=2026-12-24d"></script>
 </body>
 </html>
