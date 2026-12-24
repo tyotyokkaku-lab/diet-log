@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-24b";
+import { compare, gaps, pairKey } from "./match.js?v=2026-12-24c";
 
-const APP_VERSION = "2026-12-24b";
+const APP_VERSION = "2026-12-24c";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -218,10 +218,8 @@ $("result").onclick = (ev) => {
   }
   if (ev.target.id === "copyCan") copyText(ev.target, last.canceled.map((x) => x.name).join("\n")); // 名前だけを1行ずつ
   if (ev.target.id === "copy") {
-    const part = (t, l) => `【${t}】${l.length}人\n${l.map((x) => x.name).join("\n") || "なし"}`;
-    const text = [part("追加DP", last.added), part("キャンセルDP", last.canceled),
-      last.check.length ? `【要確認】${last.check.length}組\n${last.check.map((c) => `紙：${c.p.name} ／ シート：${c.s.name}`).join("\n")}` : ""].filter(Boolean).join("\n\n");
-    copyText(ev.target, text);
+    // 貼り付け先の様式：「●Noshow」の下にキャンセルDPの名前を1行ずつ
+    copyText(ev.target, "●Noshow\n" + (last.canceled.map((x) => x.name).join("\n") || "なし"));
   }
 };
 
