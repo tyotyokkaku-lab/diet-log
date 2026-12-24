@@ -78,6 +78,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .pl span:not(:empty) + input { color: #15181d; }
 .pl span:not(:empty) + input:not(:focus) { border-left-color: transparent; }
 .fu { color: var(--muted); font-size: 13px; }
+.fu[data-fuel] { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; } /* 行の高さいっぱいを押せるように */
 .dt { white-space: nowrap; }
 .dt i { font-style: normal; font-size: 11px; margin-left: 2px; color: var(--muted); }
 .sat .dt i { color: var(--sat); } .sun .dt i { color: var(--sun); }
@@ -129,6 +130,11 @@ dialog {
 /* つまみ：中身をスクロールしても上に残し、いつでもつかんで下げられるようにする */
 .grab { position: sticky; top: 0; z-index: 2; height: 30px; margin: 0 -16px 2px; background: var(--card); }
 .grab::after { content: ""; position: absolute; left: 50%; top: 10px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--muted); opacity: .5; }
+dialog.pop { margin: 22dvh auto auto; width: min(300px, calc(100% - 32px)); border-radius: 16px; padding: 16px; }
+.pop h3 { font-size: 17px; }
+.pop input { height: 54px; font-size: 24px; font-weight: 700; text-align: right; }
+.pop .acts { margin-top: 14px; }
+.pop .acts button { flex: 1; }
 dialog::backdrop { background: rgba(0,0,0,.45); }
 dialog h3 { margin: 0 0 12px; font-size: 19px; }
 dialog h4, .set h4 { margin: 22px 0 8px; font-size: 15px; }

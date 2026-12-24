@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-24c';
+  const APP_VERSION = '2026-12-24d';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -209,7 +209,7 @@
       const ins = payments(k).filter((p) => p.amount);
       // 入金は右端に数字だけ出す。週払いと月末の井上商事が重なった日は合計と（2件）を出し、押すと内訳が開く
       return `<button type="button" data-k="${k}" class="d${cls}">${head}
-        <span class="am fu">${d.fuel ? d.fuel.toLocaleString() : ''}</span><span class="am">${am}</span><span class="am got"${ins.length > 1 ? ' data-two' : ''}>${ins.length ? ins.reduce((a, p) => a + p.amount, 0).toLocaleString() : ''}${ins.length > 1 ? `<small>(${ins.length}件)</small>` : ''}</span>${ins.length > 1 && twoOpen === k ? `<span class="in">${ins.map((p) => `<span>${p.id[0] === 'w' ? p.label : '井上商事 報酬'}<b>${p.amount.toLocaleString()}円</b></span>`).join('')}</span>` : ''}</button>`;
+        <span class="am fu"${t?.kind === 'month' ? ' data-fuel' : ''}>${d.fuel || t?.kind === 'month' ? num(d.fuel).toLocaleString() : ''}</span><span class="am">${am}</span><span class="am got"${ins.length > 1 ? ' data-two' : ''}>${ins.length ? ins.reduce((a, p) => a + p.amount, 0).toLocaleString() : ''}${ins.length > 1 ? `<small>(${ins.length}件)</small>` : ''}</span>${ins.length > 1 && twoOpen === k ? `<span class="in">${ins.map((p) => `<span>${p.id[0] === 'w' ? p.label : '井上商事 報酬'}<b>${p.amount.toLocaleString()}円</b></span>`).join('')}</span>` : ''}</button>`;
     }).join('');
 
     // 今月働いた分のうち、来月に入るもの
@@ -288,6 +288,7 @@
     const k = e.target.closest('[data-k]')?.dataset.k;
     if (!k) return;
     if (e.target.closest('[data-two], .in')) { twoOpen = twoOpen === k ? null : k; render(); return; }
+    if (e.target.closest('[data-fuel]')) { openFuel(k); return; }
     if (tab === 'shift') openQuick(k); else openDay(k);
   };
   function setShift(k, id) {
@@ -383,6 +384,7 @@
     $('dPaid').innerHTML = payments(k).map((p) => `<label>実際の入金：${p.label}（${p.sub}）<input data-p="${p.id}" inputmode="numeric" autocomplete="off" placeholder="計算では ${p.calc.toLocaleString()}" value="${p.id in S.paid ? S.paid[p.id].toLocaleString() : ''}"></label>`).join('');
     drawDay();
     $('day').showModal();
+    document.activeElement?.blur(); // 最初のボタンに枠が付いて、選んでいるように見えるのを防ぐ
     $('day').scrollTop = 0;
   }
   $('dTypes').onclick = (e) => {
@@ -392,6 +394,22 @@
   };
   $('dPlan').oninput = drawDay;
   $('dColors').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { curColor = b.dataset.c; drawDay(); } };
+  // 燃料費の数字を押したとき：燃料費だけの小さい画面。数字は選んだ状態なので、打てば置き換わる
+  let fk = null;
+  function openFuel(k) {
+    fk = k;
+    $('fTitle').textContent = `${md(k)}（${WD[parse(k).getDay()]}${isHoliday(k) ? '・祝' : ''}）の燃料費`;
+    $('fVal').value = show(S.days[k].fuel);
+    $('fuel').showModal();
+    $('fVal').focus();
+    $('fVal').setSelectionRange(0, $('fVal').value.length);
+  }
+  $('fForm').onsubmit = (e) => {
+    e.preventDefault();
+    S.days[fk].fuel = num($('fVal').value);
+    save(); render(); $('fuel').close();
+  };
+
   $('dSave').onclick = () => {
     const kind = typeOf(curType)?.kind, at = S.days[cur]?.t === curType ? S.days[cur] : fromType(typeOf(curType)), plan = $('dPlan').value.trim();
     put(cur, {
