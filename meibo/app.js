@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-24e";
+import { compare, gaps, pairKey } from "./match.js?v=2026-12-24f";
 
-const APP_VERSION = "2026-12-24e";
+const APP_VERSION = "2026-12-24f";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -13,17 +13,19 @@ const LABEL = { paper: "紙の名簿", sheet: "スプレッドシート" };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// photos[side] = [{ thumb, base64, rows, error }]。rows が null の写真はまだ読み取っていない
-let state = { photos: { paper: [], sheet: [] }, decided: {} };
+// photos = [{ side, thumb, base64, rows, error }]。side（紙かシートか）は読み取ったときに決まる。rows が null の写真はまだ読み取っていない
+const empty = () => ({ photos: [], decided: {} });
+let state = empty();
 let busy = false;
 try {
   const s = JSON.parse(sessionStorage.getItem(SAVE_KEY) || "null");
-  if (s?.photos?.paper && s.photos.sheet) state = s;
+  if (Array.isArray(s?.photos)) state = s;
 } catch {}
+const of = (side) => state.photos.filter((p) => p.rows && p.side === side);
 function save() {
   // 大きい写真は残さず、読み取り済みの分だけ残す
-  const slim = (l) => l.filter((p) => p.rows).map(({ thumb, rows }) => ({ thumb, rows }));
-  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ photos: { paper: slim(state.photos.paper), sheet: slim(state.photos.sheet) }, decided: state.decided })); } catch {}
+  const photos = state.photos.filter((p) => p.rows).map(({ side, thumb, rows }) => ({ side, thumb, rows }));
+  try { sessionStorage.setItem(SAVE_KEY, JSON.stringify({ photos, decided: state.decided })); } catch {}
 }
 
 // ---------- 名前の記憶（「別の人」は覚えない）
@@ -68,58 +70,55 @@ function draw(img, maxSide, q) {
   if (!url.startsWith("data:image/jpeg")) throw new Error("画像の変換に失敗しました。");
   return url;
 }
-for (const side of SIDES) {
-  $(side + "-add").onclick = () => $(side + "-file").click();
-  $(side + "-file").onchange = async (ev) => {
-    const files = [...ev.target.files];
-    ev.target.value = "";
-    try {
-      for (const f of files) {
-        const img = await loadImage(f);
-        // 小さい漢字まで読めるように、AIが見られる一番大きいサイズ（長辺2576px）にする
-        state.photos[side].push({ thumb: draw(img, 240, 0.7), base64: draw(img, 2576, 0.88).split(",")[1], rows: null, error: "" });
-      }
-      setStatus("");
-    } catch (e) { setStatus(e.message, true); }
-    render();
-  };
-  $(side + "-thumbs").onclick = (ev) => {
-    const b = ev.target.closest("[data-rm]");
-    if (!b || busy) return;
-    state.photos[side].splice(+b.dataset.rm, 1);
-    save(); render();
-  };
-}
+$("add").onclick = () => $("file").click();
+$("file").onchange = async (ev) => {
+  const files = [...ev.target.files];
+  ev.target.value = "";
+  try {
+    for (const f of files) {
+      const img = await loadImage(f);
+      // 小さい漢字まで読めるように、AIが見られる一番大きいサイズ（長辺2576px）にする
+      state.photos.push({ side: "", thumb: draw(img, 240, 0.7), base64: draw(img, 2576, 0.88).split(",")[1], rows: null, error: "" });
+    }
+    setStatus("");
+  } catch (e) { setStatus(e.message, true); }
+  render();
+};
+$("thumbs").onclick = (ev) => {
+  if (busy) return;
+  const rm = ev.target.closest("[data-rm]"), sw = ev.target.closest("[data-sw]");
+  if (rm) state.photos.splice(+rm.dataset.rm, 1);
+  else if (sw) { const p = state.photos[+sw.dataset.sw]; p.side = p.side === "paper" ? "sheet" : "paper"; } // 見分けを間違えたとき
+  else return;
+  setStatus(""); save(); render();
+};
 
 // ---------- 読み取り
 const str = (description) => ({ type: "string", description });
 const obj = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
-const SCHEMA = {
-  paper: obj({ rows: { type: "array", items: obj({
-    no: { type: "integer", description: "左端の No の番号。読めなければ 0" },
-    name: str("Transporter Name の名前。空欄や「0」の行は空文字"),
-    time: str("Start Time（例 13:30）。なければ空文字"),
-    route: str("Route（例 MX5、緑ベスト）。なければ空文字"),
+const SCHEMA = obj({
+  kind: { type: "string", enum: ["paper", "sheet", "other"], description: "写真の種類" },
+  rows: { type: "array", items: obj({
+    no: { type: "integer", description: "paper は左端の No、sheet は左端の灰色の行番号。読めなければ 0" },
+    name: str("paper は Transporter Name、sheet は DP名 の名前。空欄や「0」の行は空文字"),
+    id: str("sheet の DP ID。なければ空文字"),
+    time: str("paper の Start Time（例 13:30）。なければ空文字"),
+    route: str("paper の Route（例 MX5、緑ベスト）。なければ空文字"),
     unsure: { type: "boolean", description: "名前の文字に自信がないとき true" },
-  }) } }),
-  sheet: obj({ rows: { type: "array", items: obj({
-    no: { type: "integer", description: "左端の灰色の行番号。読めなければ 0" },
-    name: str("DP名 の名前。空欄の行は空文字"),
-    id: str("DP ID。なければ空文字"),
-    unsure: { type: "boolean", description: "名前の文字に自信がないとき true" },
-  }) } }),
-};
-const COMMON = `
+  }) },
+});
+const PROMPT = `配達ドライバーの一覧が写った写真です。まず、どちらの表かを kind に入れてください。
+- paper：紙の名簿。No・Transporter Name・Start Time・Route・Dock の列がある表（紙を撮った写真。見出しが切れていることもある）
+- sheet：スプレッドシートの画面。DP ID・DP名・ステータス・サービスタイプ などの列がある表
+- other：どちらでもない。このときは rows を空にしてください
+
+次に、表の各行を読み取ってください。手書きの書き込みは無視してください。
 - 上から順に、1行も飛ばさずに rows に入れてください。名前が空の行も、番号を入れて name を空文字にして出してください。
 - 名前は写っている字のとおりに書き写してください。姓と名の順番や間の空白もそのままにします。よくある名前に直したり、異体字（邊・邉・辺、嶋・島、埜・野、薗・園など）を別の字に置き換えたりしないでください。
 - 端で一部が切れている行も、名前が読めれば入れてください。名前の字に少しでも迷ったら unsure を true にしてください。
 - 見出しの行は入れないでください。写っていない行を想像で足さないでください。`;
-const PROMPT = {
-  paper: "配達ドライバーの紙の名簿を撮った写真です。表の各行を読み取ってください。手書きの書き込みは無視してください。" + COMMON,
-  sheet: "配達ドライバーの一覧が写ったスプレッドシートの画面です。各行の DP ID と DP名 を読み取ってください。" + COMMON,
-};
 
-async function readPhoto(client, side, photo) {
+async function readPhoto(client, photo) {
   let res;
   try {
     res = await client.beta.messages.create({
@@ -127,10 +126,10 @@ async function readPhoto(client, side, photo) {
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA[side] } },
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content: [
         { type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo.base64 } },
-        { type: "text", text: PROMPT[side] },
+        { type: "text", text: PROMPT },
       ] }],
     });
   } catch (e) {
@@ -145,13 +144,14 @@ async function readPhoto(client, side, photo) {
   if (res.stop_reason === "refusal") throw new Error("AIが読み取れませんでした。別の写真で試してください。");
   if (res.stop_reason === "max_tokens") throw new Error("行が多すぎて途中で切れました。写真を分けて試してください。");
   if (res.stop_reason !== "end_turn") throw new Error("AIの回答の形が崩れていました。もう一度押してください。");
-  let rows;
-  try { rows = JSON.parse([...res.content].reverse().find((b) => b.type === "text").text).rows; }
+  let kind, rows;
+  try { ({ kind, rows } = JSON.parse([...res.content].reverse().find((b) => b.type === "text").text)); }
   catch { throw new Error("AIの回答を受け取れませんでした。もう一度押してください。"); }
+  if (!SIDES.includes(kind)) throw new Error("名簿でもスプレッドシートでもない写真があります。×で外してください。");
   // 名前の欄の「0」は人がいない行
   rows = rows.map((r) => ({ ...r, name: /^[0０]?$/.test(r.name.trim()) ? "" : r.name.trim() }));
   if (!rows.some((r) => r.name)) throw new Error("名前が見つかりませんでした。表がはっきり写った写真で試してください。");
-  return rows;
+  return { side: kind, rows };
 }
 
 $("go").onclick = async () => {
@@ -162,20 +162,20 @@ $("go").onclick = async () => {
     $("settings").open = true; $("settings").scrollIntoView({ behavior: "smooth" });
     return;
   }
-  const jobs = SIDES.flatMap((side) => state.photos[side].filter((p) => !p.rows).map((photo) => ({ side, photo })));
+  const jobs = state.photos.filter((p) => !p.rows);
   busy = true;
   let done = 0;
   const progress = () => setStatus(`読み取り中… ${done} / ${jobs.length} 枚（1分ほどかかることがあります）`);
   progress(); render();
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
-  await Promise.all(jobs.map(async ({ side, photo }) => {
+  await Promise.all(jobs.map(async (photo) => {
     photo.error = "";
-    try { photo.rows = await readPhoto(client, side, photo); photo.base64 = ""; }
+    try { Object.assign(photo, await readPhoto(client, photo)); photo.base64 = ""; }
     catch (e) { photo.error = e.message || "読み取りに失敗しました。"; }
     done++; progress(); render();
   }));
   busy = false;
-  const errs = [...new Set(jobs.map((j) => j.photo.error).filter(Boolean))];
+  const errs = [...new Set(jobs.map((j) => j.error).filter(Boolean))];
   setStatus(errs.length ? `読み取れなかった写真があるので、まだくらべていません。${errs.join(" ")}` : "", errs.length > 0);
   save(); render();
   if (ready()) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -183,14 +183,15 @@ $("go").onclick = async () => {
 
 // ---------- 表示
 function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !t; $("status").classList.toggle("err", !!err); }
-const all = (side) => state.photos[side].flatMap((p) => p.rows || []);
-const ready = () => SIDES.every((s) => state.photos[s].length && state.photos[s].every((p) => p.rows));
+const all = (side) => of(side).flatMap((p) => p.rows);
+const allRead = () => state.photos.length > 0 && state.photos.every((p) => p.rows);
+const ready = () => allRead() && SIDES.every((s) => of(s).length);
 const paperMeta = (r) => [r.no ? "No." + r.no : "", r.time, r.route].filter(Boolean).join("　");
 const sheetMeta = (r) => [r.id, r.no ? r.no + "行目" : ""].filter(Boolean).join("　");
 
 function warnings(r) {
   const w = [];
-  state.photos.paper.forEach((p, i) => {
+  of("paper").forEach((p, i) => {
     const g = gaps(p.rows.map((x) => x.no));
     if (g.length) w.push(`紙の名簿 ${i + 1}枚目：No.${g.join("、")} の行が読めていません`);
   });
@@ -246,39 +247,44 @@ $("result").onclick = (ev) => {
 function renderLists() {
   $("lists").hidden = !ready() || busy;
   if ($("lists").hidden) { $("list-body").innerHTML = ""; return; }
-  $("list-body").innerHTML = SIDES.map((side) => state.photos[side].map((p, i) =>
+  $("list-body").innerHTML = SIDES.map((side) => of(side).map((p, i) =>
     `<h3>${LABEL[side]} ${i + 1}枚目（${p.rows.filter((r) => r.name).length}人）</h3>` + p.rows.map((r, j) => (r.name || r.edited)
       ? `<label class="ed${r.unsure ? " uns" : ""}"><span>${r.no || "-"}</span><input value="${esc(r.name)}" data-at="${side},${i},${j}" autocomplete="off"></label>` : "").join("")).join("")).join("");
 }
 $("list-body").onchange = (ev) => {
   const [side, i, j] = ev.target.dataset.at.split(",");
-  const r = state.photos[side][i].rows[j];
+  const r = of(side)[i].rows[j];
   r.name = ev.target.value.trim(); r.unsure = false; r.edited = true;
   ev.target.closest(".ed").classList.remove("uns");
   save(); renderCounts(); renderResult(); // 入力中の一覧は作り直さない
 };
 function renderCounts() {
-  for (const side of SIDES) {
-    const ps = state.photos[side];
-    $(side + "-n").textContent = ps.length ? ps.length + "枚" : "";
-    $(side + "-thumbs").innerHTML = ps.map((p, i) => `<div class="thumb"><img src="${esc(p.thumb)}" alt="${LABEL[side]} ${i + 1}枚目"><button class="rm" data-rm="${i}" aria-label="${LABEL[side]} ${i + 1}枚目を外す"${busy ? " disabled" : ""}><i>×</i></button><small class="${p.error ? "err" : ""}">${
-      p.rows ? p.rows.filter((r) => r.name).length + "人" : p.error ? "失敗" : busy ? "読取中…" : "未読取"}</small></div>`).join("");
-    $(side + "-add").textContent = ps.length ? "写真を足す" : "写真を選ぶ・撮る";
-    $(side + "-add").disabled = busy;
-  }
+  $("n").textContent = state.photos.length ? state.photos.length + "枚" : "";
+  $("thumbs").innerHTML = state.photos.map((p, i) => {
+    const label = p.rows
+      ? `<button class="kind ${p.side}" data-sw="${i}" aria-label="${i + 1}枚目は${LABEL[p.side]}。押すと入れ替え"${busy ? " disabled" : ""}>${p.side === "paper" ? "紙" : "シート"} ⇄</button><small>${p.rows.filter((r) => r.name).length}人</small>`
+      : `<small class="${p.error ? "err" : ""}">${p.error ? "失敗" : busy ? "読取中…" : "未読取"}</small>`;
+    return `<div class="thumb"><img src="${esc(p.thumb)}" alt="写真 ${i + 1}枚目"><button class="rm" data-rm="${i}" aria-label="写真 ${i + 1}枚目を外す"${busy ? " disabled" : ""}><i>×</i></button>${label}</div>`;
+  }).join("");
+  $("kind-hint").hidden = !of("paper").length && !of("sheet").length;
+  $("add").textContent = state.photos.length ? "写真を足す" : "写真を選ぶ・撮る";
+  $("add").disabled = busy;
 }
 function render() {
   renderCounts();
-  const both = SIDES.every((s) => state.photos[s].length);
-  $("go").disabled = busy || !both;
-  $("go").hidden = !busy && ready();
-  $("go").textContent = busy ? "読み取り中…" : both || !SIDES.some((s) => state.photos[s].length) ? "読み取ってくらべる" : state.photos.paper.length ? "スプレッドシートの写真も入れてください" : "紙の名簿の写真も入れてください";
-  $("reset").hidden = busy || !SIDES.some((s) => state.photos[s].length);
+  $("go").disabled = busy || !state.photos.length;
+  $("go").hidden = !busy && allRead();
+  $("go").textContent = busy ? "読み取り中…" : "読み取ってくらべる";
+  $("reset").hidden = busy || !state.photos.length;
+  // 全部読めたのに片方しかないとき
+  const lack = !busy && allRead() && SIDES.find((s) => !of(s).length);
+  $("lack").hidden = !lack;
+  $("lack").textContent = lack ? `${LABEL[lack]}の写真がまだありません。「写真を足す」から入れてください。` : "";
   renderResult(); renderLists();
 }
 $("reset").onclick = () => {
   if (!confirm("写真と結果を消して、最初からにしますか？")) return;
-  state = { photos: { paper: [], sheet: [] }, decided: {} };
+  state = empty();
   try { sessionStorage.removeItem(SAVE_KEY); } catch {}
   setStatus(""); render(); scrollTo(0, 0);
 };
