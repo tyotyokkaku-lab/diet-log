@@ -15,29 +15,23 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="名簿チェック">
-  <link rel="stylesheet" href="style.css?v=2026-12-24e">
+  <link rel="stylesheet" href="style.css?v=2026-12-24f">
 </head>
 <body>
 <header><div class="wrap"><h1>名簿チェック</h1><button class="link" id="reset">最初から</button></div></header>
 <main class="wrap">
-  <section class="side paper" aria-labelledby="h-paper">
-    <div class="side-h"><h2 id="h-paper">紙の名簿</h2><span class="n" id="paper-n"></span></div>
-    <p class="hint">何枚でも入れられます。表の「No」の列も写してください。</p>
-    <div class="thumbs" id="paper-thumbs"></div>
-    <button class="btn" id="paper-add">写真を選ぶ・撮る</button>
-    <input type="file" id="paper-file" accept="image/*" multiple hidden>
+  <section class="side" aria-labelledby="h-photos">
+    <div class="side-h"><h2 id="h-photos">写真</h2><span class="n" id="n"></span></div>
+    <p class="hint">紙の名簿とスプレッドシートの写真を、まとめて選んでください。どちらの写真かは自動で見分けます。左端の番号の列も写してください。</p>
+    <div class="thumbs" id="thumbs"></div>
+    <p class="hint" id="kind-hint" hidden>「紙」「シート」が違っていたら、押すと入れ替わります。</p>
+    <button class="btn" id="add">写真を選ぶ・撮る</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
   </section>
-  <section class="side sheet" aria-labelledby="h-sheet">
-    <div class="side-h"><h2 id="h-sheet">スプレッドシート</h2><span class="n" id="sheet-n"></span></div>
-    <p class="hint">Roster の画面のスクショ。全員分が写るように、足りなければ何枚かに分けてください。</p>
-    <div class="thumbs" id="sheet-thumbs"></div>
-    <button class="btn" id="sheet-add">写真を選ぶ・撮る</button>
-    <input type="file" id="sheet-file" accept="image/*" multiple hidden>
-  </section>
-
   <button class="btn primary" id="go" disabled>読み取ってくらべる</button>
   <p id="status" class="status" role="status" hidden></p>
 
+  <p id="lack" class="status err" role="status" hidden></p>
   <div id="result" aria-live="polite"></div>
 
   <details id="lists" hidden>
@@ -67,6 +61,6 @@
     <button class="btn" id="forceUpdate">最新バージョンに更新</button>
   </details>
 </main>
-<script type="module" src="app.js?v=2026-12-24e"></script>
+<script type="module" src="app.js?v=2026-12-24f"></script>
 </body>
 </html>
