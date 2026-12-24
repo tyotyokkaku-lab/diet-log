@@ -43,6 +43,7 @@ main{padding-top:16px;padding-bottom:calc(40px + env(safe-area-inset-bottom));di
 #result:empty{display:none}
 .group{border-radius:12px;padding:14px;background:var(--card);border:1px solid var(--line)}
 .group h2{display:flex;justify-content:space-between;align-items:baseline}
+.group h2 .copy{margin-left:10px;padding:4px 16px;font-size:15px}
 .group h2 b{font-size:24px;line-height:1.2}
 .group h2 b small{font-size:14px}
 .group.add{background:var(--add-bg);border-color:transparent}.group.add h2{color:var(--add)}

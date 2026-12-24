@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-24a";
+import { compare, gaps, pairKey } from "./match.js?v=2026-12-24b";
 
-const APP_VERSION = "2026-12-24a";
+const APP_VERSION = "2026-12-24b";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -190,7 +190,7 @@ function renderResult() {
   if (busy || !ready()) { last = null; $("result").innerHTML = ""; return; }
   const r = last = compare(all("paper"), all("sheet"), state.decided);
   const w = warnings(r);
-  const group = (cls, title, sub, list, meta) => `<section class="group ${cls}"><h2>${title}<b>${list.length}<small>人</small></b></h2><p class="hint">${sub}</p>${
+  const group = (cls, title, sub, list, meta) => `<section class="group ${cls}"><h2><span>${title}${cls === "can" && list.length ? `<button class="btn copy" id="copyCan" aria-label="キャンセルDP全員の名前をコピー">コピー</button>` : ""}</span><b>${list.length}<small>人</small></b></h2><p class="hint">${sub}</p>${
     list.length ? `<ul>${list.map((x) => `<li><div class="name" data-copy>${esc(x.name)}</div><div class="meta" data-copy>${esc(meta(x))}</div></li>`).join("")}</ul>` : ""}</section>`;
   $("result").innerHTML =
     (r.check.length ? `<section class="group chk"><h2>要確認<b>${r.check.length}<small>組</small></b></h2><p class="hint">名前が少しだけ違います。同じ人か選んでください。</p><ul>${r.check.map((c, i) =>
@@ -202,7 +202,13 @@ function renderResult() {
     `<p class="sum">紙 ${r.paperCount}人・スプレッドシート ${r.sheetCount}人・両方にいる ${r.same}人</p>
      <button class="btn" id="copy">結果をコピー</button>`;
 }
-$("result").onclick = async (ev) => {
+async function copyText(btn, text) {
+  const label = btn.dataset.label ||= btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "コピーしました"; }
+  catch { btn.textContent = "コピーできませんでした"; }
+  setTimeout(() => { btn.textContent = label; }, 1800);
+}
+$("result").onclick = (ev) => {
   const d = ev.target.closest("[data-dec]");
   if (d) {
     const c = last.check[+d.dataset.i];
@@ -210,13 +216,12 @@ $("result").onclick = async (ev) => {
     save(); render();
     return;
   }
+  if (ev.target.id === "copyCan") copyText(ev.target, last.canceled.map((x) => x.name).join("\n")); // 名前だけを1行ずつ
   if (ev.target.id === "copy") {
     const part = (t, l) => `【${t}】${l.length}人\n${l.map((x) => x.name).join("\n") || "なし"}`;
     const text = [part("追加DP", last.added), part("キャンセルDP", last.canceled),
       last.check.length ? `【要確認】${last.check.length}組\n${last.check.map((c) => `紙：${c.p.name} ／ シート：${c.s.name}`).join("\n")}` : ""].filter(Boolean).join("\n\n");
-    try { await navigator.clipboard.writeText(text); ev.target.textContent = "コピーしました"; }
-    catch { ev.target.textContent = "コピーできませんでした"; }
-    setTimeout(() => { if ($("copy")) $("copy").textContent = "結果をコピー"; }, 1800);
+    copyText(ev.target, text);
   }
 };
 
