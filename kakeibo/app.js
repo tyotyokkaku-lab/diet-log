@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-24a';
+  const APP_VERSION = '2026-12-24b';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1588,11 +1588,7 @@
   function planCalc() {
     const td = today();
     const { m, rows, mine, left } = planRowsFor(planYm(), true);
-    // 家計簿で「未」にしてある支出（予算にない項目のもの）も、これから出るお金に入れる
-    const names = new Set(rows.map((r) => r.name));
-    mine.filter((e) => e.pend && e.kind === 'out' && e.wallet !== 'card' && e.amount && !names.has(e.item)).forEach((e) => {
-      rows.push({ key: 'e' + e.id, when: `${+e.date.slice(8)}`, name: e.item, wallet: e.wallet, rem: e.amount, pendEntry: true });
-    });
+    // 家計簿で入れた「未」の支出は予算に足さない（予算は自分で足す）
     const inc = [
       ...mine.filter((e) => e.pend && e.kind === 'in').map((e) => ({ key: 'e' + e.id, name: e.item, amt: e.amount, pendEntry: true, date: e.date })),
       ...m.inc.map((x) => ({ key: 'n' + x.id, name: x.name, amt: x.amt })),
