@@ -1,6 +1,6 @@
 // シフトと報酬：日ごとのシフト・予定・報酬と、いつ・いくら入るかを1つの表で見る
 (() => {
-  const APP_VERSION = '2026-12-24d';
+  const APP_VERSION = '2026-12-24e';
   const KEY = 'kyuryo.v1';
   const $ = (id) => document.getElementById(id);
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
@@ -167,9 +167,9 @@
   const planColor = (plan, c) => (!plan ? '' : c || (plan.includes('彼女') ? '#f8bfd2' : '#fbcf9d'));
   const chip = (t) => (t.kind === 'off' ? `<span class="sh off">${esc(t.name)}</span>` : `<span class="sh" style="${paintCss(t.color)}">${esc(t.name)}</span>`);
 
-  // タブ（shift / pay）。最後に見ていたほうを覚えておく
+  history.scrollRestoration = 'manual'; // 開き直したら、いつも一番上から
+  // タブ（shift / pay）。開いたときはいつもシフト
   let tab = 'shift';
-  try { if (localStorage.getItem('kyuryo.tab') === 'pay') tab = 'pay'; } catch {}
   function drawTab() {
     for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
     for (const e of document.querySelectorAll('[data-for]')) e.hidden = e.dataset.for !== tab;
@@ -232,7 +232,6 @@
   function setTab(t) {
     if (t === tab) return;
     tab = t;
-    try { localStorage.setItem('kyuryo.tab', tab); } catch {}
     render();
   }
 
@@ -705,8 +704,18 @@ ${live().map((t) => `- ${t.id}：${t.name}${t.in && t.out ? `（${t.in}〜${t.ou
     $('bUpdate').disabled = false;
   };
   render();
-  // 開いたまま日付が変わったときに「今日」を直す
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.activeElement?.dataset?.plan) render(); });
+  // iPhoneは閉じたつもりでも前の画面のまま残っていることがあるので、10分以上離れて戻ったら、開き直したのと同じ今月のシフトにする
+  // （ほかのアプリを少し見て戻っただけなら、そのまま。何かを入力している途中も、そのまま）
+  let leftAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { leftAt = Date.now(); return; }
+    if (document.activeElement?.dataset?.plan) return;
+    if (leftAt && Date.now() - leftAt >= 600000 && !document.querySelector('dialog[open]')) {
+      const d = new Date(); Y = d.getFullYear(); M = d.getMonth(); tab = 'shift';
+      window.scrollTo(0, 0);
+    }
+    render(); // 開いたまま日付が変わったときに「今日」を直す
+  });
   // 開いたまま正午や0時を過ぎたら塗り直す（予定を打っている間は待つ）
   setInterval(() => { if (drawnGray !== grayBefore() && !document.activeElement?.dataset?.plan) render(); }, 20000);
   // 公開中の最新版と違えば、自動で読み込み直す
