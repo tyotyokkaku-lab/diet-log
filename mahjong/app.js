@@ -1,6 +1,6 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
 
-const APP_VERSION = "2026-12-08b";
+const APP_VERSION = "2026-12-24a";
 
 (() => {
 // ---------- tile ids: 0-8 萬子, 9-17 筒子, 18-26 索子, 27-33 字牌(東南西北白發中)
@@ -312,7 +312,7 @@ $("clear").onclick=()=>{hand=[];isSample=false;lastAdded=null;selWait=null;save(
 render();
 
 // ---------- 写真から読み取る（Claude API）
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-opus-5-6";
 const KEY_KEY = "mahjong.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey"]; // 同じサイトの食事ログ・シフトに入れたキーも使う
 function getKey(){ try{ return localStorage.getItem(KEY_KEY) || OTHER_KEYS.map(k=>localStorage.getItem(k)).find(Boolean) || ""; }catch{ return ""; } }
@@ -376,6 +376,9 @@ async function readTiles(base64){
     throw e;
   }
   if(res.stop_reason==="refusal") throw new Error("この写真は読み取れませんでした。牌だけが写るように撮り直してください。");
+  if(res.stop_reason==="max_tokens") throw new Error("AIの回答が途中で切れました。もう一度お試しください。");
+  // Opus 5.6 は、決めた形（JSON）どおりに書けなかったときにこの理由で止まる。そのときの中身は使わない
+  if(res.stop_reason==="schema_enforcement_failed") throw new Error("AIの回答の形が崩れていました。もう一度お試しください。");
   const text=res.content.filter(b=>b.type==="text").map(b=>b.text).join("");
   try{ return JSON.parse(text); }catch{ throw new Error("読み取り結果がうまく受け取れませんでした。もう一度お試しください。"); }
 }

@@ -1,13 +1,25 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected } from "./sync.js?v=2026-12-11b";
+import { syncConfigured, startSync, stopSync, pushDiff, pushField, syncConnected, createSync } from "./sync.js?v=2026-12-23a";
 
 // ---------- 定数 ----------
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-opus-5-6"; // スクショ読み取りに使うAIのモデル
 const STORE_KEY = "shiftcal.v1";
 const KEY_KEY = "shiftcal.apiKey";
 const DIET_KEY_KEY = "dietlog.apiKey"; // 同じサイトの食事ログに入れたキーも使えるように
-const APP_VERSION = "2026-12-11b";
-const PEOPLE = ["him", "her"];
+const APP_VERSION = "2026-12-23a";
+const PEOPLE = ["him", "her"]; // 同期するふたり
+const FRIEND = "fr"; // 友達（このスマホの中だけに保存し、同期には送らない）
+const hasFriend = () => !!state.names.fr;
+// 友達との共有（あなたと友達の2人だけの合言葉）。role: "owner"＝作った側 / "guest"＝友達から届いた合言葉でつないだ側
+const PAIR_KEY = "shiftcal.pair";
+function getPair() { try { return JSON.parse(localStorage.getItem(PAIR_KEY) || "null"); } catch { return null; } }
+function setPair(v) { try { v ? localStorage.setItem(PAIR_KEY, JSON.stringify(v)) : localStorage.removeItem(PAIR_KEY); } catch {} }
+const pairOn = () => !!getPair();
+// 友達から届いた合言葉だけで使っている（ふたりの合言葉はない）＝彼女の欄は出さない
+const guestOnly = () => getPair()?.role === "guest" && !localStorage.getItem("shiftcal.room");
+// 共有中は、相手（友達タブの人）のシフトは相手が入れる（こちらでは見るだけ）
+const readOnlyView = (v) => v === FRIEND && pairOn();
+const isPersonView = (v) => v === "him" || (v === "her" && !guestOnly()) || (v === FRIEND && hasFriend());
 const TYPES = [
   { id: "off", label: "休み" },
   { id: "work", label: "仕事" },
@@ -21,10 +33,10 @@ const WD = ["日", "月", "火", "水", "木", "金", "土"];
 // type "none" は「消した」記録（共有したときに相手側でも消えるように残しておく）
 const defaultState = () => ({
   names: { him: "彼氏", her: "彼女" },
-  shifts: { him: {}, her: {} },
+  shifts: { him: {}, her: {}, fr: {} },
   labelColors: {}, // シフト名 → 色（#rrggbb）。スクショの色や手で選んだ色
   avail: { him: {}, her: {} }, // avail[person][date] = { v: "ok"|"ng"|"", u }  会える○ / 無理✕
-  types: { him: {}, her: {} }, // シフトの種類 types[person][名前] = { start, end, u, del? }
+  types: { him: {}, her: {}, fr: {} }, // シフトの種類 types[person][名前] = { start, end, u, del? }
 });
 function load() {
   try {
@@ -34,10 +46,10 @@ function load() {
     const d = defaultState();
     return {
       names: { ...d.names, ...s.names },
-      shifts: { him: s.shifts?.him || {}, her: s.shifts?.her || {} },
+      shifts: { him: s.shifts?.him || {}, her: s.shifts?.her || {}, fr: s.shifts?.fr || {} },
       avail: { him: s.avail?.him || {}, her: s.avail?.her || {} },
       labelColors: s.labelColors || {},
-      types: { him: s.types?.him || {}, her: s.types?.her || {} },
+      types: { him: s.types?.him || {}, her: s.types?.her || {}, fr: s.types?.fr || {} },
     };
   } catch {
     return defaultState();
@@ -60,7 +72,7 @@ function typesFromShifts(p) {
     state.types[p][label] = { start, end, u: 1, ...(kind === "plan" ? { kind: "plan" } : {}) };
   }
 }
-for (const p of ["him", "her"]) typesFromShifts(p);
+for (const p of ["him", "her", "fr"]) typesFromShifts(p);
 // 一度入れた名前を「シフトの種類」に覚える（kind: 仕事 "work" か 予定 "plan"）
 function ensureType(p, label, start, end, kind = "work") {
   if (!label || OFF_WORD.test(label)) return;
@@ -84,7 +96,7 @@ function save() {
   saveLocal();
   // 自動同期中なら、少しまとめてからサーバーに送る
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => pushDiff(state, PEOPLE), 300);
+  pushTimer = setTimeout(() => { pushDiff(state, PEOPLE); pairPush(); }, 300);
 }
 const SHARED_KEY_KEY = "shiftcal.sharedKey"; // 合言葉の場所で共有されたAPIキー
 function getKey() {
@@ -200,15 +212,57 @@ function monthDays(y, m) {
   return cells;
 }
 
+// ---------- 日本の祝日（インターネットを使わず、法律の決まりから計算する） ----------
+const holidayCache = {};
+function holidaysOf(y) {
+  if (holidayCache[y]) return holidayCache[y];
+  const h = {};
+  const set = (m, d, name) => { h[ymd(y, m, d)] = name; };
+  const nthMonday = (m, n) => { const first = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - first) % 7) + (n - 1) * 7; };
+  set(1, 1, "元日");
+  set(1, nthMonday(1, 2), "成人の日");
+  set(2, 11, "建国記念の日");
+  set(2, 23, "天皇誕生日");
+  set(3, Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)), "春分の日");
+  set(4, 29, "昭和の日");
+  set(5, 3, "憲法記念日");
+  set(5, 4, "みどりの日");
+  set(5, 5, "こどもの日");
+  set(7, nthMonday(7, 3), "海の日");
+  set(8, 11, "山の日");
+  set(9, nthMonday(9, 3), "敬老の日");
+  set(9, Math.floor(23.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)), "秋分の日");
+  set(10, nthMonday(10, 2), "スポーツの日");
+  set(11, 3, "文化の日");
+  set(11, 23, "勤労感謝の日");
+  const add = (date, n) => { const d = parseDate(date); d.setDate(d.getDate() + n); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); };
+  // 国民の休日：前の日と次の日が祝日にはさまれた平日（例：敬老の日と秋分の日の間）
+  for (const date of Object.keys(h)) {
+    const mid = add(date, 1), next = add(date, 2);
+    if (h[next] && !h[mid] && parseDate(mid).getDay() !== 0) h[mid] = "国民の休日";
+  }
+  // 振替休日：祝日が日曜日なら、そのあとの最初の祝日でない日
+  for (const date of Object.keys(h).sort()) {
+    if (parseDate(date).getDay() !== 0 || h[date] === "振替休日") continue;
+    let d = add(date, 1);
+    while (h[d]) d = add(d, 1);
+    h[d] = "振替休日";
+  }
+  return (holidayCache[y] = h);
+}
+const holidayName = (date) => holidaysOf(+date.slice(0, 4))[date] || "";
+// 日付の色：日曜・祝日は赤、土曜は青
+const dayColor = (date) => { const w = parseDate(date).getDay(); return w === 0 || holidayName(date) ? "sun" : w === 6 ? "sat" : ""; };
+
 function calendarHtml(cellFn) {
   const today = todayStr();
   const head = WD.map((w, i) => `<div class="wd ${i === 0 ? "sun" : i === 6 ? "sat" : ""}">${w}</div>`).join("");
   const body = monthDays(cur.y, cur.m).map((date) => {
     if (!date) return `<div class="day blank"></div>`;
-    const dow = parseDate(date).getDay();
     const { cls = "", inner = "" } = cellFn(date);
+    const hol = holidayName(date);
     return `<button type="button" class="day ${cls} ${date === today ? "today" : ""}" data-date="${date}">
-      <span class="dn ${dow === 0 ? "sun" : dow === 6 ? "sat" : ""}">${+date.slice(8)}</span>${inner}</button>`;
+      <span class="dn ${dayColor(date)}">${+date.slice(8)}</span>${inner}</button>`;
   }).join("");
   return `<div class="cal">${head}${body}</div>`;
 }
@@ -226,6 +280,11 @@ function renderTypes(p) {
 }
 function renderPerson(p) {
   renderTypes(p);
+  const ro = readOnlyView(p);
+  $("typesCard").hidden = ro; $("ocrCard").hidden = ro; $("histBtn").hidden = ro;
+  $("personHint").textContent = ro
+    ? `${nm(p)}が自分のスマホで入れたシフトが、ここに自動で反映されます（見るだけ）。`
+    : "日にちをタップすると下にボタンが出ます。押すとその日に入って、次の日へ進みます。";
   $("personTitle").innerHTML = `<i class="dot ${p}"></i>${esc(nm(p))}のシフト`;
   $("ocrWho").textContent = nm(p);
   $("personCal").innerHTML = calendarHtml((date) => {
@@ -280,7 +339,40 @@ function pillMain(e, parts = 1) {
   return `<span class="pill ${e.type} ${showTime ? "time" : ""} ${fit}" style="--pc:${color}">${esc(text)}</span>`;
 }
 
+let usPeople = (() => { try { return localStorage.getItem("shiftcal.usPeople") || "2"; } catch { return "2"; } })();
+function renderUs3(withHer = true) {
+  const today = todayStr();
+  const n = new Date(cur.y, cur.m, 0).getDate();
+  const shift = (p, date) => `<div class="us-shift">${pillHtml(getShift(p, date))}</div>`;
+  const off = (p, date) => getShift(p, date)?.type === "off";
+  let rows = "";
+  for (let d = 1; d <= n; d++) {
+    const date = ymd(cur.y, cur.m, d);
+    const dow = parseDate(date).getDay();
+    const meFr = off("him", date) && off(FRIEND, date);
+    const all = withHer && meFr && off("her", date);
+    const cls = [all ? "all-off" : meFr && "me-fr-off", date === today && "today", date < today && "past", dayColor(date) === "sun" && "sun", dayColor(date) === "sat" && "sat"].filter(Boolean).join(" ");
+    rows += `<div class="us-row three ${withHer ? "" : "two"} ${cls}">
+      <div class="us-date" ${holidayName(date) ? `data-hol="${date}"` : ""}><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
+      ${shift("him", date)}${shift(FRIEND, date)}${withHer ? shift("her", date) : ""}
+    </div>`;
+  }
+  $("usHead").innerHTML = `<div class="us-head three ${withHer ? "" : "two"}"><span></span><span><i class="dot him"></i>${esc(nm("him"))}</span><span><i class="dot fr"></i>${esc(nm(FRIEND))}</span>${withHer ? `<span><i class="dot her"></i>${esc(nm("her"))}</span>` : ""}</div>`;
+  $("usCal").innerHTML = `<div class="us-list">${rows}</div>`;
+}
 function renderUs() {
+  const solo = guestOnly(); // 友達から届いた合言葉だけ：自分と友達の2人を並べる
+  const three = solo || (hasFriend() && usPeople === "3");
+  $("usPeople").hidden = !hasFriend() || solo;
+  $("legendAll3").hidden = solo;
+  document.querySelectorAll("#usPeople button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.people === (three ? "3" : "2")));
+  $("legend2").hidden = three; $("legend3").hidden = !three;
+  $("us3Note").hidden = !three || solo;
+  if (three) {
+    renderUs3(!solo);
+    document.querySelectorAll("#usMode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === usMode));
+    return;
+  }
   const today = todayStr();
   const n = new Date(cur.y, cur.m, 0).getDate();
   const ox = (p, date) => {
@@ -297,9 +389,9 @@ function renderUs() {
     const date = ymd(cur.y, cur.m, d);
     const dow = parseDate(date).getDay();
     const bothOk = getAvail("him", date) === "ok" && getAvail("her", date) === "ok";
-    const cls = [bothOff(date) && "both-off", bothOk && "both-ok", date === today && "today", date < today && "past", dow === 0 && "sun", dow === 6 && "sat"].filter(Boolean).join(" ");
+    const cls = [bothOff(date) && "both-off", bothOk && "both-ok", date === today && "today", date < today && "past", dayColor(date) === "sun" && "sun", dayColor(date) === "sat" && "sat"].filter(Boolean).join(" ");
     rows += `<div class="us-row ${cls}">
-      <div class="us-date"><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
+      <div class="us-date" ${holidayName(date) ? `data-hol="${date}"` : ""}><b>${pad(d)}</b><small>(${WD[dow]})</small></div>
       ${shift("him", date)}${ox("him", date)}
       <div class="us-mid">${bothOk ? `<span class="heart" aria-label="2人とも○">♡</span>` : ""}</div>
       ${shift("her", date)}${ox("her", date)}
@@ -309,6 +401,13 @@ function renderUs() {
   $("usCal").innerHTML = `<div class="us-list">${rows}</div>`;
   document.querySelectorAll("#usMode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === usMode));
 }
+$("usPeople").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-people]");
+  if (!b) return;
+  usPeople = b.dataset.people;
+  try { localStorage.setItem("shiftcal.usPeople", usPeople); } catch {}
+  renderUs();
+});
 $("usMode").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-mode]");
   if (!b) return;
@@ -320,6 +419,7 @@ $("usMode").addEventListener("click", (ev) => {
 function renderNames() {
   document.querySelectorAll(".nm-him").forEach((el) => (el.textContent = nm("him")));
   document.querySelectorAll(".nm-her").forEach((el) => (el.textContent = nm("her")));
+  document.querySelectorAll(".nm-fr").forEach((el) => (el.textContent = state.names.fr || "友達"));
 }
 
 function render() {
@@ -327,19 +427,24 @@ function render() {
   { const t = new Date(); $("todayBtn").hidden = cur.y === t.getFullYear() && cur.m === t.getMonth() + 1; } // 今月以外を見ているときだけ出す
   renderNames();
   document.body.dataset.view = view;
-  $("view-person").hidden = !PEOPLE.includes(view);
+  if (view === FRIEND && !hasFriend()) view = "us";
+  $("view-person").hidden = !isPersonView(view);
   $("view-us").hidden = view !== "us";
   $("view-settings").hidden = view !== "settings";
   document.querySelectorAll(".tabbar button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
-  if (PEOPLE.includes(view)) renderPerson(view);
+  if (isPersonView(view)) renderPerson(view);
+  document.querySelector('.tabbar [data-view="fr"]').hidden = !hasFriend();
+  document.querySelector('.tabbar [data-view="her"]').hidden = guestOnly();
+  document.querySelector('.tabbar [data-view="us"]').textContent = guestOnly() ? "照らし合わせ" : "ふたり";
+  document.querySelector(".tabbar").classList.toggle("five", hasFriend() && !guestOnly());
   if (view === "us") renderUs();
 }
 
 // ---------- 日にちの編集 ----------
 let editing = null; // { date, who }
 function openDay(date, who) {
-  editing = { date, who, fixed: PEOPLE.includes(view) };
-  $("dTitle").textContent = dateLabel(date);
+  editing = { date, who, fixed: isPersonView(view) };
+  $("dTitle").textContent = dateLabel(date) + (holidayName(date) ? `　${holidayName(date)}` : "");
   $("dWho").hidden = editing.fixed;
   $("dWho").innerHTML = PEOPLE.map((p) =>
     `<button type="button" data-who="${p}"><i class="dot ${p}"></i>${esc(nm(p))}<small>${esc(describe(getShift(p, date)))}</small></button>`).join("");
@@ -512,8 +617,15 @@ document.querySelector("main").addEventListener("click", (ev) => {
   }
   const tb = ev.target.closest("[data-tl], #typeAdd");
   if (tb) { openType(tb.dataset.tl || ""); return; }
+  const hd = ev.target.closest("[data-hol]");
+  if (hd) { showToast(`${dateLabel(hd.dataset.hol)}は「${holidayName(hd.dataset.hol)}」です`, null); return; }
   const b = ev.target.closest("[data-date]");
-  if (!b || !PEOPLE.includes(view)) return;
+  if (!b || !isPersonView(view)) return;
+  if (readOnlyView(view)) {
+    const hol = holidayName(b.dataset.date);
+    showToast(hol ? `${dateLabel(b.dataset.date)}は「${hol}」です` : `${nm(view)}のシフトは${nm(view)}が自分で入れます`, null);
+    return;
+  }
   openPicker(b.dataset.date);
 });
 
@@ -555,6 +667,8 @@ function renderPicker() {
   document.body.classList.add("picking");
   $("picker").hidden = false;
   $("pkDate").textContent = dateLabel(date);
+  $("pkHol").textContent = holidayName(date);
+  $("pkHol").hidden = !holidayName(date);
   $("pkNow").textContent = getShift(who, date) ? describe(getShift(who, date)) : "未設定";
   const work = typeList(who, "work"), plan = typeList(who, "plan");
   const main = getShift(who, date);
@@ -766,7 +880,9 @@ async function readShots(who, hint) {
   }
   if (res.stop_reason === "refusal") throw new Error("AIが読み取れませんでした。別の画像で試してください。");
   if (res.stop_reason === "max_tokens") throw new Error("AIの回答が途中で切れました。画像を減らしてもう一度試してください。");
-  const tb = res.content.find((b) => b.type === "text");
+  // Opus 5.6 は、決めた形（JSON）どおりに書けなかったときにこの理由で止まる。そのときの中身は使わない
+  if (res.stop_reason === "schema_enforcement_failed") throw new Error("AIの回答の形が崩れていました。もう一度「読み取る」を押してください。");
+  const tb = [...res.content].reverse().find((b) => b.type === "text"); // 最後の text に答えが入る
   if (!tb) throw new Error("AIの回答を読み取れませんでした。");
   const data = JSON.parse(tb.text);
   const okTime = (t) => (/^\d{1,2}:\d{2}$/.test(t) ? t.padStart(5, "0") : "");
@@ -879,7 +995,7 @@ function openType(label) {
   updateTypeColorField();
   $("tDelete").hidden = !label;
   // 追加のときは、相手の種類のうち自分にまだないものを並べて、押すだけでコピーできるようにする
-  const other = PEOPLE.find((p) => p !== who);
+  const other = who === "her" ? "him" : "him" === who ? "her" : "him";
   const copyable = label ? [] : typeList(other).filter((t) => !state.types[who][t.label] || state.types[who][t.label].del);
   $("tCopyBox").hidden = !copyable.length;
   $("tCopyTitle").textContent = `${nm(other)}の種類から押して追加`;
@@ -891,7 +1007,7 @@ $("tCopy").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-copy-l]");
   if (!b || !typeEditing) return;
   const { who } = typeEditing;
-  const other = PEOPLE.find((p) => p !== who);
+  const other = who === "her" ? "him" : "him" === who ? "her" : "him";
   const t = state.types[other][b.dataset.copyL];
   if (!t) return;
   state.types[who][b.dataset.copyL] = { start: t.start || "", end: t.end || "", u: Date.now(), ...(typeKind(t) === "plan" ? { kind: "plan" } : {}) };
@@ -985,7 +1101,7 @@ function openColor(label) {
     `<button type="button" class="swatch" data-c="${c}" style="--sw:${c}" aria-pressed="${c.toLowerCase() === curC.toLowerCase()}" aria-label="${c}"></button>`).join("");
   $("cOther").value = isHex(curC) ? curC : "#888888";
   $("cPreview").innerHTML = typeBtnHtml({ label, ...(state.types[view]?.[label] || {}) });
-  $("cEdit").hidden = !PEOPLE.includes(view) || !state.types[view]?.[label];
+  $("cEdit").hidden = !isPersonView(view) || !state.types[view]?.[label];
   $("colorDialog").returnValue = "";
   $("colorDialog").showModal();
 }
@@ -1054,6 +1170,13 @@ for (const p of PEOPLE) {
     save(); renderNames();
   });
 }
+$("nameFr").value = state.names.fr || "";
+$("nameFr").addEventListener("change", () => {
+  state.names.fr = $("nameFr").value.trim().slice(0, 20);
+  $("nameFr").value = state.names.fr;
+  saveLocal(); // 友達は相手（彼女）との同期には送らない
+  renderNames(); render(); renderPair(); pairPush();
+});
 let keyShared = false; // 合言葉の場所にAPIキーが共有されているか
 $("shareKey").addEventListener("change", () => {
   const on = $("shareKey").checked;
@@ -1117,6 +1240,145 @@ $("checkKey").addEventListener("click", async () => {
   } finally {
     btn.disabled = false; btn.textContent = "キーが使えるか確認する";
   }
+});
+
+// ---------- 友達との共有（あなたと友達の2人だけの合言葉） ----------
+const pairSync = createSync();
+let pairStatus = { text: "", ok: false };
+// ローカルの人 → 合言葉の場所の人。作った側（owner）は自分＝him・友達＝fr。友達側（guest）は逆
+const pairMap = () => (getPair()?.role === "guest" ? { him: FRIEND, [FRIEND]: "him" } : { him: "him", [FRIEND]: FRIEND });
+// 友達に送る「あなたの分」：仕事のシフトと休みだけ。
+// 予定（type plan）・2つ目の予定・メモは送らない（相手〈彼女〉の名前や、彼女との予定が入っていることがあるため）
+function forFriend(e) {
+  if (!e) return e;
+  if (e.type === "plan" || e.type === "none") return { type: "none", label: "", start: "", end: "", note: "", u: e.u || 0 };
+  if (e.type === "off") return { type: "off", label: "", start: "", end: "", note: "", u: e.u || 0 };
+  return { type: "work", label: e.label || "", start: e.start || "", end: e.end || "", note: "", u: e.u || 0 };
+}
+// 友達との合言葉の場所に送る。送るのは「あなたと友達の2人分」だけ。彼女（her）の分はここでは一切扱わない
+// 中身が同じかを、項目の並び順に関係なく比べる（Firebaseから戻る内容は並び順が変わるため）
+const sameJSON = (a, b) => {
+  const norm = (v) => v && typeof v === "object" ? Object.keys(v).sort().reduce((o, k) => (v[k] === undefined ? o : ((o[k] = norm(v[k])), o)), Array.isArray(v) ? [] : {}) : v;
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+};
+function pairPush() {
+  const pr = getPair();
+  if (!pr || !pairSync.connected()) return;
+  const remote = pairSync.remote();
+  const map = pairMap(); // ローカル → 合言葉の場所（彼女の her は含まない）
+  const patch = {};
+  const put = (path, v) => { let o = patch; for (const k of path.slice(0, -1)) o = o[k] ||= {}; o[path[path.length - 1]] = v; };
+  const used = new Set();
+  for (const [p, rp] of Object.entries(map)) {
+    if (p !== "him" && p !== FRIEND) continue; // 念のため：自分と友達以外は送らない
+    const mine = p === "him"; // このスマホの持ち主の分
+    const filter = mine && pr.role === "owner"; // 作った側（彼女とも使っている人）の分は、仕事と休みだけにする
+    for (const [date, e0] of Object.entries(state.shifts[p] || {})) {
+      const e = filter ? forFriend(e0) : e0;
+      if (e.label) used.add(e.label);
+      if (e.extra?.label) used.add(e.extra.label);
+      const r = remote.shifts?.[rp]?.[date];
+      if (mine) {
+        // 自分の分は自分だけが書く：中身が違えば送る
+        if (!r || !sameJSON(r, e)) put(["shifts", rp, date], e);
+      } else if (!r) {
+        put(["shifts", rp, date], e); // 友達の分は、まだ向こうにないものだけ（最初に手で入れていた分）
+      }
+    }
+    for (const [label, t] of Object.entries(state.types[p] || {})) {
+      if (filter && typeKind(t) === "plan") continue; // 予定の種類（旅行・結花ちゃんなど）は送らない
+      used.add(label);
+      const r = remote.types?.[rp]?.[label];
+      if (mine ? (!r || !sameJSON(r, t)) : !r) put(["types", rp, label], t);
+    }
+    if (state.names[p] && !(p === "him" && state.names.him === "彼氏") && remote.names?.[rp] !== state.names[p]) put(["names", rp], state.names[p]);
+  }
+  for (const [label, c] of Object.entries(state.labelColors || {})) {
+    if (used.has(label) && remote.labelColors?.[label] !== c) put(["labelColors", label], c);
+  }
+  pairSync.pushPatch(patch);
+}
+function pairApply(data) {
+  const map = pairMap();
+  for (const [p, rp] of Object.entries(map)) {
+    for (const [date, e] of Object.entries(data.shifts?.[rp] || {})) {
+      if (!e || typeof e !== "object") continue;
+      const mine = state.shifts[p][date];
+      if (!mine || (e.u || 0) > (mine.u || 0)) {
+        state.shifts[p][date] = {
+          type: TYPES.some((t) => t.id === e.type) ? e.type : "none",
+          label: String(e.label || ""), start: String(e.start || ""), end: String(e.end || ""), note: String(e.note || ""), u: e.u || 0,
+          ...(cleanExtra(e.extra) ? { extra: cleanExtra(e.extra) } : {}),
+        };
+      }
+    }
+    for (const [label, t] of Object.entries(data.types?.[rp] || {})) {
+      if (!t || typeof t !== "object") continue;
+      const mine = state.types[p][label];
+      if (!mine || (t.u || 0) > (mine.u || 0)) state.types[p][label] = { start: String(t.start || ""), end: String(t.end || ""), u: t.u || 0, ...(t.kind === "plan" ? { kind: "plan" } : {}), ...(t.del ? { del: true } : {}) };
+    }
+  }
+  // 名前は相手（友達タブの人）の分だけもらう
+  const otherName = data.names?.[map[FRIEND]];
+  if (otherName) { state.names[FRIEND] = String(otherName).slice(0, 20); $("nameFr").value = state.names[FRIEND]; }
+  for (const [label, c] of Object.entries(data.labelColors || {})) {
+    if (/^#[0-9a-f]{6}$/i.test(c) && !isHex(state.labelColors[label])) state.labelColors[label] = c;
+  }
+  typesFromShifts(FRIEND);
+  saveLocal();
+  pairPush(); // こちらにしかない・こちらの方が新しいものを送る
+  renderNames();
+  if (!$("dayDialog").open) render();
+}
+function connectPair() {
+  const pr = getPair();
+  if (!syncConfigured || !pr) { pairSync.stop(); renderPair(); return; }
+  pairSync.start(pr.code, { onRemote: pairApply, onStatus: (text, ok) => { pairStatus = { text, ok }; renderPair(); } });
+}
+function renderPair() {
+  const pr = getPair();
+  $("pairOff").hidden = !syncConfigured || !!pr;
+  $("pairOn").hidden = !pr;
+  $("pairCreate").hidden = !hasFriend();
+  if (pr) {
+    $("pairRoom").textContent = pr.code;
+    $("pairState").textContent = (pairStatus.ok ? "● " : "○ ") + (pairStatus.text || "接続中…") + `（${nm(FRIEND)}と共有）`;
+    $("pairState").className = "sync-state " + (pairStatus.ok ? "ok" : "");
+    $("pairInvite").hidden = pr.role !== "owner";
+  }
+}
+$("pairCreate").addEventListener("click", () => {
+  if (!hasFriend()) { alert("先に友達の名前を入れてください"); return; }
+  setPair({ code: newRoom(), role: "owner" });
+  connectPair(); renderPair(); render();
+  $("pairInvite").click();
+});
+$("pairJoin").addEventListener("click", () => {
+  const code = normRoom($("pairCode").value);
+  const me = $("pairMyName").value.trim().slice(0, 20);
+  if (!me) { alert("あなたの名前を入れてください"); return; }
+  if (code.length < 20) { alert("合言葉が短いようです。届いた合言葉をそのまま貼り付けてください。"); return; }
+  state.names.him = me;
+  $("nameHim").value = me;
+  if (!state.names[FRIEND]) state.names[FRIEND] = "友達"; // 相手の名前はつながると届く
+  saveLocal();
+  setPair({ code, role: "guest" });
+  $("pairCode").value = "";
+  connectPair(); renderPair(); renderNames();
+  view = "us"; render(); window.scrollTo(0, 0);
+});
+$("pairInvite").addEventListener("click", async () => {
+  const pr = getPair();
+  const url = `${location.origin}${location.pathname}`;
+  const text = `${nm("him")}とシフトを照らし合わせるアプリだよ。\n① Safariで開いて「ホーム画面に追加」：\n${url}\n② アプリの「設定」→「友達」の「友達から合言葉が届いた方」に、自分の名前とこの合言葉を入れて「つなぐ」：\n${pr.code}`;
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e) { if (e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); alert("友達に送る文をコピーしました。LINEなどに貼り付けて送ってください。"); }
+  catch { prompt("この文をコピーして友達に送ってください", text); }
+});
+$("pairStop").addEventListener("click", () => {
+  if (!confirm(`${nm(FRIEND)}との共有をやめますか？（このスマホのシフトは残ります）`)) return;
+  setPair(null); pairSync.stop(); pairStatus = { text: "", ok: false };
+  renderPair(); render();
 });
 
 // ---------- 自動同期（Firebase） ----------
@@ -1186,7 +1448,7 @@ function renderSync() {
   $("syncOff").hidden = !syncConfigured || !!room;
   $("syncOn").hidden = !on;
   $("usSyncLine").hidden = !on;
-  $("syncHint").hidden = !syncConfigured || !!room; // つながっていないときは、ふたりタブの上で知らせる
+  $("syncHint").hidden = !syncConfigured || !!room || guestOnly(); // つながっていないときは、ふたりタブの上で知らせる
   if (on) {
     $("syncRoom").textContent = room;
     $("syncState").textContent = syncStatus.text;
@@ -1237,6 +1499,8 @@ renderKeyStatus();
 render();
 renderSync();
 connectSync();
+renderPair();
+connectPair();
 
 // iPhoneが空き容量を作るためにアプリのデータを消さないよう、保存を続けてほしいとお願いする
 try { navigator.storage?.persist?.(); } catch {}

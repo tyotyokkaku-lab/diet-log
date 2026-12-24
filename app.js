@@ -9,9 +9,9 @@ const MEALS = [
 ];
 const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]));
 const SOURCE_LABEL = { dict: "マイ辞書", ai: "AI推定", photo: "写真推定", manual: "手入力", import: "取込" };
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-sonnet-5-6";
 const STORE_KEY = "dietlog.v1";
-const APP_VERSION = "2026-12-05b";
+const APP_VERSION = "2026-12-22d";
 
 // ---------- 保存データ ----------
 const defaultState = () => ({
@@ -324,9 +324,12 @@ async function estimateWithAI(text, photos = null) {
   }
   if (res.stop_reason === "refusal") throw new Error("AIが回答できませんでした。言い方を変えるか、手入力してください。");
   if (res.stop_reason === "max_tokens") throw new Error("AIの回答が途中で切れました。もう一度試してください。");
+  // 回答が指定の形（JSON）に収まらずに終わったとき。もう一度送ると成功することが多い
+  if (res.stop_reason === "schema_enforcement_failed") throw new Error("AIの回答をうまく受け取れませんでした。もう一度試してください。");
   const textBlock = res.content.find((b) => b.type === "text");
   if (!textBlock) throw new Error("AIの回答を読み取れませんでした。");
-  const data = JSON.parse(textBlock.text);
+  let data;
+  try { data = JSON.parse(textBlock.text); } catch { throw new Error("AIの回答を読み取れませんでした。もう一度試してください。"); }
   if (!Array.isArray(data.items) || !data.items.length) throw new Error("該当する料理が見つかりませんでした。");
   const conf = { high: "公式値ベース", medium: "一般的な推定", low: "かなり大まかな推定" }[data.confidence] || "";
   return {
@@ -790,6 +793,7 @@ function renderDict() {
     byName.get(d.name).keys.push(k);
   }
   const rows = [...byName.values()].sort((a, b) => (b.count || 0) - (a.count || 0));
+  $("dictCount").textContent = `${new Set(Object.values(state.dict).map((d) => d.name)).size}件`;
   $("dictTable").innerHTML = rows.length ? rows.map((d) => `<div class="dict-row">
       <span class="nm">${esc(d.name)}<small>${r0(d.kcal)} kcal・P ${r1(d.p)} / F ${r1(d.f)} / C ${r1(d.c)}・${SOURCE_LABEL[d.source] || ""}</small></span>
       <button data-keys="${esc(d.keys.join("\n"))}">削除</button></div>`).join("")

@@ -1,0 +1,1084 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script nonce="__NONCE__">["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+<style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+<script nonce="__NONCE__">(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+<style>html,body{overscroll-behavior:none}</style><script nonce="__NONCE__">(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="取引先フォト">
+<link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-180.png">
+<link rel="manifest" href="__BASE__/manifest.webmanifest">
+<title>取引先フォト</title>
+<style>
+:root{--bg:#f3f1ec;--ink:#22303f;--sub:#6f7780;--card:#fff;--line:#ddd8cf;--navy:#2f4a6b;--brown:#b56b2e;--brownbg:#fbefe3;--red:#b23a3a;--green:#e8efe6}
+*{box-sizing:border-box;min-width:0}
+html,body,button,input,select,textarea,label,a{touch-action:manipulation}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+.wrap{max-width:720px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(110px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.top{display:flex;align-items:center;gap:10px;min-height:52px}
+.top h1{font-size:26px;font-weight:800;margin:0;flex:1;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:999px;min-width:44px;height:44px;padding:0 14px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none}
+.back{border:0;background:none;font-size:30px;line-height:1;padding:0 6px 4px 0;height:44px;color:var(--navy);flex:none}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:10px 18px}
+.search{width:100%;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:11px 14px;margin:12px 0 4px}
+.list{display:grid;gap:10px;margin-top:12px}
+.cl{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px 16px;text-align:left;width:100%}
+.cl .nm{flex:1;font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl .ct{color:var(--sub);font-size:14px;white-space:nowrap}
+.cl .ar{color:var(--sub);font-size:20px}
+.add{width:100%;border:2px dashed var(--line);background:none;border-radius:16px;padding:14px;color:var(--navy);font-weight:700;margin-top:12px}
+.empty{color:var(--sub);text-align:center;padding:40px 10px}
+.day{font-weight:700;color:var(--sub);font-size:14px;margin:18px 2px 8px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+@media (min-width:600px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.th{position:relative;aspect-ratio:1;border:0;padding:0;background:#e4e0d8;border-radius:8px;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .mm{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:0 5px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(243,241,236,.96);border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;gap:10px;justify-content:center}
+.big{flex:1;max-width:520px;border:2px solid var(--brown);background:var(--brownbg);color:var(--brown);border-radius:999px;padding:13px;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px}
+.big.navy{border-color:var(--navy);background:var(--navy);color:#fff}
+.big:disabled{opacity:.5}
+.prog{text-align:center;color:var(--brown);font-weight:700;margin:10px 0 0}
+/* lock */
+.lock{max-width:420px;margin:0 auto;padding:calc(60px + env(safe-area-inset-top,0px)) 20px 40px}
+.lock h1{font-size:28px;margin:0 0 6px}
+.lock p{color:var(--sub);margin:0 0 18px}
+.fld{display:block;margin:0 0 12px}
+.fld span{display:block;font-size:14px;color:var(--sub);margin-bottom:4px}
+.fld input,.sheet input,.sheet textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--sub);margin:4px 0 16px}
+.chk input{width:20px;height:20px;margin:2px 0 0;flex:none}
+.err{color:var(--red);font-weight:700;margin:10px 0 0;min-height:1.5em}
+.warn{background:var(--brownbg);border-radius:12px;padding:10px 12px;font-size:14px;color:#7a4a20;margin:0 0 14px}
+/* sheets */
+.ov{position:fixed;inset:0;background:rgba(20,25,30,.45);display:flex;align-items:flex-end;justify-content:center;z-index:35}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow-y:auto}
+.sheet h2{margin:0 0 12px;font-size:20px}
+.sheet .row{display:flex;gap:10px;margin-top:14px}
+.sheet .row button{flex:1;border-radius:999px;padding:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.sheet .row .ok{background:var(--navy);color:#fff;border-color:var(--navy)}
+.sheet .row .del{color:var(--red)}
+.sheet .note{font-size:14px;color:var(--sub);margin:8px 0 0}
+.menu{display:grid;gap:8px}
+.menu button{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;text-align:left;font-weight:700}
+.menu .del{color:var(--red)}
+.swg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}.swg .pt{width:100%}
+/* viewer */
+.vw{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column;color:#fff}
+.vw .vt{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
+.vw .vt .x{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:999px;width:44px;height:44px;font-size:20px}
+.vw .vt .dt{flex:1;text-align:center;font-weight:700}
+.vw .vi{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.vw .vi img{max-width:100%;max-height:100%;object-fit:contain}
+.vw .vi .ld{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#ddd;font-size:13px;border-radius:999px;padding:4px 12px;white-space:nowrap}
+.vw .vb{padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:10px;background:#111}
+.vw .vb input{width:100%;border:1px solid #444;background:#222;color:#fff;border-radius:12px;padding:11px 14px}
+.vw .vb .r{display:flex;gap:10px}
+.vw .vb .r button{flex:1;border:1px solid #444;background:#222;color:#fff;border-radius:999px;padding:11px;font-weight:700}
+.vw .vb .r .del{color:#ff8a8a}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:4px 0 6px}
+.tabs button{flex:1;border:0;background:none;padding:10px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent}
+.tabs button.on{color:var(--navy);border-bottom-color:var(--navy)}
+.sep{text-align:center;margin:18px 0 8px}.sep span{background:#e6e2da;color:var(--sub);font-size:13px;font-weight:700;border-radius:999px;padding:3px 12px}
+.it{display:flex;flex-direction:column;align-items:flex-end;margin:0 0 10px}
+.bub{max-width:82%;background:var(--green);border:0;border-radius:18px 18px 4px 18px;padding:10px 14px;text-align:left;white-space:pre-wrap;word-break:break-word;line-height:1.5;font-size:16px}
+.pb{width:62%;max-width:300px;border:0;padding:5px;background:var(--green);border-radius:18px 18px 4px 18px;display:block}
+.pb img{width:100%;display:block;border-radius:14px;background:#d9d4ca;object-fit:cover}
+.pb .pm{display:block;text-align:left;padding:6px 6px 2px;font-size:15px;white-space:pre-wrap;word-break:break-word}
+.tm{font-size:12px;color:var(--sub);margin-top:3px}
+.cbar{align-items:flex-end;flex-wrap:wrap;row-gap:8px}
+.pdrow{flex-basis:100%;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub);max-width:600px;margin:0 auto}
+.pday{position:relative;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-weight:700;color:var(--ink)}
+.pday.past{background:var(--brown);border-color:var(--brown);color:#fff}
+.pday input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none}
+#pdayReset{border:0;background:none;color:var(--navy);text-decoration:underline;font-size:14px;padding:4px}
+.cam{flex:none;width:48px;height:48px;border:1px solid var(--line);background:var(--card);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer}
+.cbar textarea{flex:1;border:1px solid var(--line);background:var(--card);border-radius:22px;padding:11px 16px;resize:none;max-height:140px;line-height:1.4;min-height:48px}
+.send{flex:none;height:48px;border:0;border-radius:999px;padding:0 18px;background:var(--navy);color:#fff;font-weight:800}
+.send:disabled{background:#a9b4c0}
+.sheet textarea{min-height:120px;resize:vertical}
+.tools{position:sticky;top:8px;z-index:5;display:flex;gap:8px;margin:10px 0 0;pointer-events:none}
+.tools>*{pointer-events:auto}
+.tools.open{margin-bottom:6px}
+.jump{position:relative;display:inline-flex;align-items:center;gap:4px;height:38px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:15px;font-weight:700;color:var(--navy);box-shadow:0 1px 5px rgba(0,0,0,.1)}
+.find{flex:1;display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 12px;box-shadow:0 1px 5px rgba(0,0,0,.1)}
+.find input{flex:1;border:0;background:none;padding:6px 0;outline:none;-webkit-appearance:none;appearance:none}
+.find span{font-size:13px;color:var(--sub);white-space:nowrap}
+.find button{border:0;background:#efebe4;border-radius:50%;width:36px;height:36px;flex:none;font-size:14px;color:var(--navy)}
+.it.hit .bub,.it.hit .pb{outline:2px solid #e0a43c}
+.it.cur .bub,.it.cur .pb{outline:3px solid var(--brown);background:var(--brownbg)}
+mark{background:#f5c46a;color:inherit;border-radius:3px;padding:0 1px}
+.jump select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;-webkit-appearance:none;appearance:none}
+
+.flash{animation:flash 1.6s}
+@keyframes flash{0%,40%{background:var(--brown);color:#fff}100%{}}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;margin:0 -16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:9px 18px;font-size:16px;font-weight:600;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip.cadd{color:var(--navy);border-style:dashed}
+.pg{width:78%;max-width:340px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.pt{position:relative;width:calc(50% - 2px);aspect-ratio:1;border:0;padding:0;border-radius:12px;overflow:hidden;background:#d9d4ca}
+.pt img{width:100%;height:100%;object-fit:cover;display:block}
+.pt .mm{position:absolute;left:4px;right:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:6px;padding:1px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.it.hit .pg .pt{outline:2px solid #e0a43c}
+.pressed{transform:scale(.96);transition:transform .15s}
+.lift{z-index:20;box-shadow:0 8px 22px rgba(0,0,0,.35);opacity:.92;pointer-events:none;transition:none}
+.dragging .pt:not(.lift),.dragging .th:not(.lift){transition:transform .15s}
+.noclient .tabs,.noclient #tools,.noclient #cbar,.noclient #photos,.noclient #prog{display:none!important}
+/* Title, client names and tabs stay at the top while the chat scrolls. */
+/* The window never scrolls here: only #scr (between header and input bar) does. iPhone loses taps with sticky headers on a scrolling window. */
+#vClient{position:fixed;left:0;right:0;top:0;height:100%;max-width:none;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden}
+#vClient>.cbar{position:static;flex:none}
+#scr{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 max(16px,env(safe-area-inset-right,0px),calc((100% - 688px) / 2)) 16px max(16px,env(safe-area-inset-left,0px),calc((100% - 688px) / 2))}
+.chead{flex:none;z-index:10;background:var(--bg);padding:calc(18px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.chead .tabs{margin-bottom:0}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;z-index:40;font-weight:700;max-width:90vw;text-align:center}
+</style></head><body>
+
+<section id="vLock" class="lock" hidden>
+  <h1>取引先フォト</h1>
+  <p id="lockLead">パスワードを入れて開いてください。</p>
+  <div id="setupWarn" class="warn" hidden>はじめにパスワードを決めます。このURLとパスワードの両方がないと開けません。12文字以上の、ほかで使っていないものにしてください。</div>
+  <label class="fld"><span>パスワード</span><input id="pw1" type="password" autocomplete="current-password" enterkeyhint="go"></label>
+  <label class="fld" id="pw2wrap" hidden><span>もう一度</span><input id="pw2" type="password" autocomplete="new-password" enterkeyhint="go"></label>
+  <label class="chk"><input id="remember" type="checkbox" checked><span>この端末ではパスワードを省略する（鍵は取り出せない形でこの端末にだけ保存。あとで設定から消せます）</span></label>
+  <button id="unlockBtn" class="big navy" style="width:100%;max-width:none">開く</button>
+  <div id="lockErr" class="err"></div>
+</section>
+
+<section id="vHome" class="wrap" hidden>
+  <div class="top"><h1>取引先フォト</h1></div>
+  <div class="chips" id="homeChips"></div>
+  <input id="q" class="search" type="search" placeholder="取引先をさがす" autocomplete="off">
+  <div id="clientList" class="list"></div>
+  <button id="addClient" class="add">＋ 取引先を追加</button>
+</section>
+
+<section id="vClient" class="wrap" hidden>
+  <div class="chead" id="chead">
+  <div class="top"><h1 id="cName"></h1><button class="ib" id="lockBtn" aria-label="ロック">🔒</button><button class="ib" id="setBtn" aria-label="設定">⚙</button></div>
+  <div class="chips" id="chips"></div>
+  <div class="tabs"><button id="tabChat" class="on">チャット</button><button id="tabGrid">写真一覧</button></div>
+  </div>
+  <div id="scr">
+  <div class="tools" id="tools"><label class="jump" id="jump" hidden>🔍 日付<select id="jumpSel" aria-label="日付で探す"></select></label><button class="jump" id="findBtn">🔎 文字</button><div class="find" id="find" hidden><input id="findQ" type="search" placeholder="文字で探す" autocomplete="off" enterkeyhint="search"><span id="findN"></span><button id="findUp" aria-label="前（古い方）">▲</button><button id="findDn" aria-label="次（新しい方）">▼</button><button id="findX" aria-label="閉じる">✕</button></div></div>
+  <div id="chat"></div>
+  <div id="photos" hidden></div>
+  <div id="prog" class="prog" hidden></div>
+  </div>
+  <div class="bar cbar" id="cbar"><div class="pdrow"><span>投稿日</span><label class="pday" id="pday"><span id="pdayTxt"></span> ▾<input type="date" id="pdayIn" aria-label="投稿日"></label><button id="pdayReset" hidden>今日に戻す</button></div><label class="cam" id="addPhotoLbl" aria-label="写真を追加">📷<input id="file" type="file" accept="image/*" multiple hidden></label><textarea id="msg" rows="1" placeholder="メッセージを入力" maxlength="5000"></textarea><button class="send" id="send" disabled>送信</button></div>
+</section>
+
+<div id="viewer" class="vw" hidden>
+  <div class="vt"><button class="x" id="vClose" aria-label="閉じる">✕</button><div class="dt" id="vDate"></div><div style="width:44px;text-align:right" id="vPos"></div></div>
+  <div class="vi" id="vImgBox"><span class="ld" id="vLoad">読み込み中…</span><img id="vImg" alt=""></div>
+  <div class="vb">
+    <input id="vMemo" hidden type="text" placeholder="メモ（例：回収前・残なし）" maxlength="200" enterkeyhint="done">
+    <div class="r"><button id="vDateBtn">日付</button><button id="vShare">保存</button><button class="del" id="vDel">削除</button></div>
+  </div>
+</div>
+
+<div id="ov" class="ov" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script nonce="__NONCE__">
+"use strict";
+const BASE = "__BASE__";
+const ITER = 600000;
+const $ = (id) => document.getElementById(id);
+const te = new TextEncoder(), td = new TextDecoder();
+const hex = (u) => [...new Uint8Array(u)].map(x => x.toString(16).padStart(2, "0")).join("");
+const unhex = (h) => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+const toB64 = (u) => { u = new Uint8Array(u); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = (s) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const rid = () => toB64(crypto.getRandomValues(new Uint8Array(15))).replace(/\+/g, "-").replace(/\//g, "_");
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const WD = "日月火水木金土";
+const dayLabel = (s) => { const d = new Date(s + "T00:00:00"); return isNaN(d) ? s : (d.getMonth() + 1) + "/" + d.getDate() + "(" + WD[d.getDay()] + ")" + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() + "年" : ""); };
+
+let S = { token: null, dek: null, remembered: false };
+let clients = [], cur = null, photos = [], vIdx = -1, vList = [], vChat = false;
+const thumbs = new Map();
+let msgs = [], tab = "chat";
+
+// ---- crypto ----
+async function derive(pw, saltHex) {
+  const k = await crypto.subtle.importKey("raw", te.encode(pw.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: unhex(saltHex), iterations: ITER, hash: "SHA-256" }, k, 512));
+  const kek = await crypto.subtle.importKey("raw", bits.slice(0, 32), "AES-GCM", false, ["encrypt", "decrypt"]);
+  return { kek, token: hex(bits.slice(32)) };
+}
+async function seal(key, data, aad) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: te.encode(aad) }, key, data));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return out;
+}
+async function open_(key, buf, aad) {
+  buf = new Uint8Array(buf);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12), additionalData: te.encode(aad) }, key, buf.slice(12)));
+}
+const sealJ = async (o, aad) => toB64(await seal(S.dek, te.encode(JSON.stringify(o)), aad));
+const openJ = async (b, aad) => JSON.parse(td.decode(await open_(S.dek, fromB64(b), aad)));
+const importDek = (raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+
+// ---- device memory (IndexedDB, non-extractable key) ----
+let dbp = null;
+function idb() {
+  return dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open("torihiki-photo", 2);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains("k")) d.createObjectStore("k"); if (!d.objectStoreNames.contains("c")) d.createObjectStore("c"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => { dbp = null; rej(r.error); };
+  }));
+}
+// Device cache of data exactly as the server holds it (still encrypted), so it is not downloaded again.
+async function cget(k) { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction("c").objectStore("c").get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch { return undefined; } }
+async function cput(k, v) { try { const db = await idb(); await new Promise((res) => { const t = db.transaction("c", "readwrite"); t.objectStore("c").put(v, k); t.oncomplete = res; t.onerror = res; t.onabort = res; }); } catch {} }
+async function cdel(...ks) { try { const db = await idb(); await new Promise((res) => { const t = db.transaction("c", "readwrite"); for (const k of ks) t.objectStore("c").delete(k); t.oncomplete = res; t.onerror = res; }); } catch {} }
+const FULL_KEEP = 400;
+async function noteFull(k) {
+  const idx = ((await cget("idx:full")) || []).map(x => x.includes(":") ? x : "f:" + x);
+  const i = idx.indexOf(k); if (i >= 0) idx.splice(i, 1); idx.push(k);
+  const drop = idx.length > FULL_KEEP ? idx.splice(0, idx.length - FULL_KEEP) : [];
+  await cput("idx:full", idx); if (drop.length) await cdel(...drop);
+}
+const inflight = new Map();
+// Returns the JPEG bytes. Photos saved before encryption was dropped come back encrypted and are opened here.
+function getImg(kind, p) {
+  const k = (p.plain ? "p" : "") + kind[0] + ":" + p.id; if (inflight.has(k)) return inflight.get(k);
+  const pr = (async () => {
+    let b = await cget(k);
+    if (!b) { b = await api("photos/" + p.id + "/" + kind, { raw: true }); await cput(k, b); if (kind === "full") noteFull(k); }
+    return p.plain ? b : await open_(S.dek, b, kind[0] + ":" + p.id);
+  })().finally(() => inflight.delete(k));
+  inflight.set(k, pr); return pr;
+}
+const decClient = async (r) => ({ id: r.id, at: r.at, n: r.n, m: r.m || 0, last: r.last || r.at, ...(r.name != null ? { name: r.name } : await openJ(r.data, "c:" + r.id)) });
+const decPhoto = async (r) => r.plain ? { id: r.id, at: r.at, date: r.date, memo: r.memo || "", w: r.w, h: r.h, plain: true } : { id: r.id, at: r.at, ...(await openJ(r.meta, "m:" + r.id)), plain: false };
+const decMsg = async (r) => r.text != null ? { id: r.id, at: r.at, text: r.text } : { id: r.id, at: r.at, ...(await openJ(r.data, "x:" + r.id)) };
+
+async function memGet() { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction("k").objectStore("k").get("main"); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
+async function memSet(v) { const db = await idb(); await new Promise((res, rej) => { const t = db.transaction("k", "readwrite"); v ? t.objectStore("k").put(v, "main") : t.objectStore("k").delete("main"); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+
+// ---- api ----
+class ApiErr extends Error { constructor(s, c) { super(c); this.status = s; } }
+async function api(path, opt = {}) {
+  const h = { ...(opt.body ? { "content-type": "application/json" } : {}), ...(S.token ? { authorization: "Bearer " + S.token } : {}) };
+  const r = await fetch(BASE + "/api/" + path, { method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+  if (r.status === 401 && S.dek) { await lockNow(true); throw new ApiErr(401, "auth"); }
+  if (!r.ok) { let c = ""; try { c = (await r.json()).error; } catch {} throw new ApiErr(r.status, c); }
+  if (opt.raw) return (r.headers.get("content-type") || "").startsWith("text/plain") ? fromB64(await r.text()) : new Uint8Array(await r.arrayBuffer());
+  return r.json();
+}
+
+// ---- ui helpers ----
+function show(v) { for (const id of ["vLock", "vHome", "vClient"]) $(id).hidden = id !== v; window.scrollTo(0, 0); SC().scrollTop = 0; }
+function SC() { return $("scr"); }
+let toastT; function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function sheet(build) {
+  const sh = $("sheet"); sh.replaceChildren(); $("ov").hidden = false;
+  return new Promise((res) => { const done = (v) => { $("ov").hidden = true; sh.replaceChildren(); res(v); }; build(sh, done); });
+}
+$("ov").addEventListener("click", (e) => { if (e.target === $("ov") && !migrating) { $("ov").hidden = true; $("sheet").replaceChildren(); } });
+function ask(title, value, okText, note) {
+  return sheet((sh, done) => {
+    sh.append(el("h2", null, title));
+    const i = el("input"); i.type = "text"; i.value = value || ""; i.maxLength = 60; i.enterKeyHint = "done"; sh.append(i);
+    if (note) sh.append(el("p", "note", note));
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", okText || "OK");
+    c.onclick = () => done(null); o.onclick = () => { const v = i.value.trim(); if (v) done(v); };
+    i.addEventListener("keydown", (e) => { if (e.key === "Enter") o.click(); });
+    row.append(c, o); sh.append(row); setTimeout(() => i.focus(), 50);
+  });
+}
+function confirmDel(title, note, okText) {
+  return sheet((sh, done) => {
+    sh.append(el("h2", null, title)); if (note) sh.append(el("p", "note", note));
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "del", okText || "削除する");
+    c.onclick = () => done(false); o.onclick = () => done(true); row.append(c, o); sh.append(row);
+  });
+}
+
+// ---- lock / unlock ----
+let saltInfo = null;
+async function startLock(msg) {
+  show("vLock"); $("lockErr").textContent = msg || ""; $("pw1").value = ""; $("pw2").value = "";
+  try { saltInfo = await api("salt"); } catch { $("lockErr").textContent = "つながりません。電波を確認してもう一度開いてください。"; return; }
+  const setup = !saltInfo.setup;
+  $("setupWarn").hidden = !setup; $("pw2wrap").hidden = !setup;
+  $("lockLead").textContent = setup ? "パスワードを決めてください。" : "パスワードを入れて開いてください。";
+  $("unlockBtn").textContent = setup ? "このパスワードで始める" : "開く";
+  $("pw1").autocomplete = setup ? "new-password" : "current-password";
+}
+async function unlock() {
+  const pw = $("pw1").value, btn = $("unlockBtn"); $("lockErr").textContent = "";
+  if (!saltInfo) return startLock();
+  const setup = !saltInfo.setup;
+  if (setup) {
+    if (pw.length < 12) { $("lockErr").textContent = "12文字以上にしてください。"; return; }
+    if (pw !== $("pw2").value) { $("lockErr").textContent = "2回の入力が違います。"; return; }
+  } else if (!pw) return;
+  btn.disabled = true; const old = btn.textContent; btn.textContent = "鍵を計算中…";
+  try {
+    if (setup) {
+      const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+      const { kek, token } = await derive(pw, salt);
+      const raw = crypto.getRandomValues(new Uint8Array(32));
+      const wrapped = toB64(await seal(kek, raw, "dek"));
+      await api("setup", { method: "POST", body: { salt, token, wrapped } });
+      S.dek = await importDek(raw); raw.fill(0); S.token = token;
+    } else {
+      const { kek, token } = await derive(pw, saltInfo.salt);
+      S.token = token;
+      let r;
+      try { r = await api("login", { method: "POST" }); }
+      catch (e) { S.token = null; $("lockErr").textContent = e.status === 401 ? "パスワードが違います。" : e.status === 429 ? "今日は間違いが多すぎるのでロックしました。明日また試してください。" : "つながりません。"; return; }
+      const raw = await open_(kek, fromB64(r.wrapped), "dek");
+      S.dek = await importDek(raw); raw.fill(0);
+    }
+    S.remembered = $("remember").checked;
+    if (S.remembered) await memSet({ dek: S.dek, token: S.token }); else await memSet(null);
+    $("pw1").value = ""; $("pw2").value = "";
+    await goHome();
+  } catch (e) { $("lockErr").textContent = "うまくいきませんでした（" + (e.message || e) + "）"; }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+$("unlockBtn").onclick = unlock;
+$("pw1").addEventListener("keydown", (e) => { if (e.key === "Enter") { if (!$("pw2wrap").hidden) $("pw2").focus(); else unlock(); } });
+$("pw2").addEventListener("keydown", (e) => { if (e.key === "Enter") unlock(); });
+async function lockNow(forget) {
+  S = { token: null, dek: null, remembered: false }; clients = []; photos = []; msgs = []; cur = null;
+  for (const u of thumbs.values()) URL.revokeObjectURL(u); thumbs.clear();
+  closeViewer(); $("ov").hidden = true; $("sheet").replaceChildren();
+  $("clientList").replaceChildren(); $("photos").replaceChildren(); $("chat").replaceChildren(); $("msg").value = "";
+  if (forget) await memSet(null);
+  startLock(forget === true ? "" : "");
+}
+$("lockBtn").onclick = () => lockNow(false);
+// Without "remember", lock after 3 minutes in the background.
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (S.dek && !S.remembered && Date.now() - hiddenAt > 180000) lockNow(false);
+});
+
+// ---- one-time conversion of data saved while encryption was on ----
+let migrating = false, migrateTried = false;
+async function migrate() {
+  if (migrating || migrateTried || !S.dek) return;
+  let pend; try { pend = await api("pending"); } catch { return; }
+  const total = pend.clients + pend.photos + pend.msgs; if (!total) return;
+  migrating = true; migrateTried = true;
+  const sh = $("sheet"); $("ov").hidden = false; sh.replaceChildren(el("h2", null, "暗号化を外しています"));
+  const pg = el("p", "note"); sh.append(pg, el("p", "note", "終わるまでこの画面を閉じないでください。"));
+  let done = 0, failed = 0; const tick = () => { pg.textContent = done + " / " + total + (failed ? "（失敗 " + failed + "）" : ""); }; tick();
+  const step = async (f) => { try { await f(); done++; } catch (e) { failed++; if (e.status === 401) throw e; } tick(); };
+  try {
+    for (const r of await api("clients")) {
+      if (r.name == null) await step(async () => { const c = await decClient(r); await api("clients/" + r.id, { method: "PUT", body: { name: c.name } }); });
+      const q = "?cid=" + encodeURIComponent(r.id);
+      const [ps, ms] = await Promise.all([api("photos" + q), api("msgs" + q)]);
+      for (const x of ms) if (x.text == null) await step(async () => { const d = await decMsg(x); await api("msgs/" + x.id, { method: "PUT", body: { cid: r.id, text: d.text } }); });
+      for (const x of ps) if (!x.plain) await step(async () => {
+        const p = await decPhoto(x), th = await getImg("thumb", p), fu = await getImg("full", p);
+        await api("photos/" + p.id, { method: "PUT", body: { cid: r.id, date: p.date, memo: p.memo || "", w: p.w, h: p.h, thumb: toB64(th), full: toB64(fu) } });
+        await cput("pt:" + p.id, th); await cput("pf:" + p.id, fu); await cdel("t:" + p.id, "f:" + p.id);
+      });
+    }
+  } catch {}
+  migrating = false; $("ov").hidden = true; sh.replaceChildren();
+  toast(failed ? "外せなかったものが " + failed + " 件あります。開き直すともう一度試します" : "暗号化を外しました");
+  if (!failed && S.dek) goHome();
+  else migrateTried = false;
+}
+
+// ---- home ----
+// There is no separate list screen: open the client used last (or the first one).
+const LAST = "torihiki-photo-last";
+async function goHome() {
+  const dec = (rows) => Promise.all(rows.map(decClient));
+  const cached = await cget("l:clients"); let shown = "";
+  if (cached) { try { clients = await dec(cached); openStart(); shown = JSON.stringify(cached); } catch {} }
+  try {
+    const rows = await api("clients");
+    setTimeout(migrate, 0);
+    if (JSON.stringify(rows) === shown) return;
+    cput("l:clients", rows); clients = await dec(rows);
+  } catch (e) { if (e.status !== 401 && !shown) toast("読み込めませんでした"); if (!shown && e.status !== 401) openStart(); return; }
+  if (shown && cur && clients.some(c => c.id === cur.id)) { cur = clients.find(c => c.id === cur.id); renderChips(); $("cName").textContent = cur.name; }
+  else openStart();
+}
+function openStart() {
+  let last = null; try { last = localStorage.getItem(LAST); } catch {}
+  const c = clients.find(x => x.id === last) || [...clients].sort((a, b) => (a.at || 0) - (b.at || 0))[0];
+  if (c) { openClient(c.id, true); return; }
+  cur = null; photos = []; msgs = []; show("vClient"); $("vClient").classList.add("noclient");
+  $("cName").textContent = "取引先フォト"; renderChips();
+  $("chat").replaceChildren(el("div", "empty", "上の「＋ 追加」から取引先を作ってください。"));
+}
+function renderHome() {
+  renderChips(true);
+  const q = $("q").value.trim().toLowerCase(), box = $("clientList"); box.replaceChildren();
+  const list = clients.filter(c => !q || c.name.toLowerCase().includes(q)).sort((a, b) => (a.at || 0) - (b.at || 0));
+  if (!clients.length) box.append(el("div", "empty", "まだ取引先がありません。下の「＋ 取引先を追加」から作ってください。"));
+  for (const c of list) {
+    const b = el("button", "cl"); b.append(el("span", "nm", c.name), el("span", "ct", [c.n ? "写真" + c.n : "", c.m ? "チャット" + c.m : ""].filter(Boolean).join("・")), el("span", "ar", "›"));
+    b.onclick = () => openClient(c.id); box.append(b);
+  }
+}
+$("q").addEventListener("input", renderHome);
+function renderChips(home) {
+  const box = home ? $("homeChips") : $("chips"), keep = box.scrollLeft; box.replaceChildren(); let on = null;
+  for (const c of [...clients].sort((a, b) => (a.at || 0) - (b.at || 0))) {
+    const b = el("button", "chip" + (cur && c.id === cur.id ? " on" : ""), c.name);
+    if (home) { b.className = "chip"; b.onclick = () => openClient(c.id); box.append(b); continue; }
+    b.onclick = () => { if (cur && c.id === cur.id) return; history.replaceState({ v: "client", id: c.id }, ""); openClient(c.id, true); };
+    if (cur && c.id === cur.id) on = b; box.append(b);
+  }
+  const add = el("button", "chip cadd", "＋ 追加"); add.onclick = () => $("addClient").click(); box.append(add);
+  box.scrollLeft = keep;
+  if (on) requestAnimationFrame(() => { const l = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2; if (on.offsetLeft < box.scrollLeft || on.offsetLeft + on.offsetWidth > box.scrollLeft + box.clientWidth || !keep) box.scrollTo({ left: l, behavior: keep ? "smooth" : "auto" }); });
+}
+$("addClient").onclick = async () => {
+  const name = await ask("取引先を追加", "", "追加", "例：航空集配サービス様"); if (!name) return;
+  const id = rid();
+  try { await api("clients/" + id, { method: "PUT", body: { name } }); }
+  catch { toast("追加できませんでした"); return; }
+  clients.push({ id, at: Date.now(), name, n: 0, m: 0, last: Date.now() }); renderHome(); if (!$("vClient").hidden) { history.replaceState({ v: "client", id }, ""); openClient(id, true); } else openClient(id);
+};
+$("setBtn").onclick = () => sheet((sh, done) => {
+  sh.append(el("h2", null, "設定"));
+  const m = el("div", "menu");
+  const up = el("button", null, "🔄 最新版に更新");
+  // The page is never cached (no-store), so reloading always gets the newest version. Saved photos stay.
+  up.onclick = () => { done(); location.reload(); };
+  m.append(up);
+  const pw = el("button", null, "パスワードを変える");
+  pw.onclick = async () => { done(); changePassword(); };
+  const fg = el("button", null, S.remembered ? "この端末のパスワード省略をやめる" : "この端末でパスワードを省略する");
+  fg.onclick = async () => { if (S.remembered) { await memSet(null); S.remembered = false; toast("次からパスワードが必要です"); } else { await memSet({ dek: S.dek, token: S.token }); S.remembered = true; toast("この端末ではパスワードを省略します"); } done(); };
+  const lk = el("button", null, "🔒 ロックする"); lk.onclick = () => { done(); lockNow(false); };
+  m.append(pw, fg, lk); sh.append(m);
+  sh.append(el("p", "note", "今のバージョン：__BUILD__"));
+  sh.append(el("p", "note", "開けるのはこの秘密のURLとパスワードの両方を持っている人だけです。パスワードはサーバーに送らず、この端末で計算した合図だけを送っています。写真やチャットは暗号化せずにサーバー（Cloudflare）に保存しています。写真の位置情報（GPS）は送る前に消しています。"));
+  const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+});
+function changePassword() {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "パスワードを変える"));
+    const mk = (ph) => { const i = el("input"); i.type = "password"; i.placeholder = ph; i.style.marginBottom = "10px"; sh.append(i); return i; };
+    const a = mk("今のパスワード"), b = mk("新しいパスワード（12文字以上）"), c = mk("新しいパスワード（もう一度）");
+    const er = el("div", "err"); sh.append(er);
+    const row = el("div", "row"), x = el("button", null, "やめる"), o = el("button", "ok", "変える");
+    x.onclick = () => done();
+    o.onclick = async () => {
+      er.textContent = "";
+      if (b.value.length < 12) { er.textContent = "12文字以上にしてください。"; return; }
+      if (b.value !== c.value) { er.textContent = "新しいパスワードが2回で違います。"; return; }
+      o.disabled = true; o.textContent = "計算中…";
+      try {
+        const info = await api("salt");
+        const oldK = await derive(a.value, info.salt);
+        if (oldK.token !== S.token) { er.textContent = "今のパスワードが違います。"; return; }
+        const r = await api("login", { method: "POST" });
+        const raw = await open_(oldK.kek, fromB64(r.wrapped), "dek");
+        const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+        const nk = await derive(b.value, salt);
+        const wrapped = toB64(await seal(nk.kek, raw, "dek")); raw.fill(0);
+        await api("password", { method: "PUT", body: { salt, token: nk.token, wrapped } });
+        S.token = nk.token; if (S.remembered) await memSet({ dek: S.dek, token: S.token });
+        done(); toast("パスワードを変えました（ほかの端末は入れ直しが必要です）");
+      } catch (e) { er.textContent = "変えられませんでした"; }
+      finally { o.disabled = false; o.textContent = "変える"; }
+    };
+    row.append(x, o); sh.append(row); setTimeout(() => a.focus(), 50);
+  });
+}
+
+// ---- client page ----
+let thumbObs = null;
+async function openClient(id, noPush) {
+  cur = clients.find(c => c.id === id); if (!cur) return;
+  history.replaceState({ v: "client", id }, ""); try { localStorage.setItem(LAST, id); } catch {}
+  $("vClient").classList.remove("noclient");
+  const wasOpen = !$("vClient").hidden;
+  openFind(false); show("vClient"); showPostDay(); if (!wasOpen) $("chips").scrollLeft = 0; renderChips(); $("cName").textContent = cur.name; photos = []; msgs = []; $("photos").replaceChildren(); $("chat").replaceChildren(el("div", "empty", "読み込み中…"));
+  const client = cur, ck = "l:" + id;
+  const apply = async (d) => {
+    const p = await Promise.all(d.p.map(decPhoto));
+    const m = await Promise.all(d.m.map(decMsg));
+    if (cur !== client || $("vClient").hidden) return false;
+    photos = p; msgs = m; sortPhotos(); renderPhotos(); return true;
+  };
+  const cached = await cget(ck); let shown = "", first = true;
+  if (cached) { try { if (await apply(cached)) { setTab(tab, true); shown = JSON.stringify(cached); first = false; } } catch {} }
+  try {
+    const q = "?cid=" + encodeURIComponent(id);
+    const [rows, mrows] = await Promise.all([api("photos" + q), api("msgs" + q)]);
+    const d = { p: rows, m: mrows }, js = JSON.stringify(d);
+    if (js === shown) return;
+    cput(ck, d);
+    if (cur !== client || !$("viewer").hidden) return;
+    const sc = SC(), atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 80;
+    if (await apply(d)) setTab(tab, first || atBottom);
+  } catch (e) { if (e.status !== 401 && first) $("chat").replaceChildren(el("div", "empty", "読み込めませんでした")); }
+}
+function setTab(t, scroll) {
+  padBar(); tab = t; $("tabChat").classList.toggle("on", t === "chat"); $("tabGrid").classList.toggle("on", t === "grid");
+  $("chat").hidden = t !== "chat"; $("photos").hidden = t !== "grid";
+  if (t !== "chat" && !$("find").hidden) openFind(false);
+  fillJump(); $("findBtn").hidden = t !== "chat" || !$("find").hidden;
+  if (t === "chat" && scroll) requestAnimationFrame(() => { SC().scrollTop = SC().scrollHeight; });
+  else if (t === "grid") SC().scrollTop = 0;
+}
+function fillJump() {
+  const box = tab === "chat" ? $("chat") : $("photos"), sel = $("jumpSel");
+  const days = [...box.querySelectorAll("[data-day]")].map(e => e.dataset.day).filter((d, i, a) => a.indexOf(d) === i).sort().reverse();
+  $("jump").hidden = !days.length || !$("find").hidden; sel.replaceChildren();
+  const o0 = el("option", null, "日付を選ぶ"); o0.value = ""; o0.disabled = true; o0.selected = true; sel.append(o0);
+  for (const d of days) { const o = el("option", null, dayLabel(d)); o.value = d; sel.append(o); }
+}
+$("jumpSel").addEventListener("change", (e) => {
+  const d = e.target.value; e.target.value = ""; if (!d) return;
+  const box = tab === "chat" ? $("chat") : $("photos"), t = box.querySelector('[data-day="' + d + '"]'); if (!t) return;
+  SC().scrollTo({ top: t.getBoundingClientRect().top - SC().getBoundingClientRect().top + SC().scrollTop - 56, behavior: "smooth" });
+  const sp = t.querySelector("span"); sp.classList.remove("flash"); void sp.offsetWidth; sp.classList.add("flash");
+});
+$("tabChat").onclick = () => setTab("chat");
+$("tabGrid").onclick = () => setTab("grid");
+// Keep the floating 日付/文字 buttons just under the fixed header.
+new ResizeObserver(() => document.documentElement.style.setProperty("--hh", $("chead").offsetHeight + "px")).observe($("chead"));
+const hm = (t) => { const d = new Date(t); return d.getHours() + ":" + pad(d.getMinutes()); };
+function renderChat() {
+  const box = $("chat"); box.replaceChildren();
+  const items = [...photos.map(p => ({ k: "p", t: p.at, p })), ...msgs.map(m => ({ k: "m", t: m.at, m }))].sort((a, b) => a.t - b.t);
+  if (!items.length) { box.append(el("div", "empty", "まだ何もありません。下の欄にメッセージを入れるか、📷 で写真を追加してください。")); return; }
+  let day = null, run = [];
+  // Photos sent one after another (same day, no message between) go side by side, two per row, all the same size.
+  const flush = () => {
+    if (!run.length) return;
+    const w = el("div", "it"), g = el("div", "pg"); w.dataset.s = run.map(p => p.memo || "").filter(Boolean).join("\n");
+    for (const p of run) {
+      const b = el("button", "pt"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
+      if (p.memo) b.append(el("span", "mm", p.memo));
+      b.onclick = () => openViewer(p.id, true); dragTile(b, () => photoMenu(p, true), true); g.append(b);
+      if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
+    }
+    w.append(g, el("div", "tm", hm(run[run.length - 1].at))); box.append(w); run = [];
+  };
+  for (const it of items) {
+    const d = ymd(new Date(it.t));
+    if (d !== day) { flush(); day = d; const sp = el("div", "sep"); sp.dataset.day = d; sp.append(el("span", null, dayLabel(d))); box.append(sp); }
+    if (it.k === "p") { run.push(it.p); continue; }
+    flush();
+    const w = el("div", "it"); w.dataset.s = it.m.text;
+    const b = el("button", "bub", it.m.text); b.onclick = () => msgMenu(it.m); longPress(b, () => msgMenu(it.m)); w.append(b);
+    w.append(el("div", "tm", hm(it.t))); box.append(w);
+  }
+  flush();
+  if (!$("find").hidden) runFind(true);
+}
+// ---- text search in chat ----
+const norm = (t) => (t || "").normalize("NFKC").toLowerCase();
+let hits = [], hitIdx = -1, findT;
+function markText(node, text, q) {
+  node.replaceChildren();
+  const low = text.toLowerCase(), ql = q.toLowerCase(); let i = 0, j;
+  if (!ql || low.length !== text.length) { node.textContent = text; return; }
+  while ((j = low.indexOf(ql, i)) >= 0) { node.append(text.slice(i, j), el("mark", null, text.slice(j, j + ql.length))); i = j + ql.length; }
+  node.append(text.slice(i));
+}
+function clearFind() {
+  for (const w of $("chat").querySelectorAll(".it.hit")) {
+    w.classList.remove("hit", "cur");
+    const b = w.querySelector(".bub"), pm = w.querySelector(".pm");
+    if (b) b.textContent = w.dataset.s; if (pm) pm.textContent = w.dataset.s;
+  }
+  hits = []; hitIdx = -1;
+}
+function runFind(keep) {
+  const raw = $("findQ").value.trim(), q = norm(raw), prevId = keep && hits[hitIdx] ? hits[hitIdx] : null;
+  clearFind();
+  if (!q) { $("findN").textContent = ""; return; }
+  hits = [...$("chat").querySelectorAll(".it")].filter(w => norm(w.dataset.s).includes(q));
+  for (const w of hits) {
+    w.classList.add("hit");
+    const b = w.querySelector(".bub"); if (b) markText(b, w.dataset.s, raw);
+  }
+  if (!hits.length) { $("findN").textContent = "0件"; return; }
+  hitIdx = hits.length - 1;
+  if (!keep) goHit(); else { $("findN").textContent = hits.length + "件"; }
+}
+function goHit() {
+  for (const w of hits) w.classList.remove("cur");
+  const w = hits[hitIdx]; if (!w) return; w.classList.add("cur");
+  $("findN").textContent = (hitIdx + 1) + "/" + hits.length;
+  const r = w.getBoundingClientRect();
+  const sc = SC(); sc.scrollTo({ top: r.top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight / 2 + r.height / 2, behavior: "smooth" });
+}
+function openFind(on) {
+  $("find").hidden = !on; $("findBtn").hidden = on; $("jump").hidden = on || !$("jumpSel").options.length || $("jumpSel").options.length < 2;
+  $("tools").classList.toggle("open", on);
+  if (on) { $("findQ").focus(); } else { $("findQ").value = ""; clearFind(); $("findN").textContent = ""; }
+}
+$("findBtn").onclick = () => openFind(true);
+$("findX").onclick = () => openFind(false);
+$("findQ").addEventListener("input", () => { clearTimeout(findT); findT = setTimeout(() => runFind(false), 200); });
+$("findQ").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(findT); if (!hits.length) runFind(false); e.target.blur(); } });
+$("findUp").onclick = () => { if (!hits.length) return; hitIdx = (hitIdx - 1 + hits.length) % hits.length; goHit(); };
+$("findDn").onclick = () => { if (!hits.length) return; hitIdx = (hitIdx + 1) % hits.length; goHit(); };
+function msgMenu(m) {
+  sheet((sh, done) => {
+    const pv = el("p", "note", m.text.length > 120 ? m.text.slice(0, 120) + "…" : m.text); pv.style.whiteSpace = "pre-wrap"; sh.append(pv);
+    const mn = el("div", "menu"), cp = el("button", null, "コピー"), ed = el("button", null, "修正"), dl = el("button", "del", "削除");
+    cp.onclick = async () => { done(); try { await navigator.clipboard.writeText(m.text); toast("コピーしました"); } catch { toast("コピーできませんでした"); } };
+    ed.onclick = () => { done(); editMsg(m); };
+    const dt = el("button", null, "日付を変える");
+    dt.onclick = async () => {
+      done(); const r = await dateSheet("日付を変える", ymd(new Date(m.at))); if (!r) return;
+      const at = moveAt(m.at, r.day);
+      try { await api("msgs/" + m.id, { method: "PUT", body: { cid: cur.id, text: m.text, at } }); m.at = at; renderChat(); fillJump(); toast("日付を変えました"); }
+      catch { toast("保存できませんでした"); }
+    };
+    dl.onclick = async () => {
+      done(); if (!(await confirmDel("このメッセージを削除", "元に戻せません。"))) return;
+      try { await api("msgs/" + m.id, { method: "DELETE" }); msgs = msgs.filter(x => x !== m); if (cur) cur.m = Math.max(0, (cur.m || 0) - 1); renderChat(); fillJump(); }
+      catch { toast("削除できませんでした"); }
+    };
+    mn.append(cp, ed, dt, dl); sh.append(mn);
+    const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+  });
+}
+function editMsg(m) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "メッセージを修正"));
+    const t = el("textarea"); t.value = m.text; t.maxLength = 5000; sh.append(t);
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", "保存");
+    c.onclick = () => done();
+    o.onclick = async () => {
+      const v = t.value.trim(); if (!v) return; done(); if (v === m.text) return;
+      try { await api("msgs/" + m.id, { method: "PUT", body: { cid: cur.id, text: v } }); m.text = v; renderChat(); fillJump(); }
+      catch { toast("保存できませんでした"); }
+    };
+    row.append(c, o); sh.append(row); setTimeout(() => t.focus(), 50);
+  });
+}
+// ---- post date (the day a post belongs to in the chat) ----
+let postDay = null; // null = today
+const dayStart = (d) => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd).getTime(); };
+const todayStr = () => ymd(new Date());
+function showPostDay() {
+  const d = postDay || todayStr(), past = !!postDay && postDay !== todayStr();
+  $("pdayTxt").textContent = (past ? "" : "今日 ") + dayLabel(d); $("pday").classList.toggle("past", past);
+  $("pdayReset").hidden = !past; $("pdayIn").value = d; $("pdayIn").max = todayStr(); padBar();
+}
+$("pdayIn").addEventListener("change", (e) => { const v = e.target.value; postDay = /^\d{4}-\d{2}-\d{2}$/.test(v) && v !== todayStr() ? v : null; showPostDay(); });
+$("pdayReset").onclick = () => { postDay = null; showPostDay(); };
+// Post time for something new: now, or (for an earlier day) after everything already posted that day.
+function postAt(n) {
+  if (!postDay || postDay === todayStr()) return Date.now() + (n || 0);
+  const s0 = dayStart(postDay), e0 = s0 + 864e5 - 1;
+  const lastIn = Math.max(0, ...[...photos, ...msgs].map(x => x.at).filter(t => t >= s0 && t <= e0));
+  const tod = Date.now() - dayStart(todayStr());
+  return Math.min(e0, Math.max(s0 + tod, lastIn + 1000) + (n || 0) * 1000);
+}
+// Same time of day, moved to another day.
+const moveAt = (at, day) => dayStart(day) + (at - dayStart(ymd(new Date(at))));
+function dateSheet(title, cur0, extra) {
+  return sheet((sh, done) => {
+    sh.append(el("h2", null, title));
+    const i = el("input"); i.type = "date"; i.value = cur0; i.max = todayStr(); sh.append(i);
+    let cb = null;
+    if (extra) { const l = el("label", "chk"); cb = el("input"); cb.type = "checkbox"; cb.checked = true; l.append(cb, el("span", null, extra)); l.style.marginTop = "12px"; sh.append(l); }
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", "保存");
+    c.onclick = () => done(null); o.onclick = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(i.value)) done({ day: i.value, all: cb ? cb.checked : false }); };
+    row.append(c, o); sh.append(row);
+  });
+}
+// Photos shown together with this one in the chat (sent one after another on the same day).
+function runOf(id) {
+  const items = [...photos.map(p => ({ k: "p", t: p.at, p })), ...msgs.map(m => ({ k: "m", t: m.at }))].sort((a, b) => a.t - b.t);
+  let run = [], day = null;
+  for (const it of items) {
+    const d = ymd(new Date(it.t));
+    if (it.k !== "p" || d !== day) { if (run.some(p => p.id === id)) return run; run = []; }
+    day = d; if (it.k === "p") run.push(it.p);
+  }
+  return run.some(p => p.id === id) ? run : [];
+}
+const msgBox = $("msg");
+function fitMsg() { msgBox.style.height = "auto"; msgBox.style.height = Math.min(140, msgBox.scrollHeight + 2) + "px"; $("send").disabled = !msgBox.value.trim(); padBar(); }
+msgBox.addEventListener("input", fitMsg);
+function padBar() {}
+$("send").onclick = async () => {
+  const text = msgBox.value.trim(); if (!text || !cur) return;
+  const client = cur, id = rid(), at = postAt(); $("send").disabled = true;
+  try {
+    await api("msgs/" + id, { method: "PUT", body: { cid: client.id, text, at } });
+    if (cur === client) { msgs.push({ id, at, text }); msgBox.value = ""; fitMsg(); renderChat(); setTab("chat", true); }
+    client.m = (client.m || 0) + 1; client.last = Date.now();
+  } catch (e) { if (e.status !== 401) toast("送れませんでした"); $("send").disabled = !msgBox.value.trim(); }
+};
+// Keep the input bar above the iPhone keyboard.
+if (window.visualViewport) {
+  const vv = window.visualViewport, adj = () => { const v = $("vClient"), sc = SC(), end = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4; v.style.height = vv.height + "px"; v.style.top = vv.offsetTop + "px"; if (end) sc.scrollTop = sc.scrollHeight; };
+  vv.addEventListener("resize", adj); vv.addEventListener("scroll", adj);
+}
+function sortPhotos() { photos.sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.at - b.at); } // newest day first; within a day, same order as the chat
+function renderPhotos() {
+  const box = $("photos"); box.replaceChildren();
+  if (thumbObs) thumbObs.disconnect();
+  thumbObs = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting) { thumbObs.unobserve(e.target); loadThumb(e.target); } }, { root: $("scr"), rootMargin: "300px" });
+  renderChat();
+  setTimeout(fillJump);
+  if (!photos.length) { box.append(el("div", "empty", "まだ写真がありません。下の 📷 から撮るか選んでください。")); return; }
+  let day = null, grid = null;
+  photos.forEach((p, i) => {
+    if (p.date !== day) { day = p.date; const h = el("div", "day"); h.dataset.day = day; h.append(el("span", null, dayLabel(day))); box.append(h); grid = el("div", "grid"); box.append(grid); }
+    const b = el("button", "th"); b.dataset.id = p.id; const im = el("img"); im.alt = ""; b.append(im);
+    if (p.memo) b.append(el("span", "mm", p.memo));
+    b.onclick = () => openViewer(p.id, false); dragTile(b, () => photoMenu(p, false), true); grid.append(b);
+    if (thumbs.has(p.id)) im.src = thumbs.get(p.id); else thumbObs.observe(b);
+  });
+}
+const thumbQ = []; let thumbRunning = 0;
+function loadThumb(b) { thumbQ.push(b); pumpThumbs(); }
+async function pumpThumbs() {
+  while (thumbRunning < 6 && thumbQ.length) {
+    const b = thumbQ.shift(); const id = b.dataset.id; thumbRunning++;
+    (async () => {
+      try {
+        const p = photos.find(x => x.id === id);
+        if (!thumbs.has(id) && p) { const raw = await getImg("thumb", p); thumbs.set(id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); }
+        if (thumbs.has(id)) for (const im of document.querySelectorAll('[data-id="' + id + '"] img')) im.src = thumbs.get(id);
+      } catch {} finally { thumbRunning--; pumpThumbs(); }
+    })();
+  }
+}
+window.addEventListener("popstate", (e) => {
+  if (!S.dek) return;
+  if (!$("viewer").hidden) { closeViewer(true); return; }
+  const st = e.state || {};
+  if (st.v === "client" && (!cur || cur.id !== st.id)) openClient(st.id, true);
+});
+
+// ---- adding photos ----
+async function loadImage(file) {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch {}
+  const url = URL.createObjectURL(file);
+  try { const im = new Image(); im.src = url; await im.decode(); return im; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+async function jpeg(img, max, q) {
+  const w0 = img.width, h0 = img.height, s = Math.min(1, max / Math.max(w0, h0));
+  const c = document.createElement("canvas"); c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const b = await new Promise(r => c.toBlob(r, "image/jpeg", q)); c.width = c.height = 0;
+  return new Uint8Array(await b.arrayBuffer());
+}
+$("file").addEventListener("change", async (e) => {
+  const files = [...e.target.files]; e.target.value = ""; if (!files.length || !cur) return;
+  const client = cur, lbl = $("addPhotoLbl"), prog = $("prog");
+  lbl.style.pointerEvents = "none"; lbl.style.opacity = ".5"; prog.hidden = false;
+  let ok = 0;
+  for (let i = 0; i < files.length; i++) {
+    prog.textContent = "送信中… " + (i + 1) + " / " + files.length;
+    try {
+      const img = await loadImage(files[i]);
+      // Re-drawing on a canvas drops EXIF (GPS etc.).
+      let full = await jpeg(img, 1800, 0.8);
+      if (full.length > 1000000) full = await jpeg(img, 1600, 0.7);
+      const thumb = await jpeg(img, 400, 0.7);
+      const W = img.width, H = img.height;
+      if (img.close) img.close();
+      const id = rid();
+      const at = postAt();
+      const meta = { date: postDay && postDay !== todayStr() ? postDay : ymd(new Date(files[i].lastModified || Date.now())), memo: "", w: W, h: H };
+      if (meta.date > todayStr()) meta.date = todayStr();
+      await api("photos/" + id, { method: "PUT", body: { cid: client.id, ...meta, at, thumb: toB64(thumb), full: toB64(full) } });
+      await cput("pt:" + id, thumb); await cput("pf:" + id, full); noteFull("pf:" + id);
+      thumbs.set(id, URL.createObjectURL(new Blob([thumb], { type: "image/jpeg" })));
+      if (cur === client) { photos.push({ id, at, ...meta, plain: true }); sortPhotos(); renderPhotos(); if (tab === "chat") setTab("chat", true); }
+      client.n++; client.last = Date.now(); ok++;
+    } catch (err) { if (err.status === 401) break; toast((i + 1) + "枚目を送れませんでした"); }
+  }
+  lbl.style.pointerEvents = ""; lbl.style.opacity = ""; prog.hidden = true;
+  if (ok) toast(ok + "枚 追加しました");
+});
+
+// ---- viewer ----
+let vUrl = null, vToken = 0;
+// The viewer steps through photos in the order of the screen it was opened from:
+// chat = oldest first (as in the chat), photo list = newest date first.
+const chatOrder = () => [...photos].sort((a, b) => a.at - b.at);
+function openViewer(id, chat) { vChat = chat; vList = chat ? chatOrder() : photos; vIdx = vList.findIndex(x => x.id === id); $("viewer").hidden = false; history.pushState({ v: "viewer" }, ""); showPhoto(); }
+function closeViewer(fromPop) {
+  if ($("viewer").hidden) return;
+  saveMemo(); if (window.resetZoom) resetZoom(); $("viewer").hidden = true; $("vImg").removeAttribute("src");
+  if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = null; }
+  if (!fromPop) history.back();
+}
+async function showPhoto() {
+  const p = vList[vIdx]; if (!p) return closeViewer();
+  const t = ++vToken;
+  $("vDate").textContent = dayLabel(p.date); $("vPos").textContent = (vIdx + 1) + "/" + vList.length; $("vMemo").value = p.memo || "";
+  if (window.resetZoom) resetZoom(); $("vLoad").hidden = true; $("vLoad").textContent = "高画質を読み込み中…"; $("vImg").src = thumbs.get(p.id) || "";
+  if (!$("vImg").src) $("vImg").removeAttribute("src");
+  const lt = setTimeout(() => { if (t === vToken) $("vLoad").hidden = false; }, 250);
+  try {
+    const raw = await getImg("full", p);
+    if (t !== vToken) return;
+    if (vUrl) URL.revokeObjectURL(vUrl);
+    vUrl = URL.createObjectURL(new Blob([raw], { type: "image/jpeg" })); $("vImg").src = vUrl; $("vLoad").hidden = true;
+    // Fetch the neighbours in the background so swiping is instant.
+    for (const n of [vIdx + 1, vIdx - 1]) if (vList[n]) getImg("full", vList[n]).catch(() => {});
+  } catch { if (t === vToken) { $("vLoad").textContent = "読み込めませんでした"; $("vLoad").hidden = false; } }
+  finally { clearTimeout(lt); }
+}
+$("vClose").onclick = () => closeViewer();
+async function saveMeta(p, at) { await api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "", ...(at ? { at } : {}) } }); }
+async function saveMemo() {
+  const p = vList[vIdx]; if (!p) return; const v = $("vMemo").value.trim();
+  if (v === (p.memo || "")) return; p.memo = v;
+  try { await saveMeta(p); renderPhotos(); } catch { toast("メモを保存できませんでした"); }
+}
+$("vMemo").addEventListener("change", saveMemo);
+$("vMemo").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+// ---- photo actions (from the viewer or a long press) ----
+async function changePhotoDate(p) {
+  const mates = runOf(p.id);
+  const r = await dateSheet("日付を変える", ymd(new Date(p.at)), mates.length > 1 ? "一緒に並んでいる写真（" + mates.length + "枚）もまとめて変える" : null);
+  if (!r) return false;
+  const list = r.all && mates.length > 1 ? mates : [p];
+  try {
+    for (const x of list) { const at = moveAt(x.at, r.day); x.date = r.day; await saveMeta(x, at); x.at = at; }
+    sortPhotos(); renderPhotos();
+    toast(list.length > 1 ? list.length + "枚の日付を変えました" : "日付を変えました"); return true;
+  } catch { toast("保存できませんでした"); return false; }
+}
+async function sharePhoto(p) {
+  let raw; try { raw = await getImg("full", p); } catch { toast("読み込めませんでした"); return; }
+  const f = new File([raw], (cur ? cur.name : "photo").replace(/[\\/:*?"<>|]/g, "") + "_" + p.date + ".jpg", { type: "image/jpeg" });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch {} }
+  else { const u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+}
+async function deletePhoto(p) {
+  if (!(await confirmDel("この写真を削除", "元に戻せません。"))) return false;
+  try {
+    await api("photos/" + p.id, { method: "DELETE" }); cdel("t:" + p.id, "f:" + p.id, "pt:" + p.id, "pf:" + p.id);
+    const k = photos.indexOf(p); if (k >= 0) photos.splice(k, 1);
+    if (vList !== photos) { const q = vList.indexOf(p); if (q >= 0) vList.splice(q, 1); }
+    if (cur) cur.n = Math.max(0, cur.n - 1);
+    if (thumbs.has(p.id)) { URL.revokeObjectURL(thumbs.get(p.id)); thumbs.delete(p.id); }
+    renderPhotos(); return true;
+  } catch { toast("削除できませんでした"); return false; }
+}
+function photoMenu(p, chat) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "写真（" + dayLabel(ymd(new Date(p.at))) + "）"));
+    const mn = el("div", "menu"), dt = el("button", null, "日付を変える"), sv = el("button", null, "保存"), dl = el("button", "del", "削除");
+    const grp = (chat ? runOf(p.id) : photos.filter(x => x.date === p.date)).filter(x => x.id !== p.id);
+    if (grp.length) { const sw = el("button", null, "順番を入れ替える"); sw.onclick = () => { done(); swapPhoto(p, grp); }; mn.append(sw); }
+    const mm = el("button", null, p.memo ? "メモを直す" : "メモを書く"); mm.onclick = () => { done(); editMemo(p); };
+    dt.onclick = () => { done(); changePhotoDate(p); };
+    sv.onclick = () => { done(); sharePhoto(p); };
+    dl.onclick = () => { done(); deletePhoto(p); };
+    mn.append(mm, dt, sv, dl); sh.append(mn);
+    const row = el("div", "row"), c = el("button", null, "閉じる"); c.onclick = () => done(); row.append(c); sh.append(row);
+  });
+}
+function editMemo(p) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "メモ"));
+    const i = el("input"); i.type = "text"; i.value = p.memo || ""; i.maxLength = 200; i.placeholder = "例：回収前・残なし"; i.enterKeyHint = "done"; sh.append(i);
+    sh.append(el("p", "note", "空にして保存するとメモを消します。"));
+    const row = el("div", "row"), c = el("button", null, "やめる"), o = el("button", "ok", "保存");
+    c.onclick = () => done();
+    o.onclick = async () => {
+      const v = i.value.trim(); done(); if (v === (p.memo || "")) return;
+      const old = p.memo; p.memo = v;
+      try { await saveMeta(p); if (cur) cdel("l:" + cur.id); renderPhotos(); setTab(tab); } catch (e) { p.memo = old; if (e.status !== 401) toast("メモを保存できませんでした"); }
+    };
+    i.addEventListener("keydown", (e) => { if (e.key === "Enter") o.click(); });
+    row.append(c, o); sh.append(row); setTimeout(() => i.focus(), 50);
+  });
+}
+// Swap the order of two photos in the same group by exchanging their post times.
+function swapPhoto(p, grp) {
+  sheet((sh, done) => {
+    sh.append(el("h2", null, "どの写真と入れ替える？"));
+    const g = el("div", "swg");
+    for (const q of grp) {
+      const b = el("button", "pt"), im = el("img"); im.alt = ""; b.append(im); g.append(b);
+      if (thumbs.has(q.id)) im.src = thumbs.get(q.id);
+      else getImg("thumb", q).then(raw => { thumbs.set(q.id, URL.createObjectURL(new Blob([raw], { type: "image/jpeg" }))); im.src = thumbs.get(q.id); }).catch(() => {});
+      b.onclick = async () => {
+        done(); const a1 = p.at, a2 = q.at === p.at ? q.at + 1 : q.at;
+        try {
+          await Promise.all([api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "", at: a2 } }), api("photos/" + q.id, { method: "PATCH", body: { date: q.date, memo: q.memo || "", at: a1 } })]);
+          p.at = a2; q.at = a1; sortPhotos(); renderPhotos(); setTab(tab); toast("入れ替えました");
+        } catch (e) { if (e.status !== 401) toast("入れ替えられませんでした"); }
+      };
+    }
+    sh.append(g);
+    const row = el("div", "row"), c = el("button", null, "やめる"); c.onclick = () => done(); row.append(c); sh.append(row);
+  });
+}
+// Photo tile: hold, then move the finger to drag it to a new place in its group; hold and let go without moving to open the menu.
+function dragTile(b, menu, chat) {
+  // The dragged tile never moves in the DOM (iPhone stops sending touch events to a moved node); only CSS order changes.
+  let t = null, x0 = 0, y0 = 0, lifted = false, dragging = false, eat = false, gx = 0, gy = 0, box = null, ord = [], start = "", auto = 0, fx = 0, fy = 0;
+  const sc = SC();
+  const place = () => { b.style.transform = ""; const r = b.getBoundingClientRect(); b.style.transform = "translate(" + (fx - gx - r.left) + "px," + (fy - gy - r.top) + "px) scale(1.05)"; };
+  const reorder = () => {
+    const o = document.elementFromPoint(fx, fy), s = o && o.closest && o.closest(".pt,.th"), j = s ? ord.indexOf(s) : -1;
+    if (j >= 0 && s !== b) { ord.splice(ord.indexOf(b), 1); ord.splice(j, 0, b); ord.forEach((x, i) => x.style.order = i); }
+    place();
+  };
+  const tick = () => {
+    if (!dragging) { auto = 0; return; }
+    const r = sc.getBoundingClientRect(), d = fy < r.top + 60 ? -8 : fy > r.bottom - 60 ? 8 : 0;
+    if (d) { sc.scrollTop += d; reorder(); }
+    auto = requestAnimationFrame(tick);
+  };
+  const onMove = (e) => {
+    const q = e.touches[0]; if (!q || !lifted) return;
+    if (e.cancelable) e.preventDefault(); fx = q.clientX; fy = q.clientY;
+    if (!dragging && (Math.abs(fx - x0) > 8 || Math.abs(fy - y0) > 8) && ord.length > 1) {
+      dragging = true; box.classList.add("dragging"); auto = requestAnimationFrame(tick);
+    }
+    if (dragging) reorder(); else place();
+  };
+  const onEnd = (e) => { if (e && e.cancelable) e.preventDefault(); end(); };
+  const unhook = () => { document.removeEventListener("touchmove", onMove, { passive: false }); document.removeEventListener("touchend", onEnd); document.removeEventListener("touchcancel", onEnd); };
+  const end = async () => {
+    clearTimeout(t); t = null; if (!lifted) return;
+    unhook(); lifted = false; b.classList.remove("lift"); b.style.transform = ""; if (box) box.classList.remove("dragging"); cancelAnimationFrame(auto);
+    if (!dragging) { menu(); return; }
+    dragging = false;
+    const ids = ord.map(x => x.dataset.id);
+    if (ids.join() === start) return;
+    const list = ids.map(id => photos.find(p => p.id === id)).filter(Boolean);
+    const ats = list.map(p => p.at).sort((a, c) => chat ? a - c : c - a);
+    for (let k = 1; k < ats.length; k++) if (chat ? ats[k] <= ats[k - 1] : ats[k] >= ats[k - 1]) ats[k] = ats[k - 1] + (chat ? 1 : -1);
+    const ch = list.map((p, k) => [p, ats[k]]).filter(([p, a]) => p.at !== a);
+    try {
+      await Promise.all(ch.map(([p, a]) => api("photos/" + p.id, { method: "PATCH", body: { date: p.date, memo: p.memo || "", at: a } })));
+      for (const [p, a] of ch) p.at = a;
+      if (cur) cdel("l:" + cur.id);
+    } catch (e) { if (e.status !== 401) toast("並べ替えられませんでした"); }
+    const keep = sc.scrollTop; sortPhotos(); renderPhotos(); setTab(tab); sc.scrollTop = keep;
+  };
+  b.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1) { clearTimeout(t); t = null; return; }
+    eat = false; x0 = fx = e.touches[0].clientX; y0 = fy = e.touches[0].clientY; clearTimeout(t);
+    t = setTimeout(() => {
+      t = null; lifted = true; eat = true; box = b.parentNode; ord = [...box.children].filter(x => x.dataset.id); start = ord.map(x => x.dataset.id).join();
+      const r = b.getBoundingClientRect(); gx = x0 - r.left; gy = y0 - r.top;
+      b.classList.add("lift"); place(); if (navigator.vibrate) navigator.vibrate(15);
+      document.addEventListener("touchmove", onMove, { passive: false }); document.addEventListener("touchend", onEnd); document.addEventListener("touchcancel", onEnd);
+    }, 450);
+  }, { passive: true });
+  b.addEventListener("touchmove", (e) => { const q = e.touches[0]; if (!lifted && t && q && (Math.abs(q.clientX - x0) > 10 || Math.abs(q.clientY - y0) > 10)) { clearTimeout(t); t = null; } }, { passive: true });
+  b.addEventListener("touchend", () => { if (!lifted) { clearTimeout(t); t = null; } });
+  b.addEventListener("touchcancel", () => { if (!lifted) { clearTimeout(t); t = null; } });
+  b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!lifted && !eat) menu(); });
+  b.addEventListener("click", (e) => { if (eat) { eat = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+// Long press (or right click) opens a menu; the tap that ends a long press is ignored.
+function longPress(b, fn) {
+  let t = null, x0 = 0, y0 = 0, fired = false;
+  const stop = () => { clearTimeout(t); t = null; };
+  b.addEventListener("touchstart", (e) => { if (e.touches.length !== 1) return stop(); fired = false; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; stop(); t = setTimeout(() => { t = null; fired = true; b.classList.add("pressed"); setTimeout(() => b.classList.remove("pressed"), 200); fn(); }, 500); }, { passive: true });
+  b.addEventListener("touchmove", (e) => { const q = e.touches[0]; if (q && (Math.abs(q.clientX - x0) > 10 || Math.abs(q.clientY - y0) > 10)) stop(); }, { passive: true });
+  b.addEventListener("touchend", (e) => { stop(); if (fired) e.preventDefault(); });
+  b.addEventListener("touchcancel", stop);
+  b.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!fired) fn(); });
+  b.addEventListener("click", (e) => { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+$("vDateBtn").onclick = async () => {
+  const p = vList[vIdx]; if (!p) return; const id = p.id;
+  if (await changePhotoDate(p)) { vList = vChat ? chatOrder() : photos; vIdx = vList.findIndex(x => x.id === id); showPhoto(); }
+};
+$("vShare").onclick = () => { const p = vList[vIdx]; if (p) sharePhoto(p); };
+$("vDel").onclick = async () => {
+  const p = vList[vIdx]; if (!p) return;
+  if (await deletePhoto(p)) { if (!vList.length) closeViewer(); else { vIdx = Math.min(vIdx, vList.length - 1); showPhoto(); } }
+};
+// swipe left/right to move, drag down or tap outside the photo to close
+(() => { let x0 = null, y0 = 0, mode = null; const b = $("vImgBox"), im = $("vImg"), vw = $("viewer");
+  // Zoom: two-finger pinch (up to 6x), one finger moves the zoomed photo, double tap zooms in or back out.
+  let z = 1, tx = 0, ty = 0, pz = null, pan = null;
+  const fit = () => { const bw = b.clientWidth, bh = b.clientHeight, nw = im.naturalWidth || bw, nh = im.naturalHeight || bh, s = Math.min(1, bw / nw, bh / nh); return { bw, bh, w: nw * s, h: nh * s }; };
+  const clamp = () => { const f = fit(), mx = Math.max(0, (f.w * z - f.bw) / 2), my = Math.max(0, (f.h * z - f.bh) / 2); tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty)); };
+  const apply = (anim) => { im.style.transition = anim ? "transform .2s" : ""; im.style.transform = z === 1 && !tx && !ty ? "" : "translate(" + tx + "px," + ty + "px) scale(" + z + ")"; };
+  window.resetZoom = () => { z = 1; tx = ty = 0; pz = pan = null; apply(false); };
+  const ctr = () => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const zoomAt = (nz, mx, my, z0, tx0, ty0, mx0, my0) => { const [cx, cy] = ctr(); z = nz; tx = mx - cx - (mx0 - cx - tx0) * z / z0; ty = my - cy - (my0 - cy - ty0) * z / z0; clamp(); };
+  const reset = (anim) => { im.style.transition = anim ? "transform .2s" : ""; im.style.transform = ""; vw.style.background = ""; };
+  b.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) {
+      x0 = null; mode = null; vw.style.background = "";
+      const [a, c] = e.touches; pz = { d: Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY) || 1, z, tx, ty, mx: (a.clientX + c.clientX) / 2, my: (a.clientY + c.clientY) / 2 };
+      im.style.transition = ""; return;
+    }
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (z > 1) { pan = { x: t.clientX, y: t.clientY, tx, ty, moved: false }; x0 = null; return; }
+    x0 = t.clientX; y0 = t.clientY; mode = null; im.style.transition = "";
+  }, { passive: true });
+  b.addEventListener("touchmove", (e) => {
+    if (pz && e.touches.length === 2) {
+      e.preventDefault(); const [a, c] = e.touches, d = Math.hypot(a.clientX - c.clientX, a.clientY - c.clientY);
+      zoomAt(Math.min(6, Math.max(1, pz.z * d / pz.d)), (a.clientX + c.clientX) / 2, (a.clientY + c.clientY) / 2, pz.z, pz.tx, pz.ty, pz.mx, pz.my); apply(false); return;
+    }
+    if (pan && e.touches.length === 1) {
+      e.preventDefault(); const t = e.touches[0]; if (Math.abs(t.clientX - pan.x) + Math.abs(t.clientY - pan.y) > 6) pan.moved = true;
+      tx = pan.tx + t.clientX - pan.x; ty = pan.ty + t.clientY - pan.y; clamp(); apply(false); return;
+    }
+    if (x0 == null || e.touches.length !== 1) return; const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (!mode && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) mode = dy > 0 && Math.abs(dy) > Math.abs(dx) ? "down" : "side";
+    if (mode === "down") { const d = Math.max(0, dy); im.style.transform = "translateY(" + d + "px) scale(" + Math.max(.8, 1 - d / 1500) + ")"; vw.style.background = "rgba(0,0,0," + Math.max(.3, 1 - d / 400) + ")"; }
+  }, { passive: false });
+  b.addEventListener("touchend", (e) => {
+    if (pz) { if (e.touches.length < 2) { if (z < 1.05) { z = 1; tx = ty = 0; apply(true); } pz = null; if (e.touches.length === 1 && z > 1) { const t = e.touches[0]; pan = { x: t.clientX, y: t.clientY, tx, ty, moved: true }; } } return; }
+    if (pan) { if (!e.touches.length) { if (!pan.moved) { const t = e.changedTouches[0]; tapAt(t.clientX, t.clientY); } pan = null; } return; }
+    if (x0 == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (!mode && Math.abs(dx) < 10 && Math.abs(dy) < 10) tapAt(t.clientX, t.clientY);
+    if (mode === "down") { if (dy > 90) { reset(false); closeViewer(); } else reset(true); mode = null; return; }
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) { const n = vIdx + (dx < 0 ? 1 : -1); if (n >= 0 && n < vList.length) { saveMemo(); vIdx = n; showPhoto(); } } mode = null; });
+  b.addEventListener("touchcancel", () => { x0 = null; mode = null; pz = pan = null; if (z === 1) reset(true); });
+  // Double tap on the photo: zoom in there, or back out.
+  let tapT = 0, dblAt = 0;
+  const tapAt = (x, y) => {
+    const now = Date.now();
+    if (now - tapT < 300) { tapT = 0; dblAt = now; if (z > 1) { z = 1; tx = ty = 0; } else zoomAt(2.5, x, y, 1, 0, 0, x, y); apply(true); }
+    else tapT = now;
+  };
+  // A tap on the black area around the photo closes it (not while zoomed in).
+  b.addEventListener("click", (e) => {
+    if (z > 1) return;
+    if (e.target === im) { const r = im.getBoundingClientRect(), nw = im.naturalWidth, nh = im.naturalHeight;
+      if (nw && nh) { const sc = Math.min(r.width / nw, r.height / nh), w = nw * sc, h = nh * sc, l = r.left + (r.width - w) / 2, tp = r.top + (r.height - h) / 2;
+        if (e.clientX >= l && e.clientX <= l + w && e.clientY >= tp && e.clientY <= tp + h) return; } else return; }
+    const at = Date.now(); setTimeout(() => { if (dblAt < at - 400 && z === 1 && !$("viewer").hidden) closeViewer(); }, 320);
+  });
+})();
+
+// ---- start ----
+(async () => {
+  const m = await memGet();
+  if (m && m.dek && m.token) { S = { dek: m.dek, token: m.token, remembered: true }; await goHome(); if (!S.dek) return; }
+  else startLock();
+})();
+</script>
+</body></html>

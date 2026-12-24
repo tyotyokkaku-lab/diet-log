@@ -16,14 +16,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="社用車">
-<link rel="stylesheet" href="style.css?v=1.2.4">
+<link rel="stylesheet" href="style.css?v=1.2.9">
 </head>
 <body>
 <header class="topbar"><h1 id="appTitle">🚗 社用車メンテナンス</h1></header>
 <div class="wrap">
 
 <div id="banner" class="banner hide"></div>
-<div class="modes" id="modes"><button data-m="maint" class="on">🔧 メンテナンス</button><button data-m="safe">🛡 安全管理(軽貨物)</button></div>
+<div class="modes" id="modes"><button data-m="maint" class="on">🔧 メンテナンス</button><button data-m="safe">🛡 安全管理</button><button data-m="set">⚙ 設定</button></div>
 
 <div id="modeSafe" class="hide">
 <div id="azSync" class="banner hide"></div>
@@ -62,9 +62,11 @@
 </div>
 <div class="two">
 <div><label for="kmDate">日付</label><input type="date" id="kmDate"></div>
-<div><label for="kmVal">総走行距離 (km)</label><input type="number" inputmode="numeric" id="kmVal" placeholder="例 159333"></div>
+<div><label for="kmVal">メーター (下3桁でOK)</label><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="kmVal" placeholder="例 340"></div>
 </div>
+<div class="kmfull" id="kmFull"></div>
 <button class="btn" id="kmSave">記録する</button>
+<button class="btn sec" id="kmRest">🅿 この日は乗っていない(0km)</button>
 <div class="msg" id="kmMsg"></div>
 </div>
 <div class="card" id="status"></div>
@@ -124,6 +126,17 @@
 </div>
 </section>
 
+</div><!-- /modeMaint -->
+
+<div id="modeSet" class="hide">
+<div class="card">
+<b>アプリの更新</b>
+<div class="note" id="updState">今のバージョン</div>
+<button class="btn" id="updBtn">最新バージョンに更新</button>
+<div class="msg" id="updMsg"></div>
+<div class="note">記録はそのまま残ります。画面が古いままのときに押してください。</div>
+</div>
+
 <div class="card">
 <b>過去データの取り込み(Excel)</b>
 <div class="note">Excelの「日付」と「おわり」の列をコピーして貼り付けてください。A〜D列をまとめてコピーしてもOKです。すでに記録がある日付は上書きしません。</div>
@@ -142,8 +155,6 @@
 </div>
 <button class="btn sec" id="sSave">設定を保存</button>
 </div>
-
-</div><!-- /modeMaint -->
 
 <div class="card">
 <b>バックアップ・引っ越し</b>
@@ -181,10 +192,12 @@
 </div>
 
 <div class="foot" id="foot"></div>
+</div><!-- /modeSet -->
+
 </div>
 <div id="azSheet" class="sheet hide" role="dialog" aria-modal="true"></div>
 <div id="printArea"></div>
-<script src="app.js?v=1.2.4"></script>
-<script src="anzen.js?v=1.2.4"></script>
+<script src="app.js?v=1.2.9"></script>
+<script src="anzen.js?v=1.2.9"></script>
 </body>
 </html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <title>名簿チェック</title>
+  <meta name="theme-color" content="#1d2b3a">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="名簿チェック">
+  <link rel="stylesheet" href="style.css?v=2026-12-24f">
+</head>
+<body>
+<header><div class="wrap"><h1>名簿チェック</h1><button class="link" id="reset">最初から</button></div></header>
+<main class="wrap">
+  <section class="side" aria-labelledby="h-photos">
+    <div class="side-h"><h2 id="h-photos">写真</h2><span class="n" id="n"></span></div>
+    <p class="hint">紙の名簿とスプレッドシートの写真を、まとめて選んでください。どちらの写真かは自動で見分けます。左端の番号の列も写してください。</p>
+    <div class="thumbs" id="thumbs"></div>
+    <p class="hint" id="kind-hint" hidden>「紙」「シート」が違っていたら、押すと入れ替わります。</p>
+    <button class="btn" id="add">写真を選ぶ・撮る</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </section>
+  <button class="btn primary" id="go" disabled>読み取ってくらべる</button>
+  <p id="status" class="status" role="status" hidden></p>
+
+  <p id="lack" class="status err" role="status" hidden></p>
+  <div id="result" aria-live="polite"></div>
+
+  <details id="lists" hidden>
+    <summary>読み取った名前を見る・直す</summary>
+    <p class="hint">名前を直すと、上の結果もすぐ変わります。空にすると、その人は外れます。</p>
+    <div id="list-body"></div>
+  </details>
+
+  <details id="settings">
+    <summary>設定</summary>
+    <p class="hint">写真の読み取りに Claude の APIキーを使います。キーはこのスマホの中にだけ保存されます。食事ログなどに入れたキーがあれば、それを使います。</p>
+    <p>いまの状態：<b id="keyStatus">未設定</b></p>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="APIキー">
+    <div class="row">
+      <button class="btn" id="saveKey">保存する</button>
+      <button class="btn" id="checkKey" hidden>キーが使えるか確認する</button>
+      <button class="btn" id="delKey" hidden>キーを消す</button>
+    </div>
+    <p id="keyMsg" role="status"></p>
+    <details id="memo">
+    <summary>覚えた「同じ人」 <span class="n" id="memo-n"></span></summary>
+    <p class="hint">「要確認」で「同じ人」を選んだ組です。間違えて選んだときは消すと、また聞くようになります。</p>
+    <ul id="memo-list"></ul>
+    </details>
+    <p class="hint">写真は読み取りのために Anthropic（Claude）に送られます。このアプリは写真を保存しません。読み取った名前は、アプリを閉じると消えます。覚えた「同じ人」の名前だけは、このスマホの中に残ります。</p>
+    <p class="hint">バージョン：<span id="appVersion"></span></p>
+    <button class="btn" id="forceUpdate">最新バージョンに更新</button>
+  </details>
+</main>
+<script type="module" src="app.js?v=2026-12-24f"></script>
+</body>
+</html>

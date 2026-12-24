@@ -1,7 +1,7 @@
 // 社用車メンテナンス
 // サーバー未接続:データはこの端末のブラウザ内(IndexedDB)だけに保存
 // サーバー接続中:サーバー(Cloudflare Workers + D1)が正。この端末には表示用の控えを保存
-const APP_VERSION = "1.2.4";
+const APP_VERSION = "1.2.9";
 
 const $ = id => document.getElementById(id);
 const pad2 = n => String(n).padStart(2, "0");
@@ -152,7 +152,9 @@ function render() {
   const dl = dailyList(), last = dl[0];
   $("status").innerHTML = `<div class="stat"><div><div class="k">現在の総走行距離</div><div class="v">${last ? fmt(last.odo) + " km" : "—"}</div></div><div><div class="k">${last && last.diff != null ? (last.date === today() ? "今日の走行" : "直近の走行(" + last.date.slice(5) + ")") : "今日の走行"}</div><div class="v">${last && last.diff != null ? fmt(last.diff) + " km" : "—"}</div></div></div>`
     + statusBlock("オイル", S.oil, S.set.oilKm, S.set.oilMo) + statusBlock("タイヤ", S.tire, S.set.tireKm, S.set.tireMo);
-  $("kmList").innerHTML = dl.length ? (kmAll ? dl : dl.slice(0, 60)).map(r => `<div class="row"><div><div class="big">${fmt(r.odo)} km</div><div class="d">${esc(r.date)}${r.diff != null && r.days > 1 ? `(${r.days}日間)` : ""}</div></div><div style="text-align:right"><div class="big">${r.diff != null ? "+" + fmt(r.diff) + " km" : "初回"}</div><button class="del" data-d="km" data-id="${esc(r.id)}">削除</button></div></div>`).join("") : '<div class="d">まだ記録がありません</div>';
+  $("kmList").innerHTML = dl.length ? (kmAll ? dl : dl.slice(0, 60)).map(r => r.id === kmEditId
+    ? `<div class="row kedit"><div class="two"><div><label for="keDate">日付</label><input type="date" id="keDate" value="${esc(r.date)}"></div><div><label for="keOdo">総走行距離 (km)</label><input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="keOdo" value="${r.odo}"></div></div><div class="two"><button class="btn" id="keSave">保存</button><button class="btn sec" id="keCancel">やめる</button></div><div class="msg" id="keMsg"></div></div>`
+    : `<div class="row"><div class="kmTap" data-id="${esc(r.id)}" role="button" tabindex="0"><div class="big">${fmt(r.odo)} km</div><div class="d">${esc(r.date)}${r.diff != null && r.days > 1 ? `(${r.days}日間)` : ""} <span class="edh" aria-label="修正">✎</span></div></div><div style="text-align:right"><div class="big">${r.diff != null ? "+" + fmt(r.diff) + " km" : "初回"}</div><button class="del" data-d="km" data-id="${esc(r.id)}">削除</button></div></div>`).join("") : '<div class="d">まだ記録がありません</div>';
   for (const k of ["oil", "tire"]) {
     const l = sortAsc(S[k]).reverse();
     $(k + "List").innerHTML = l.length ? l.map(r => `<div class="row"><div><div class="big">${esc(r.date)}${r.type ? " " + esc(r.type) : ""}</div><div class="d">${fmt(r.odo)} km${r.note ? " / " + esc(r.note) : ""}</div></div><button class="del" data-d="${k}" data-id="${esc(r.id)}">削除</button></div>`).join("") : '<div class="d">まだ記録がありません</div>';
@@ -170,8 +172,32 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
 });
 
 // 削除は「もう一度タップ」方式
+// 走行距離の履歴:日付や距離をタップすると、その場で直せる
+let kmEditId = null, keArm = null;
+async function saveKmEdit() {
+  const r = S.km.find(x => x.id === kmEditId); if (!r) { kmEditId = null; render(); return; }
+  const msg = $("keMsg"), date = $("keDate").value, odo = parseInt(String($("keOdo").value).replace(/[^\d]/g, ""), 10);
+  if (!date || isNaN(odo)) { msg.textContent = "日付と距離を入れてください。"; return; }
+  if (date === r.date && odo === r.odo) { kmEditId = null; render(); return; }
+  const other = S.km.find(x => x.date === date && x.id !== r.id);
+  if (other && keArm !== date) { keArm = date; msg.textContent = `${date} にはすでに ${fmt(other.odo)}km の記録があります。置き換えるなら、もう一度「保存」を押してください。`; return; }
+  $("keSave").disabled = true;
+  try {
+    await remote(async () => {
+      await api("POST", "/api/odometer", { id: r.id, date, odo, force: true });
+      if (date !== r.date) await api("DELETE", "/api/odometer/" + r.date);
+    });
+  } catch (e) { $("keSave").disabled = false; msg.textContent = "直せませんでした:" + e.message; return; }
+  S.km = S.km.filter(x => x.id !== r.id && x.date !== date);
+  S.km.push({ id: r.id, date, odo });
+  kmEditId = null; keArm = null; save(); render(); toast("直しました");
+}
 document.addEventListener("click", e => {
   if (e.target.id === "kmMore") { kmAll = true; render(); return; }
+  const kt = e.target.closest(".kmTap");
+  if (kt) { kmEditId = kt.dataset.id; keArm = null; render(); const o = $("keOdo"); if (o) o.scrollIntoView({ block: "center" }); return; }
+  if (e.target.id === "keCancel") { kmEditId = null; render(); return; }
+  if (e.target.id === "keSave") { saveKmEdit(); return; }
   const b = e.target.closest(".del"); if (!b) return;
   if (b.dataset.arm !== "1") {
     b.dataset.arm = "1"; b.textContent = "もう一度タップで削除";
@@ -187,11 +213,42 @@ document.addEventListener("click", e => {
 });
 
 let busy = false;
+// 下3桁だけの入力を、前回の記録から6桁に直す(下3桁が前回より小さければ、上の桁が1つ繰り上がったとみなす)
+// 例:前回159,999 → 「2」で160,002 / 前回160,982 → 「50」で161,050。4桁以上ならそのままの値
+const prevKm = date => S.km.filter(r => r.date < date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+function expandOdo(raw, date) {
+  const t = String(raw || "").replace(/[^\d]/g, "");
+  if (!t) return null;
+  const n = parseInt(t, 10);
+  if (t.length > 3) return { odo: n, short: false };
+  const prev = prevKm(date);
+  if (!prev) return { err: "前の記録がないので、メーターの数字をすべて(6桁)入れてください。" };
+  let odo = Math.floor(prev.odo / 1000) * 1000 + n;
+  if (odo < prev.odo) odo += 1000;
+  return { odo, short: true };
+}
+function showFull() {
+  const date = $("kmDate").value, x = expandOdo($("kmVal").value, date), el = $("kmFull");
+  if (!x) { el.textContent = ""; return; }
+  if (x.err) { el.textContent = x.err; return; }
+  const prev = prevKm(date);
+  el.textContent = `→ ${fmt(x.odo)} km` + (prev ? `(前回から ${x.odo - prev.odo >= 0 ? "+" : ""}${fmt(x.odo - prev.odo)} km)` : "");
+}
+$("kmVal").addEventListener("input", showFull);
+$("kmDate").addEventListener("change", showFull);
+
 $("kmSave").onclick = async () => {
   if (busy) return;
-  const date = $("kmDate").value, odo = parseInt($("kmVal").value, 10);
-  if (!date || isNaN(odo)) { $("kmMsg").textContent = "日付と距離を入力してください。"; return; }
-  const prev = S.km.filter(r => r.date < date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  const date = $("kmDate").value, x = expandOdo($("kmVal").value, date);
+  if (!date || !x) { $("kmMsg").textContent = "日付と距離を入力してください。"; return; }
+  if (x.err) { $("kmMsg").textContent = x.err; return; }
+  const odo = x.odo;
+  const prev = prevKm(date);
+  if (x.short && prev && odo - prev.odo > 500 && kmWarn !== odo) {
+    kmWarn = odo;
+    $("kmMsg").textContent = `${fmt(odo)}km(前回から ${fmt(odo - prev.odo)}km)として記録します。合っていれば、もう一度「記録する」を押してください。`;
+    return;
+  }
   if (prev && odo < prev.odo && kmWarn !== odo) {
     kmWarn = odo;
     $("kmMsg").textContent = `前回(${fmt(prev.odo)}km)より小さい値です。このままなら、もう一度「記録する」を押してください。`;
@@ -213,11 +270,30 @@ $("kmSave").onclick = async () => {
   S.km.push({ id, date, odo });
   save();
   $("kmMsg").textContent = prev ? `記録しました。前回から ${fmt(odo - prev.odo)} km 走行。` : "記録しました。";
-  $("kmVal").value = ""; $("oilKm").value = ""; $("tireKm").value = "";
+  $("kmVal").value = ""; $("oilKm").value = ""; $("tireKm").value = ""; $("kmFull").textContent = "";
   $("photoCam").value = ""; $("photoLib").value = ""; $("prev").style.display = "none"; $("readMsg").textContent = "";
   render();
 };
 $("kmVal").addEventListener("input", () => { kmWarn = null; });
+// 車に乗っていない日:前回と同じ距離を記録して、0km走行にする
+let restArm = null;
+$("kmRest").onclick = () => {
+  if (busy) return;
+  const date = $("kmDate").value;
+  if (!date) { $("kmMsg").textContent = "日付を入れてください。"; return; }
+  const prev = S.km.filter(r => r.date < date).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  if (!prev) { $("kmMsg").textContent = "この日より前の記録がないので、距離を入れて「記録する」を押してください。"; return; }
+  const same = S.km.find(r => r.date === date);
+  if (same && same.odo !== prev.odo && restArm !== date) {
+    restArm = date; $("kmRest").textContent = "もう一度タップで0kmに置き換え";
+    $("kmMsg").textContent = `${date.slice(5).replace("-", "/")}はすでに ${fmt(same.odo)}km の記録があります。0km走行(${fmt(prev.odo)}km)に置き換えるなら、もう一度押してください。`;
+    setTimeout(() => { restArm = null; $("kmRest").textContent = "🅿 この日は乗っていない(0km)"; }, 4000);
+    return;
+  }
+  restArm = null; $("kmRest").textContent = "🅿 この日は乗っていない(0km)";
+  $("kmVal").value = prev.odo; kmWarn = null;
+  $("kmSave").click();
+};
 
 async function addRec(kind, row, done) {
   try { await remote(() => api("POST", "/api/" + kind, row)); } catch (e) { return; }
@@ -264,7 +340,7 @@ const onPhoto = async e => {
     msg.textContent = "メーターを読み取り中…";
     const r = await api("POST", "/api/read-meter", { image: dataUrl, date: $("kmDate").value });
     if (r && r.odometer != null) {
-      $("kmVal").value = r.odometer; kmWarn = null;
+      $("kmVal").value = r.odometer; kmWarn = null; showFull();
       msg.textContent = r.confidence === "low" ? "読み取りに自信がありません。写真と見比べて確認してください。" : "読み取り結果を確認して「記録する」を押してください。";
     } else msg.textContent = "数字を読み取れませんでした。手入力してください。";
   } catch (err) { msg.textContent = (err && err.message ? err.message : "読み取りに失敗しました。") + " 数字を手入力してください。"; }
@@ -456,6 +532,27 @@ function renderChart() {
 document.querySelectorAll("#chSeg button").forEach(b => b.onclick = () => { chN = +b.dataset.n; renderChart(); });
 let chRT = null, chW = window.innerWidth;
 window.addEventListener("resize", () => { if (window.innerWidth === chW) return; chW = window.innerWidth; clearTimeout(chRT); chRT = setTimeout(renderChart, 200); });
+
+// ---- アプリの更新(設定タブ) ----
+// 公開中の index.html を見て、最新のバージョンを調べる
+window.checkUpdate = async () => {
+  $("updState").textContent = "今のバージョン " + APP_VERSION + " ・ 最新を確認中…";
+  try {
+    const r = await fetch("index.html?t=" + Date.now(), { cache: "no-store" });
+    const m = (await r.text()).match(/app\.js\?v=([\d.]+)/);
+    if (!m) throw new Error();
+    $("updState").textContent = "今のバージョン " + APP_VERSION + (m[1] === APP_VERSION ? " ・ 最新です" : " ・ 新しいバージョン " + m[1] + " があります");
+  } catch (e) { $("updState").textContent = "今のバージョン " + APP_VERSION + " ・ 最新を確認できませんでした(電波を確認してください)"; }
+};
+// 保存しておいた画面を消して、最新を読み込み直す(記録は IndexedDB・localStorage にあるので消えない)
+$("updBtn").onclick = async () => {
+  $("updBtn").disabled = true; $("updMsg").textContent = "更新中…";
+  try {
+    if ("serviceWorker" in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(g => g.update().catch(() => {}))); }
+    if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.filter(k => k.startsWith("car-")).map(k => caches.delete(k))); }
+  } catch (e) {}
+  location.replace(location.pathname + "?u=" + Date.now());
+};
 
 // ---- オフライン対応(Service Worker) ----
 if ("serviceWorker" in navigator) {

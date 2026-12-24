@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="食事ログ">
-  <link rel="stylesheet" href="style.css?v=2026-12-05b">
+  <link rel="stylesheet" href="style.css?v=2026-12-22d">
 </head>
 <body>
   <header class="topbar">
@@ -107,10 +107,12 @@
       </div>
 
       <div class="card">
-        <h2>マイ辞書</h2>
-        <p class="hint">記録したメニューは、ここに1人前の値で登録されます。次からはAIを使わずにすぐ計算できます。</p>
-        <input id="dictFilter" placeholder="絞り込み" class="filter">
-        <div id="dictTable"></div>
+        <details class="dict-box">
+          <summary><h2>マイ辞書<small id="dictCount"></small></h2></summary>
+          <p class="hint">記録したメニューは、ここに1人前の値で登録されます。次からはAIを使わずにすぐ計算できます。</p>
+          <input id="dictFilter" placeholder="絞り込み" class="filter">
+          <div id="dictTable"></div>
+        </details>
       </div>
 
       <div class="card">
@@ -206,6 +208,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js?v=2026-12-05b"></script>
+  <script type="module" src="app.js?v=2026-12-22d"></script>
 </body>
 </html>
