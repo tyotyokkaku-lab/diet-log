@@ -48,7 +48,8 @@ export function compare(paperRows, sheetRows, decided = {}) {
   };
   take((p, s) => flat(p.name) === flat(s.name));
   take((p, s) => sorted(p.name) === sorted(s.name)); // 姓と名の順番だけ違う
-  take((p, s) => decided[pairKey(p, s)] === "same");
+  const joined = []; // 「同じ人」と選んだことがある組
+  take((p, s) => decided[pairKey(p, s)] === "same" && joined.push({ p, s }));
   const cand = [];
   for (const p of paper) for (const s of sheet) {
     const d = near(p.name, s.name);
@@ -60,7 +61,7 @@ export function compare(paperRows, sheetRows, decided = {}) {
   return {
     added: sheet.filter((s) => !used.has(s)),   // シートにだけいる
     canceled: paper.filter((p) => !used.has(p)), // 紙にだけいる
-    check, same, paperCount: P.list.length, sheetCount: S.list.length, dupPaper: P.dup, dupSheet: S.dup,
+    check, joined, same, paperCount: P.list.length, sheetCount: S.list.length, dupPaper: P.dup, dupSheet: S.dup,
   };
 }
 
