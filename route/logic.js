@@ -106,6 +106,8 @@ export function resolveMarks(rows) {
   const list = named.filter((r) => r.min != null).sort((a, b) => b.min - a.min);
   return [...list, { ...last, min: 0 }].map((r, i, a) => ({ label: r.label, row: r.row, people: peopleOf(r), from: r.min, to: i ? a[i - 1].min - 1 : null }));
 }
-export const markOf = (marks, min) => min == null ? null : marks.find((m) => min >= m.from) ?? null;
+export const autoMark = (marks, min) => min == null ? null : marks.find((m) => min >= m.from) ?? null;
+// 手で変えたマーク（r.mark＝名前）があればそれ、なければシフトタイムから
+export const markOf = (marks, r) => (r.mark && marks.find((m) => m.label === r.mark)) || autoMark(marks, r.min);
 // 必要な人数の合計。マークのないルートは1人
-export const needPeople = (list, marks) => list.reduce((a, r) => a + (markOf(marks, r.min)?.people ?? 1), 0);
+export const needPeople = (list, marks) => list.reduce((a, r) => a + (markOf(marks, r)?.people ?? 1), 0);
