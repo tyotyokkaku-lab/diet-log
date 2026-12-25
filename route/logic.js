@@ -20,11 +20,11 @@ export function parseCount(s) {
 }
 export const sum = (list) => list.reduce((a, r) => a + (r.count ?? 0), 0);
 
-// 残りのルートを並べる。DSPを下にまとめる → 先に出す・後回し → 選んだ並び順
+// 残りのルートを並べる。先に出すルートが一番上 → DSPを下にまとめる → 後回し → 選んだ並び順
 export function order(routes, sort, dspLast) {
   const key = { time: (r) => -(r.min ?? -1), count: (r) => -(r.count ?? -1), added: () => 0 }[sort];
   return routes.filter((r) => !r.done).sort((a, b) =>
-    (dspLast ? !!a.dsp - !!b.dsp : 0) || b.prio - a.prio || key(a) - key(b) || a.no - b.no);
+    (b.prio > 0) - (a.prio > 0) || (dspLast ? !!a.dsp - !!b.dsp : 0) || b.prio - a.prio || key(a) - key(b) || a.no - b.no);
 }
 
 // 写真から読んだ行をまとめる。同じルートが2回出てきたら空いているところを埋める
@@ -36,7 +36,7 @@ export function tidy(rows) {
     const old = map.get(name);
     if (!old) { map.set(name, { ...r, name }); continue; }
     if (["min", "count"].some((k) => old[k] != null && r[k] != null && old[k] !== r[k])) { conflicts.push(name); old.unsure = true; }
-    old.min ??= r.min; old.count ??= r.count; old.area ||= r.area; old.note ||= r.note; old.dsp ||= r.dsp; old.unsure ||= r.unsure;
+    old.min ??= r.min; old.count ??= r.count; old.area ||= r.area; old.note ||= r.note; old.dsp ||= r.dsp; old.unsure ||= r.unsure; old.first ||= r.first;
   }
   return { rows: [...map.values()], conflicts: [...new Set(conflicts)] };
 }
@@ -54,18 +54,23 @@ export function diff(routes, rows) {
   return { added, changed, doneStill, gone: routes.filter((r) => !r.done && !got.has(r.name)) };
 }
 
-// 読んだリストを反映する。replace のときは、写っていないルートを「渡した」にする。印やメモは残す
-export function merge(routes, rows, replace, now) {
+// 「先に出す」の数。印を付けたルートは必ず入り、cut がそれより多ければ上からその数まで
+export const cutCount = (list, cut) => Math.max(cut, list.filter((r) => r.prio > 0).length);
+
+// 読んだリストを反映する。replace のときは、写っていないルートを「渡した」にする。印やメモは残す。
+// useFirst のときは、色の付いた行（first）を「先に出す」にし、色のない行の「先に出す」は外す
+export function merge(routes, rows, replace, now, useFirst) {
   const d = diff(routes, rows), got = new Map(rows.map((r) => [r.name, r]));
   let no = Math.max(0, ...routes.map((r) => r.no));
   const gone = new Set(d.gone.map((r) => r.name));
   return [
     ...routes.map((c) => {
       const r = got.get(c.name);
-      if (r) return { ...c, min: r.min ?? c.min, count: r.count ?? c.count, area: r.area || c.area, memo: c.memo || r.note || "", dsp: c.dsp || !!r.dsp };
+      if (r) return { ...c, min: r.min ?? c.min, count: r.count ?? c.count, area: r.area || c.area, memo: c.memo || r.note || "", dsp: c.dsp || !!r.dsp,
+        prio: !useFirst ? c.prio : r.first ? 1 : Math.min(c.prio, 0) };
       return replace && gone.has(c.name) ? { ...c, done: now } : c;
     }),
-    ...d.added.map((r) => ({ name: r.name, min: r.min, count: r.count, area: r.area || "", dsp: !!r.dsp, prio: 0, memo: r.note || "", done: 0, no: ++no })),
+    ...d.added.map((r) => ({ name: r.name, min: r.min, count: r.count, area: r.area || "", dsp: !!r.dsp, prio: useFirst && r.first ? 1 : 0, memo: r.note || "", done: 0, no: ++no })),
   ];
 }
 

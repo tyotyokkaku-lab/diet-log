@@ -128,3 +128,4 @@ h1 small{font-size:11px;font-weight:400}
 .bar .btn{padding:2px 3px}
 @media (max-width:350px){.bar .wrap{gap:3px}.bar .btn{font-size:11px;padding:2px 1px}}
 #copyFull{background:#9bdcf7;border-color:#4fb3dc;color:#06293a}
+.mode small{display:inline-block;line-height:1.5}

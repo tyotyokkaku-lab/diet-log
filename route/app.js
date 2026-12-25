@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns } from "./logic.js?v=2026-12-25k";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount } from "./logic.js?v=2026-12-25l";
 
-const APP_VERSION = "2026-12-25k";
+const APP_VERSION = "2026-12-25l";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -54,7 +54,7 @@ function cutAfter(goneNames) {
 // ---------- 表示
 function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !t; $("status").classList.toggle("err", !!err); if (t) scrollTo(0, 0); fit(); }
 function rowHtml(r) {
-  const tags = (r.dsp ? `<span class="tag dsp">DSP</span>` : "") + (!r.done && r.prio ? `<span class="tag">${r.prio > 0 ? "先" : "後回し"}</span>` : "");
+  const tags = (r.dsp ? `<span class="tag dsp">DSP</span>` : "") + (!r.done && r.prio < 0 ? `<span class="tag">後回し</span>` : "");
   const sub = [r.memo, r.area].filter(Boolean).join("　");
   return `<li><button class="tick" data-tick="${esc(r.name)}" aria-label="${esc(r.name)}を${r.done ? "残りに戻す" : "渡したにする"}"><i>${r.done ? "戻す" : "渡す"}</i></button>
     <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="sub">${esc(sub)}</span><span class="num">${fmtTime(r.min)}</span><span class="num">(${r.count ?? "—"})</span></button></li>`;
@@ -67,9 +67,10 @@ function render() {
   $("controls").hidden = $("image").hidden = $("copy").hidden = $("copyFull").hidden = !list.length;
   for (const b of $("sort").children) b.setAttribute("aria-pressed", b.dataset.sort === state.sort);
   $("dspLast").checked = state.dspLast;
-  $("cut").textContent = state.cut || "なし";
-  $("cutDown").disabled = !state.cut; $("cutUp").disabled = state.cut >= list.length;
-  const groups = split(list, state.cut);
+  const cut = cutCount(list, state.cut), marked = cutCount(list, 0);
+  $("cut").textContent = cut || "なし";
+  $("cutDown").disabled = cut <= marked; $("cutUp").disabled = cut >= list.length; // 印を付けた分より少なくはできない
+  const groups = split(list, cutCount(list, state.cut));
   $("list").innerHTML = list.length
     ? groups.map((g) => (g.title ? `<h3 class="grp"><span>${g.title} ${g.list.length}ルート</span><span>${num(sum(g.list))}個</span></h3>` : "") + `<ul class="routes">${g.list.map(rowHtml).join("")}</ul>`).join("")
     : `<p class="empty">${any ? "残りのルートはありません。全部渡しました。" : "下の「スクショ」でルートの表の画像を選ぶと、ルート名・時間・個数を読み取ってリストにします。横に長くて2枚に分かれた表は、2枚いっしょに選んでください。"}</p>`;
@@ -101,8 +102,8 @@ function onRow(ev) {
 $("list").onclick = $("doneList").onclick = onRow;
 $("sort").onclick = (ev) => { const b = ev.target.closest("[data-sort]"); if (b) change(() => { state.sort = b.dataset.sort; }); };
 $("dspLast").onchange = (ev) => change(() => { state.dspLast = ev.target.checked; });
-$("cutUp").onclick = () => change(() => { state.cut++; });
-$("cutDown").onclick = () => change(() => { state.cut--; });
+$("cutUp").onclick = () => change(() => { state.cut = cutCount(remaining(), state.cut) + 1; });
+$("cutDown").onclick = () => change(() => { state.cut = cutCount(remaining(), state.cut) - 1; });
 $("reset").onclick = () => {
   if (!confirm("渡したルートも含めて全部消して、新しいリストにしますか？")) return;
   change(() => { state.routes = []; state.cut = 0; state.date = today(); }, "リストを消しました");
@@ -170,6 +171,7 @@ const SCHEMA = obj({
     area: str("主要地域・主要地区。写っていなければ空文字"),
     note: str("備考の列の文字。空欄や列がなければ空文字"),
     dsp: { type: "boolean", description: "ルート名の横か備考に DSP と書いてあるとき true" },
+    marked: { type: "boolean", description: "その行かセルが、ほかの行と違う色（黄色など）で塗って目立たせてあるとき true" },
     unsure: { type: "boolean", description: "字が読みにくい、または2枚の行の対応に自信がないとき true" },
   }) },
   total: str("表に個数の合計の行があれば、その数字。なければ空文字"),
@@ -180,7 +182,9 @@ const PROMPT = `配達ルートの表が写ったスマホのスクリーンシ�
 - 横に長い表は、左側と右側が別の画像に分かれていることがあります。ルート名のない画像は、ルート名のある画像の続き（右側）です。同じ行数の画像どうしを、上から同じ順番の行で組み合わせてください。両方に写っている列があれば、それで合っているか確かめてください。どの画像の続きかわからないときは、時間と個数を空文字にして unsure を true にしてください。
 - 縦に長い表も、何枚かに分かれていることがあります。同じ画像や同じ行が重なっていたら、1件だけにしてください。
 - 見出しが切れて、1行目が太字になっていることがあります。1行目がルートなら、忘れずに入れてください。
-- 上から順に、1行も飛ばさずに入れてください。合計の行は routes に入れず total に入れてください。
+- marked は、人が目立たせるために塗った色だけを見てください。見出しや合計の行の色、1行おきの縞模様、選択中のセルの枠は数えません。
+- 途中に空の行があっても、その下のルートも続けて入れてください。「12/25 CYCLE 1」のようなファイル名の列は無視してください。
+- 上から順に、1行も飛ばさずに入れてください。合計の行は routes に入れず total に入れてください。端で切れて読めない合計は空文字にしてください。
 - 写っているとおりに書き写し、写っていない値を想像で入れないでください。少しでも迷ったら unsure を true にしてください。
 - ルートの表が写っていなければ routes を空にしてください。`;
 
@@ -235,7 +239,7 @@ async function readShots(images) {
   let out;
   try { out = JSON.parse([...res.content].reverse().find((b) => b.type === "text").text); }
   catch { throw new Error("AIの回答を受け取れませんでした。もう一度試してください。"); }
-  const t = tidy(out.routes.map((r) => ({ name: r.name, min: parseTime(r.time), count: parseCount(r.count), area: r.area.trim(), note: r.note.trim(), dsp: r.dsp, unsure: r.unsure })));
+  const t = tidy(out.routes.map((r) => ({ name: r.name, min: parseTime(r.time), count: parseCount(r.count), area: r.area.trim(), note: r.note.trim(), dsp: r.dsp, first: r.marked, unsure: r.unsure })));
   if (!t.rows.length) throw new Error("ルートの表が見つかりませんでした。ルート名が写ったスクショもいっしょに選んでください。");
   return { ...t, total: parseCount(out.total) };
 }
@@ -270,6 +274,8 @@ function openImport(data) {
   // 今のリストと重なるルートがあれば最新版、なければ続きの表とみて選んでおく
   const overlap = imp.rows.some((r) => find(r.name));
   document.querySelector(`[name=mode][value=${has && overlap ? "replace" : "add"}]`).checked = true;
+  // 色の付いた行が全部備考つき（DSP欠車分など）なら、先に出す印ではなさそうなので外しておく
+  $("useFirst").checked = imp.rows.some((r) => r.first && !r.note);
   $("importRows").innerHTML = imp.rows.map((r, i) => `<div class="grid${r.unsure || r.min == null || r.count == null ? " uns" : ""}" data-i="${i}">
     <input data-k="name" value="${esc(r.name)}" aria-label="ルート名" autocomplete="off" autocapitalize="characters"><input data-k="min" value="${r.min == null ? "" : fmtTime(r.min)}" aria-label="${esc(r.name)}の時間" inputmode="numeric" autocomplete="off"><input data-k="count" value="${r.count ?? ""}" aria-label="${esc(r.name)}の個数" inputmode="numeric" autocomplete="off"><button aria-label="${esc(r.name)}を外す">×</button>${r.note || r.area ? `<small>${esc([r.note, r.area].filter(Boolean).join("　"))}</small>` : ""}</div>`).join("");
   renderImport();
@@ -285,6 +291,9 @@ function renderImport() {
   $("importWarn").innerHTML = w.map((t) => `<p class="note">${esc(t)}</p>`).join("");
   $("importSum").textContent = `合計 ${rows.length}ルート・${num(sum(rows))}個`;
   $("importOk").disabled = !rows.length;
+  const first = rows.filter((r) => r.first);
+  $("firstBox").hidden = !first.length;
+  $("firstText").innerHTML = `<b>色の付いた ${first.length}ルート（${num(sum(first))}個）を「先に出す」にする</b><br><small>${first.map((r) => esc(r.name)).join("・")}</small>`;
   if (!state.routes.length) { $("importDiff").innerHTML = ""; return; }
   const line = (t, list) => list.length ? `<p><b>${t} ${list.length}ルート（${num(sum(list))}個）</b><br>${list.map((r) => esc(r.name)).join("・")}</p>` : "";
   $("importDiff").innerHTML = line("新しく増える", d.added) + (replace ? line("「渡した」にする", d.gone) : "") +
@@ -308,10 +317,11 @@ $("importRows").onclick = (ev) => {
 };
 $("modeBox").onchange = renderImport;
 $("importOk").onclick = () => {
-  const rows = impRows(), replace = state.routes.length > 0 && mode() === "replace";
+  const rows = impRows(), replace = state.routes.length > 0 && mode() === "replace", useFirst = $("useFirst").checked && rows.some((r) => r.first);
   change(() => {
     if (replace) cutAfter(new Set(diff(state.routes, rows).gone.map((r) => r.name)));
-    state.routes = merge(state.routes, rows, replace, Date.now());
+    state.routes = merge(state.routes, rows, replace, Date.now(), useFirst);
+    if (useFirst) state.cut = 0;
     state.date = today(); // 「画像」に出る日付
   }, "リストに入れました");
   $("importDlg").close();
@@ -319,7 +329,7 @@ $("importOk").onclick = () => {
 
 // ---------- 画像・コピー
 function drawTable() {
-  const list = remaining(), groups = split(list, state.cut);
+  const list = remaining(), groups = split(list, cutCount(list, state.cut));
   const W = 1080, P = 48, RH = 64, HH = 64, TH = 82, GH = 66, top = 150;
   const H = top + HH + groups.reduce((a, g) => a + (g.title ? GH : 0) + g.list.length * RH, 0) + TH + 40;
   const cv = document.createElement("canvas");

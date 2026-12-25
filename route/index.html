@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="残りルート">
-  <link rel="stylesheet" href="style.css?v=2026-12-25k">
+  <link rel="stylesheet" href="style.css?v=2026-12-25l">
 </head>
 <body>
 <header><div class="wrap"><h1 id="total" aria-live="polite">残りルート</h1></div></header>
@@ -54,6 +54,7 @@
   <div class="grid gh"><span>ルート</span><span>時間</span><span>個数</span><span></span></div>
   <div id="importRows"></div>
   <p class="sum" id="importSum"></p>
+  <label class="mode" id="firstBox"><input type="checkbox" id="useFirst"><span id="firstText"></span></label>
   <div id="modeBox">
     <label class="mode"><input type="radio" name="mode" value="replace"><span><b>これが最新の残りリスト</b><br><small>写っていないルートは「渡した」にします</small></span></label>
     <label class="mode"><input type="radio" name="mode" value="add"><span><b>今のリストに足す</b><br><small>今あるルートはそのまま残します</small></span></label>
@@ -95,6 +96,6 @@
   <p class="hint">バージョン：<span id="appVersion"></span></p>
   <div class="row two foot"><button class="btn" id="forceUpdate">最新バージョンに更新</button><button class="btn primary" data-close>とじる</button></div>
 </dialog>
-<script type="module" src="app.js?v=2026-12-25k"></script>
+<script type="module" src="app.js?v=2026-12-25l"></script>
 </body>
 </html>
