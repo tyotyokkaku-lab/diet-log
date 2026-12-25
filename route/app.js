@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25b";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25c";
 
-const APP_VERSION = "2026-12-25b";
+const APP_VERSION = "2026-12-25c";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -89,7 +89,7 @@ function fit() {
   const top = $("list").getBoundingClientRect().top + scrollY;
   const other = [...heads].reduce((a, h) => a + h.offsetHeight, 0) + rows.length * 2 + ($("doneBox").hidden ? 0 : $("doneBox").querySelector("summary").offsetHeight + 22);
   const space = innerHeight - top - other - $("bar").offsetHeight - 6;
-  $("list").style.setProperty("--row", Math.max(24, Math.min(44, Math.floor(space / n * 2) / 2)) + "px");
+  $("list").style.setProperty("--row", Math.max(27, Math.min(44, Math.floor(space / n * 2) / 2)) + "px");
 }
 addEventListener("resize", fit);
 function onRow(ev) {
