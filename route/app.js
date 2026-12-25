@@ -1,9 +1,10 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount } from "./logic.js?v=2026-12-25l";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, markOf } from "./logic.js?v=2026-12-25m";
 
-const APP_VERSION = "2026-12-25l";
+const APP_VERSION = "2026-12-25m";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
+const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
 const KEY_KEY = "route.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey", "meibo.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
 const SORT_LABEL = { time: "シフトタイム長い順", count: "個数の多い順", added: "入れた順" };
@@ -51,13 +52,72 @@ function cutAfter(goneNames) {
   state.cut -= remaining().slice(0, state.cut).filter((r) => goneNames.has(r.name)).length;
 }
 
+// ---------- シフトタイムのマーク
+let markRows = DEFAULT_MARKS.map((m) => ({ ...m }));
+try {
+  const m = JSON.parse(localStorage.getItem(MARKS_KEY) || "null");
+  if (Array.isArray(m)) markRows = m;
+} catch {}
+let marks = resolveMarks(markRows);
+function markHtml(min) {
+  const m = markOf(marks, min);
+  return `<span class="mk${m ? ` m${marks.indexOf(m) % 6}` : ""}">${m ? esc(m.label) : ""}</span>`;
+}
+function saveMarks() {
+  marks = resolveMarks(markRows);
+  try { localStorage.setItem(MARKS_KEY, JSON.stringify(markRows)); $("markMsg").textContent = ""; }
+  catch { $("markMsg").textContent = "保存できませんでした。"; }
+  renderRanges(); render();
+}
+// 入力中の欄を作り直さないように、範囲の表示だけを書きかえる
+function renderRanges() {
+  const named = markRows.filter((r) => r.label), last = named[named.length - 1];
+  markRows.forEach((r, i) => {
+    const el = $("markRows").children[i], k = marks.findIndex((m) => m.row === i), m = marks[k], isLast = r === last;
+    const time = el.querySelector("[data-k=min]");
+    time.disabled = isLast; time.placeholder = isLast ? "それ以下" : "449"; time.value = isLast || r.min == null ? "" : fmtTime(r.min);
+    const lack = !r.label ? "名前を入れてください" : !m ? "何時間以上か入れてください" : m.to != null && m.to < m.from ? "ほかの行と同じ時間です" : "";
+    el.classList.toggle("uns", !!lack);
+    const out = el.querySelector(".range");
+    out.className = "range mk" + (lack ? "" : ` m${k % 6}`);
+    out.textContent = lack || (m.to == null ? (m.from ? `${fmtTime(m.from)} 以上` : "全部") : m.from ? `${fmtTime(m.from)}〜${fmtTime(m.to)}` : `${fmtTime(m.to)} 以下`);
+  });
+}
+function renderMarks() {
+  $("markRows").innerHTML = markRows.map((r, i) => `<div class="mrow" data-i="${i}"><input data-k="label" value="${esc(r.label)}" maxlength="6" placeholder="名前" aria-label="マークの名前" autocomplete="off"><input data-k="min" inputmode="numeric" aria-label="何時間以上か" autocomplete="off"><span class="range"></span><button aria-label="このマークを消す">×</button></div>`).join("");
+  renderRanges();
+}
+$("markRows").onchange = (ev) => {
+  const r = markRows[+ev.target.closest("[data-i]").dataset.i], v = ev.target.value.trim();
+  if (ev.target.dataset.k === "label") r.label = v;
+  else {
+    const min = parseTime(v);
+    if (v && min == null) { renderRanges(); $("markMsg").textContent = "時間は 449 か 4:49 のように入れてください。"; return; }
+    r.min = min;
+  }
+  saveMarks();
+};
+$("markRows").onclick = (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  markRows.splice(+b.closest("[data-i]").dataset.i, 1);
+  saveMarksAll();
+};
+function saveMarksAll() { marks = resolveMarks(markRows); renderMarks(); saveMarks(); }
+$("markTop").onclick = () => { markRows.unshift({ label: "", min: null }); saveMarksAll(); };
+$("markBottom").onclick = () => { markRows.push({ label: "", min: null }); saveMarksAll(); };
+$("markReset").onclick = () => {
+  if (!confirm("マークを最初の4つに戻しますか？")) return;
+  markRows = DEFAULT_MARKS.map((m) => ({ ...m })); saveMarksAll();
+};
+
 // ---------- 表示
 function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !t; $("status").classList.toggle("err", !!err); if (t) scrollTo(0, 0); fit(); }
 function rowHtml(r) {
   const tags = (r.dsp ? `<span class="tag dsp">DSP</span>` : "") + (!r.done && r.prio < 0 ? `<span class="tag">後回し</span>` : "");
   const sub = [r.memo, r.area].filter(Boolean).join("　");
   return `<li><button class="tick" data-tick="${esc(r.name)}" aria-label="${esc(r.name)}を${r.done ? "残りに戻す" : "渡したにする"}"><i>${r.done ? "戻す" : "渡す"}</i></button>
-    <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="sub">${esc(sub)}</span><span class="num">${fmtTime(r.min)}</span><span class="num">(${r.count ?? "—"})</span></button></li>`;
+    <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="sub">${esc(sub)}</span>${markHtml(r.min)}<span class="num">${fmtTime(r.min)}</span><span class="num">(${r.count ?? "—"})</span></button></li>`;
 }
 function render() {
   const list = remaining(), done = doneRoutes(), any = state.routes.length > 0;
@@ -404,7 +464,7 @@ function renderKey() {
   $("keyStatus").textContent = own ? `設定済み（最後の4文字：${own.slice(-4)}）` : otherKey() ? "ほかのアプリに入れたキーを使います" : "未設定";
   $("checkKey").hidden = !getKey(); $("delKey").hidden = !own;
 }
-function openSettings() { renderKey(); $("keyMsg").textContent = ""; $("settings").showModal(); $("settings").scrollTop = 0; }
+function openSettings() { renderKey(); renderMarks(); $("markMsg").textContent = ""; $("keyMsg").textContent = ""; $("settings").showModal(); $("settings").scrollTop = 0; }
 $("openSettings").onclick = openSettings;
 $("saveKey").onclick = () => {
   const v = $("apiKey").value.replace(/[\s\u200b-\u200d\ufeff]/g, "");

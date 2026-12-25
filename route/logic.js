@@ -93,3 +93,15 @@ export function columns(list, width) {
   // 時間は左、個数は右の端で揃える
   return rows.map(([n, t, c]) => `${n}${fill(max[0] - width(n))}\u3000${t}${fill(max[1] - width(t) + max[2] - width(c))} ${c}`);
 }
+
+// シフトタイムのマーク。rows = [{ label, min }] は長い順で、min 以上のルートに付く。
+// 名前のある一番下の行は「それより短いもの全部」。時間がまだ入っていない行は飛ばす
+export const DEFAULT_MARKS = [{ label: "2スプ", min: 289 }, { label: "5h", min: 259 }, { label: "4.5h", min: 230 }, { label: "4h", min: null }];
+export function resolveMarks(rows) {
+  const named = rows.map((r, row) => ({ ...r, row })).filter((r) => r.label);
+  const last = named.pop();
+  if (!last) return [];
+  const list = named.filter((r) => r.min != null).sort((a, b) => b.min - a.min);
+  return [...list, { ...last, min: 0 }].map((r, i, a) => ({ label: r.label, row: r.row, from: r.min, to: i ? a[i - 1].min - 1 : null }));
+}
+export const markOf = (marks, min) => min == null ? null : marks.find((m) => min >= m.from) ?? null;

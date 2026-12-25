@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="残りルート">
-  <link rel="stylesheet" href="style.css?v=2026-12-25l">
+  <link rel="stylesheet" href="style.css?v=2026-12-25m">
 </head>
 <body>
 <header><div class="wrap"><h1 id="total" aria-live="polite">残りルート</h1></div></header>
@@ -87,6 +87,13 @@
 
 <dialog id="settings" aria-labelledby="setH">
   <h2 tabindex="-1" autofocus id="setH">設定</h2>
+  <h3>シフトタイムのマーク</h3>
+  <p class="hint">「何時間以上」を長い順に入れます（4:49 は 449 でもOK）。一番下は、それより短いもの全部です。</p>
+  <div id="markRows"></div>
+  <p class="status err" id="markMsg" role="status"></p>
+  <div class="row two"><button class="btn" id="markTop">長いほうに足す</button><button class="btn" id="markBottom">短いほうに足す</button></div>
+  <button class="link" id="markReset">最初のマークに戻す</button>
+  <h3>スクショの読み取り</h3>
   <p class="hint">スクショの読み取りに Claude の APIキーを使います。キーはこのスマホの中にだけ保存されます。食事ログなどに入れたキーがあれば、それを使います。</p>
   <p>いまの状態：<b id="keyStatus"></b></p>
   <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="APIキー">
@@ -96,6 +103,6 @@
   <p class="hint">バージョン：<span id="appVersion"></span></p>
   <div class="row two foot"><button class="btn" id="forceUpdate">最新バージョンに更新</button><button class="btn primary" data-close>とじる</button></div>
 </dialog>
-<script type="module" src="app.js?v=2026-12-25l"></script>
+<script type="module" src="app.js?v=2026-12-25m"></script>
 </body>
 </html>
