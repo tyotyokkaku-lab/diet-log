@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25p";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25q";
 
-const APP_VERSION = "2026-12-25p";
+const APP_VERSION = "2026-12-25q";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
@@ -140,10 +140,8 @@ function render() {
   const cut = cutCount(list, state.cut), marked = cutCount(list, 0);
   $("cut").textContent = cut || "なし";
   $("cutDown").disabled = cut <= marked; $("cutUp").disabled = cut >= list.length; // 印を付けた分より少なくはできない
-  const noTime = list.filter((r) => !markOf(marks, r)).length;
   $("need").hidden = !list.length;
-  $("need").innerHTML = `<span>必要 <b>${needPeople(list, marks)}</b>人</span><span class="by">${marks.map((m, i) => [m, i, list.filter((r) => markOf(marks, r) === m).length]).filter(([, , n]) => n)
-    .map(([m, i, n]) => `<span class="mk m${i % 6}">${esc(m.label)} ${n}</span>`).join("")}${noTime ? `<span class="mk m4">時間なし ${noTime}</span>` : ""}</span>`;
+  $("need").innerHTML = `必要 <b>${needPeople(list, marks)}</b> 人`;
   const groups = split(list, cutCount(list, state.cut));
   $("list").innerHTML = list.length
     ? groups.map((g) => (g.title ? `<h3 class="grp"><span>${g.title} ${g.list.length}ルート・${needPeople(g.list, marks)}人</span><span>${num(sum(g.list))}個</span></h3>` : "") + `<ul class="routes">${g.list.map(rowHtml).join("")}</ul>`).join("")
