@@ -123,3 +123,4 @@ h1 b{font-size:29px;line-height:1;margin:0 3px;font-variant-numeric:tabular-nums
 h1 small{font-size:11px;font-weight:400}
 .bar .wrap{gap:5px}.bar .btn{flex:1 1 auto;font-size:13px;padding:2px 4px}
 @media (max-width:350px){h1{font-size:12px}h1 b{font-size:23px;margin:0 2px}.bar .wrap{gap:4px}.bar .btn{font-size:12px;padding:2px 1px}}
+#copy{background:#ffd84d;border-color:#e0b400;color:#2b2200}
