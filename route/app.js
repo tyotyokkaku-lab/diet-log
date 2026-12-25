@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25o";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25p";
 
-const APP_VERSION = "2026-12-25o";
+const APP_VERSION = "2026-12-25p";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
@@ -143,7 +143,7 @@ function render() {
   const noTime = list.filter((r) => !markOf(marks, r)).length;
   $("need").hidden = !list.length;
   $("need").innerHTML = `<span>必要 <b>${needPeople(list, marks)}</b>人</span><span class="by">${marks.map((m, i) => [m, i, list.filter((r) => markOf(marks, r) === m).length]).filter(([, , n]) => n)
-    .map(([m, i, n]) => `<span class="mk m${i % 6}">${esc(m.label)} ${n}${m.people > 1 ? `×${m.people}人` : ""}</span>`).join("")}${noTime ? `<span class="mk m4">時間なし ${noTime}</span>` : ""}</span>`;
+    .map(([m, i, n]) => `<span class="mk m${i % 6}">${esc(m.label)} ${n}</span>`).join("")}${noTime ? `<span class="mk m4">時間なし ${noTime}</span>` : ""}</span>`;
   const groups = split(list, cutCount(list, state.cut));
   $("list").innerHTML = list.length
     ? groups.map((g) => (g.title ? `<h3 class="grp"><span>${g.title} ${g.list.length}ルート・${needPeople(g.list, marks)}人</span><span>${num(sum(g.list))}個</span></h3>` : "") + `<ul class="routes">${g.list.map(rowHtml).join("")}</ul>`).join("")
@@ -209,7 +209,7 @@ function openMark(r) {
   const now = markOf(marks, r), same = sameMark(), auto = autoMark(marks, r.min);
   $("markH").textContent = `${r.name} のマーク`;
   $("markNow").textContent = `シフトタイム ${fmtTime(r.min)}・いまは ${now?.label ?? "なし"}`;
-  $("markPick").innerHTML = marks.map((m, i) => `<button class="mk m${i % 6}" data-mark="${esc(m.label)}" aria-pressed="${m === now}">${esc(m.label)}<small>${m.people}人</small></button>`).join("");
+  $("markPick").innerHTML = marks.map((m, i) => `<button class="mk m${i % 6}" data-mark="${esc(m.label)}" aria-pressed="${m === now}">${esc(m.label)}</button>`).join("");
   $("markAll").checked = false; $("markAllBox").hidden = same.length < 2;
   $("markAllText").textContent = `${now?.label ?? "マークなし"}の ${same.length}ルート全部を変える`;
   $("markAuto").textContent = `時間どおりに戻す（${auto?.label ?? "なし"}）`;
