@@ -75,9 +75,16 @@ export function split(list, cut) {
   return [{ title: "先に出す", list: list.slice(0, cut) }, { title: "残り", list: list.slice(cut) }];
 }
 
-// 「ルート名 時間 (個数)」の行。貼り付けた先で縦に揃うように、数字と同じ幅の空白（U+2007）で桁を合わせる
-export function columns(list) {
+// 「ルート名 時間 (個数)」の行。貼り付けた先で縦に揃うように、字の幅の違いを大小の空白で埋める。width は文字列の幅を測る関数
+export function columns(list, width) {
+  const spaces = ["\u2007", "\u2009", "\u200a"].map((c) => [c, width(c)]).filter(([, w]) => w > 0).sort((a, b) => b[1] - a[1]);
+  const fill = (gap) => spaces.map(([c, w], i) => {
+    const n = Math.max(0, i === spaces.length - 1 ? Math.round(gap / w) : Math.floor(gap / w));
+    gap -= n * w;
+    return c.repeat(n);
+  }).join("");
   const rows = list.map((r) => [r.name, fmtTime(r.min), `(${r.count ?? "—"})`]);
-  const w = [0, 1, 2].map((i) => Math.max(...rows.map((c) => c[i].length))), FIG = "\u2007";
-  return rows.map(([n, t, c]) => `${n.padEnd(w[0], FIG)} ${t.padStart(w[1], FIG)} ${c.padStart(w[2], FIG)}`);
+  const max = [0, 1, 2].map((i) => Math.max(...rows.map((c) => width(c[i]))));
+  // 時間は左、個数は右の端で揃える
+  return rows.map(([n, t, c]) => `${n}${fill(max[0] - width(n))} ${t}${fill(max[1] - width(t) + max[2] - width(c))} ${c}`);
 }

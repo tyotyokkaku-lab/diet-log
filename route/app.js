@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns } from "./logic.js?v=2026-12-25h";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns } from "./logic.js?v=2026-12-25i";
 
-const APP_VERSION = "2026-12-25h";
+const APP_VERSION = "2026-12-25i";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -372,6 +372,10 @@ $("image").onclick = async () => {
 $("share").onclick = async () => {
   try { await navigator.share({ files: [png] }); } catch {} // やめたとき
 };
+// LINE などと同じ、スマホの標準の字で測る
+const measure = document.createElement("canvas").getContext("2d");
+measure.font = "100px -apple-system, system-ui, sans-serif";
+const textWidth = (t) => measure.measureText(t).width;
 // 1ルート1行でコピーする。ふつうはルート名だけ
 async function copyRoutes(btn, list, toLines = (l) => l.map((r) => r.name)) {
   const label = btn.dataset.label ||= btn.textContent;
@@ -380,7 +384,7 @@ async function copyRoutes(btn, list, toLines = (l) => l.map((r) => r.name)) {
   setTimeout(() => { btn.textContent = label; }, 1800);
 }
 $("copy").onclick = (ev) => copyRoutes(ev.currentTarget, remaining());
-$("copyFull").onclick = (ev) => copyRoutes(ev.currentTarget, remaining(), columns);
+$("copyFull").onclick = (ev) => copyRoutes(ev.currentTarget, remaining(), (l) => columns(l, textWidth));
 $("copyDone").onclick = (ev) => copyRoutes(ev.currentTarget, doneRoutes());
 
 // ---------- 設定
