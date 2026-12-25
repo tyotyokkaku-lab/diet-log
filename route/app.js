@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25g";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns } from "./logic.js?v=2026-12-25h";
 
-const APP_VERSION = "2026-12-25g";
+const APP_VERSION = "2026-12-25h";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -373,14 +373,14 @@ $("share").onclick = async () => {
   try { await navigator.share({ files: [png] }); } catch {} // やめたとき
 };
 // 1ルート1行でコピーする。ふつうはルート名だけ
-async function copyRoutes(btn, list, line = (r) => r.name) {
+async function copyRoutes(btn, list, toLines = (l) => l.map((r) => r.name)) {
   const label = btn.dataset.label ||= btn.textContent;
-  try { await navigator.clipboard.writeText(list.map(line).join("\n")); btn.textContent = "コピー済み"; }
+  try { await navigator.clipboard.writeText(toLines(list).join("\n")); btn.textContent = "コピー済み"; }
   catch { btn.textContent = "失敗"; }
   setTimeout(() => { btn.textContent = label; }, 1800);
 }
 $("copy").onclick = (ev) => copyRoutes(ev.currentTarget, remaining());
-$("copyFull").onclick = (ev) => copyRoutes(ev.currentTarget, remaining(), (r) => `${r.name} ${fmtTime(r.min)} (${r.count ?? "—"})`);
+$("copyFull").onclick = (ev) => copyRoutes(ev.currentTarget, remaining(), columns);
 $("copyDone").onclick = (ev) => copyRoutes(ev.currentTarget, doneRoutes());
 
 // ---------- 設定

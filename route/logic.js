@@ -74,3 +74,10 @@ export function split(list, cut) {
   if (!cut || cut >= list.length) return [{ title: "", list }];
   return [{ title: "先に出す", list: list.slice(0, cut) }, { title: "残り", list: list.slice(cut) }];
 }
+
+// 「ルート名 時間 (個数)」の行。貼り付けた先で縦に揃うように、数字と同じ幅の空白（U+2007）で桁を合わせる
+export function columns(list) {
+  const rows = list.map((r) => [r.name, fmtTime(r.min), `(${r.count ?? "—"})`]);
+  const w = [0, 1, 2].map((i) => Math.max(...rows.map((c) => c[i].length))), FIG = "\u2007";
+  return rows.map(([n, t, c]) => `${n.padEnd(w[0], FIG)} ${t.padStart(w[1], FIG)} ${c.padStart(w[2], FIG)}`);
+}
