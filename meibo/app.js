@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-24f";
+import { compare, gaps, pairKey } from "./match.js?v=2026-12-25a";
 
-const APP_VERSION = "2026-12-24f";
+const APP_VERSION = "2026-12-25a";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -217,8 +217,8 @@ function renderResult() {
        <div class="row"><button class="btn" data-dec="same" data-i="${i}">同じ人</button><button class="btn" data-dec="diff" data-i="${i}">別の人</button></div></li>`).join("")}</ul></section>` : "") +
     group("add", "追加DP", "スプレッドシートにいて、紙の名簿にいない", r.added, sheetMeta) +
     group("can", "キャンセルDP", "紙の名簿にいて、スプレッドシートにいない", r.canceled, paperMeta) +
-    (w.length ? `<section class="group warn"><h2>読み取りの注意</h2><ul>${w.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>` : "") +
     `<p class="sum">紙 ${r.paperCount}人・スプレッドシート ${r.sheetCount}人・両方にいる ${r.same}人</p>${r.joined.length ? `<p class="sum">記憶から同じ人にした組：${r.joined.map((j) => esc(`${j.p.name} ＝ ${j.s.name}`)).join("、")}</p>` : ""}
+     ${w.length ? `<p class="hint">読み取りの注意<br>${w.map((t) => "・" + esc(t)).join("<br>")}</p>` : ""}
      <button class="btn" id="copy">結果をコピー</button>`;
 }
 async function copyText(btn, text) {
