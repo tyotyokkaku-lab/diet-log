@@ -97,11 +97,15 @@ export function columns(list, width) {
 // シフトタイムのマーク。rows = [{ label, min }] は長い順で、min 以上のルートに付く。
 // 名前のある一番下の行は「それより短いもの全部」。時間がまだ入っていない行は飛ばす
 export const DEFAULT_MARKS = [{ label: "2スプ", min: 289 }, { label: "5h", min: 259 }, { label: "4.5h", min: 230 }, { label: "4h", min: null }];
+// 1ルートに何人いるか。入れていなければ「2スプ」は2人（3スプなら3人）、ほかは1人
+export const peopleOf = (r) => r.people ?? +(String(r.label).normalize("NFKC").match(/^([1-9])スプ/)?.[1] ?? 1);
 export function resolveMarks(rows) {
   const named = rows.map((r, row) => ({ ...r, row })).filter((r) => r.label);
   const last = named.pop();
   if (!last) return [];
   const list = named.filter((r) => r.min != null).sort((a, b) => b.min - a.min);
-  return [...list, { ...last, min: 0 }].map((r, i, a) => ({ label: r.label, row: r.row, from: r.min, to: i ? a[i - 1].min - 1 : null }));
+  return [...list, { ...last, min: 0 }].map((r, i, a) => ({ label: r.label, row: r.row, people: peopleOf(r), from: r.min, to: i ? a[i - 1].min - 1 : null }));
 }
 export const markOf = (marks, min) => min == null ? null : marks.find((m) => min >= m.from) ?? null;
+// 必要な人数の合計。マークのないルートは1人
+export const needPeople = (list, marks) => list.reduce((a, r) => a + (markOf(marks, r.min)?.people ?? 1), 0);

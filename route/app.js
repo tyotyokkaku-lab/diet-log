@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, markOf } from "./logic.js?v=2026-12-25m";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25n";
 
-const APP_VERSION = "2026-12-25m";
+const APP_VERSION = "2026-12-25n";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
@@ -75,7 +75,8 @@ function renderRanges() {
   markRows.forEach((r, i) => {
     const el = $("markRows").children[i], k = marks.findIndex((m) => m.row === i), m = marks[k], isLast = r === last;
     const time = el.querySelector("[data-k=min]");
-    time.disabled = isLast; time.placeholder = isLast ? "それ以下" : "449"; time.value = isLast || r.min == null ? "" : fmtTime(r.min);
+    time.disabled = isLast; time.placeholder = isLast ? "以下" : "449"; time.value = isLast || r.min == null ? "" : fmtTime(r.min);
+    el.querySelector("[data-k=people]").value = peopleOf(r);
     const lack = !r.label ? "名前を入れてください" : !m ? "何時間以上か入れてください" : m.to != null && m.to < m.from ? "ほかの行と同じ時間です" : "";
     el.classList.toggle("uns", !!lack);
     const out = el.querySelector(".range");
@@ -84,12 +85,17 @@ function renderRanges() {
   });
 }
 function renderMarks() {
-  $("markRows").innerHTML = markRows.map((r, i) => `<div class="mrow" data-i="${i}"><input data-k="label" value="${esc(r.label)}" maxlength="6" placeholder="名前" aria-label="マークの名前" autocomplete="off"><input data-k="min" inputmode="numeric" aria-label="何時間以上か" autocomplete="off"><span class="range"></span><button aria-label="このマークを消す">×</button></div>`).join("");
+  $("markRows").innerHTML = markRows.map((r, i) => `<div class="mrow" data-i="${i}"><input data-k="label" value="${esc(r.label)}" maxlength="6" placeholder="名前" aria-label="マークの名前" autocomplete="off"><input data-k="min" inputmode="numeric" aria-label="何時間以上か" autocomplete="off"><input data-k="people" inputmode="numeric" maxlength="1" aria-label="1ルートの人数" autocomplete="off"><span class="range"></span><button aria-label="このマークを消す">×</button></div>`).join("");
   renderRanges();
 }
 $("markRows").onchange = (ev) => {
   const r = markRows[+ev.target.closest("[data-i]").dataset.i], v = ev.target.value.trim();
   if (ev.target.dataset.k === "label") r.label = v;
+  else if (ev.target.dataset.k === "people") {
+    const n = parseCount(v);
+    if (v && !n) { renderRanges(); $("markMsg").textContent = "人数は1以上の数字で入れてください。"; return; }
+    r.people = n; // 空にすると、名前から決まる人数に戻る
+  }
   else {
     const min = parseTime(v);
     if (v && min == null) { renderRanges(); $("markMsg").textContent = "時間は 449 か 4:49 のように入れてください。"; return; }
@@ -130,9 +136,13 @@ function render() {
   const cut = cutCount(list, state.cut), marked = cutCount(list, 0);
   $("cut").textContent = cut || "なし";
   $("cutDown").disabled = cut <= marked; $("cutUp").disabled = cut >= list.length; // 印を付けた分より少なくはできない
+  const noTime = list.filter((r) => r.min == null).length;
+  $("need").hidden = !list.length;
+  $("need").innerHTML = `<span>必要 <b>${needPeople(list, marks)}</b>人</span><span class="by">${marks.map((m, i) => [m, i, list.filter((r) => markOf(marks, r.min) === m).length]).filter(([, , n]) => n)
+    .map(([m, i, n]) => `<span class="mk m${i % 6}">${esc(m.label)} ${n}${m.people > 1 ? `×${m.people}人` : ""}</span>`).join("")}${noTime ? `<span class="mk m4">時間なし ${noTime}</span>` : ""}</span>`;
   const groups = split(list, cutCount(list, state.cut));
   $("list").innerHTML = list.length
-    ? groups.map((g) => (g.title ? `<h3 class="grp"><span>${g.title} ${g.list.length}ルート</span><span>${num(sum(g.list))}個</span></h3>` : "") + `<ul class="routes">${g.list.map(rowHtml).join("")}</ul>`).join("")
+    ? groups.map((g) => (g.title ? `<h3 class="grp"><span>${g.title} ${g.list.length}ルート・${needPeople(g.list, marks)}人</span><span>${num(sum(g.list))}個</span></h3>` : "") + `<ul class="routes">${g.list.map(rowHtml).join("")}</ul>`).join("")
     : `<p class="empty">${any ? "残りのルートはありません。全部渡しました。" : "下の「スクショ」でルートの表の画像を選ぶと、ルート名・時間・個数を読み取ってリストにします。横に長くて2枚に分かれた表は、2枚いっしょに選んでください。"}</p>`;
   $("doneBox").hidden = !done.length;
   $("doneN").textContent = `${done.length}ルート`;
@@ -148,7 +158,7 @@ function fit() {
   const top = $("list").getBoundingClientRect().top + scrollY;
   const other = [...heads].reduce((a, h) => a + h.offsetHeight, 0) + rows.length * 2 + ($("doneBox").hidden ? 0 : $("doneBox").querySelector("summary").offsetHeight + 22);
   const space = innerHeight - top - other - $("bar").offsetHeight - 6;
-  $("list").style.setProperty("--row", Math.max(27, Math.min(44, Math.floor(space / n * 2) / 2)) + "px");
+  $("list").style.setProperty("--row", Math.max(26, Math.min(44, Math.floor(space / n * 2) / 2)) + "px");
 }
 addEventListener("resize", fit);
 function onRow(ev) {
