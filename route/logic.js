@@ -86,5 +86,5 @@ export function columns(list, width) {
   const rows = list.map((r) => [r.name, fmtTime(r.min), `(${r.count ?? "—"})`]);
   const max = [0, 1, 2].map((i) => Math.max(...rows.map((c) => width(c[i]))));
   // 時間は左、個数は右の端で揃える
-  return rows.map(([n, t, c]) => `${n}${fill(max[0] - width(n))} ${t}${fill(max[1] - width(t) + max[2] - width(c))} ${c}`);
+  return rows.map(([n, t, c]) => `${n}${fill(max[0] - width(n))}\u3000${t}${fill(max[1] - width(t) + max[2] - width(c))} ${c}`);
 }
