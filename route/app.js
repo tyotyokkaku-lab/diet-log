@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25r";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25s";
 
-const APP_VERSION = "2026-12-25r";
+const APP_VERSION = "2026-12-25s";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
@@ -497,7 +497,8 @@ async function copyRoutes(btn, list, toLines = (l) => l.map((r) => r.name)) {
   catch { btn.textContent = "失敗"; }
   setTimeout(() => { btn.textContent = label; }, 1800);
 }
-const head = (l) => `残り${l.length}ルート`; // コピーの1行目
+// コピーの1行目。個数が読めていないルートがあれば、合計に入っていないことを書く
+const head = (l) => { const no = l.filter((r) => r.count == null).length; return `残り${l.length}ルート　${num(sum(l))}個${no ? `（不明${no}）` : ""}`; };
 $("copy").onclick = (ev) => copyRoutes(ev.currentTarget, remaining(), (l) => [head(l), ...l.map((r) => r.name)]);
 $("copyFull").onclick = (ev) => copyRoutes(ev.currentTarget, remaining(), (l) => [head(l), ...columns(l, textWidth)]);
 $("copyDone").onclick = (ev) => copyRoutes(ev.currentTarget, doneRoutes());
