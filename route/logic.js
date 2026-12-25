@@ -36,7 +36,7 @@ export function tidy(rows) {
     const old = map.get(name);
     if (!old) { map.set(name, { ...r, name }); continue; }
     if (["min", "count"].some((k) => old[k] != null && r[k] != null && old[k] !== r[k])) { conflicts.push(name); old.unsure = true; }
-    old.min ??= r.min; old.count ??= r.count; old.area ||= r.area; old.dsp ||= r.dsp; old.unsure ||= r.unsure;
+    old.min ??= r.min; old.count ??= r.count; old.area ||= r.area; old.note ||= r.note; old.dsp ||= r.dsp; old.unsure ||= r.unsure;
   }
   return { rows: [...map.values()], conflicts: [...new Set(conflicts)] };
 }
@@ -62,10 +62,10 @@ export function merge(routes, rows, replace, now) {
   return [
     ...routes.map((c) => {
       const r = got.get(c.name);
-      if (r) return { ...c, min: r.min ?? c.min, count: r.count ?? c.count, area: r.area || c.area, dsp: c.dsp || !!r.dsp };
+      if (r) return { ...c, min: r.min ?? c.min, count: r.count ?? c.count, area: r.area || c.area, memo: c.memo || r.note || "", dsp: c.dsp || !!r.dsp };
       return replace && gone.has(c.name) ? { ...c, done: now } : c;
     }),
-    ...d.added.map((r) => ({ name: r.name, min: r.min, count: r.count, area: r.area || "", dsp: !!r.dsp, prio: 0, memo: "", done: 0, no: ++no })),
+    ...d.added.map((r) => ({ name: r.name, min: r.min, count: r.count, area: r.area || "", dsp: !!r.dsp, prio: 0, memo: r.note || "", done: 0, no: ++no })),
   ];
 }
 

@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25a";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25b";
 
-const APP_VERSION = "2026-12-25a";
+const APP_VERSION = "2026-12-25b";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -63,7 +63,7 @@ function render() {
   const list = remaining(), done = doneRoutes(), any = state.routes.length > 0;
   $("date").value = state.date;
   $("old").hidden = !any || state.date === today();
-  $("old").textContent = `${md(state.date)} のリストです。新しい日は、一番下の「全部消して新しいリストにする」から始めてください。`;
+  $("old").textContent = `${md(state.date)} のリストです（新しくするときは一番下から）`;
   const noCount = list.filter((r) => r.count == null).length;
   $("total").innerHTML = any ? `残り${list.length}ルート<small>${num(sum(list))}個${noCount ? `（不明${noCount}）` : ""}・渡した${done.length}</small>` : "残りルート";
   $("controls").hidden = $("image").hidden = $("copy").hidden = !list.length;
@@ -89,7 +89,7 @@ function fit() {
   const top = $("list").getBoundingClientRect().top + scrollY;
   const other = [...heads].reduce((a, h) => a + h.offsetHeight, 0) + rows.length * 2 + ($("doneBox").hidden ? 0 : $("doneBox").querySelector("summary").offsetHeight + 22);
   const space = innerHeight - top - other - $("bar").offsetHeight - 6;
-  $("list").style.setProperty("--row", Math.max(27, Math.min(44, Math.floor(space / n * 2) / 2)) + "px");
+  $("list").style.setProperty("--row", Math.max(24, Math.min(44, Math.floor(space / n * 2) / 2)) + "px");
 }
 addEventListener("resize", fit);
 function onRow(ev) {
@@ -170,14 +170,15 @@ const SCHEMA = obj({
     name: str("ルート名（例 CX12）。かっこや DSP の文字は入れない"),
     time: str("かかる時間を 時:分 で（例 4:18）。写っていなければ空文字"),
     count: str("個数の数字だけ。写っていなければ空文字"),
-    area: str("主要地域。写っていなければ空文字"),
-    dsp: { type: "boolean", description: "ルート名の横に DSP と書いてあるとき true" },
+    area: str("主要地域・主要地区。写っていなければ空文字"),
+    note: str("備考の列の文字。空欄や列がなければ空文字"),
+    dsp: { type: "boolean", description: "ルート名の横か備考に DSP と書いてあるとき true" },
     unsure: { type: "boolean", description: "字が読みにくい、または2枚の行の対応に自信がないとき true" },
   }) },
   total: str("表に個数の合計の行があれば、その数字。なければ空文字"),
 });
 const PROMPT = `配達ルートの表が写ったスマホのスクリーンショットです。全部の画像をあわせて、ルートごとに1件ずつ routes に入れてください。
-- 列は画像によって違います。ルート名（Route など。同じルート名の列が2つ並ぶこともある）、かかる時間（RouteTime、シフトタイム。「4h 18m」「4:18」のような長さ）、個数（Ship など）、主要地域を読み取ってください。
+- 列は画像によって違います。ルート名（Route など。同じルート名の列が2つ並ぶこともある）、かかる時間（RouteTime、シフトタイム。「4h 18m」「4:18」のような長さ）、個数（Ship など）、主要地域（主要地区）、備考を読み取ってください。
 - 「06:45:00 JST」のような時刻の列は、かかる時間ではありません。無視してください。
 - 横に長い表は、左側と右側が別の画像に分かれていることがあります。ルート名のない画像は、ルート名のある画像の続き（右側）です。同じ行数の画像どうしを、上から同じ順番の行で組み合わせてください。両方に写っている列があれば、それで合っているか確かめてください。どの画像の続きかわからないときは、時間と個数を空文字にして unsure を true にしてください。
 - 縦に長い表も、何枚かに分かれていることがあります。同じ画像や同じ行が重なっていたら、1件だけにしてください。
@@ -237,7 +238,7 @@ async function readShots(images) {
   let out;
   try { out = JSON.parse([...res.content].reverse().find((b) => b.type === "text").text); }
   catch { throw new Error("AIの回答を受け取れませんでした。もう一度試してください。"); }
-  const t = tidy(out.routes.map((r) => ({ name: r.name, min: parseTime(r.time), count: parseCount(r.count), area: r.area.trim(), dsp: r.dsp, unsure: r.unsure })));
+  const t = tidy(out.routes.map((r) => ({ name: r.name, min: parseTime(r.time), count: parseCount(r.count), area: r.area.trim(), note: r.note.trim(), dsp: r.dsp, unsure: r.unsure })));
   if (!t.rows.length) throw new Error("ルートの表が見つかりませんでした。ルート名が写ったスクショもいっしょに選んでください。");
   return { ...t, total: parseCount(out.total) };
 }
@@ -273,7 +274,7 @@ function openImport(data) {
   const overlap = imp.rows.some((r) => find(r.name));
   document.querySelector(`[name=mode][value=${has && overlap ? "replace" : "add"}]`).checked = true;
   $("importRows").innerHTML = imp.rows.map((r, i) => `<div class="grid${r.unsure || r.min == null || r.count == null ? " uns" : ""}" data-i="${i}">
-    <input data-k="name" value="${esc(r.name)}" aria-label="ルート名" autocomplete="off" autocapitalize="characters"><input data-k="min" value="${r.min == null ? "" : fmtTime(r.min)}" aria-label="${esc(r.name)}の時間" inputmode="numeric" autocomplete="off"><input data-k="count" value="${r.count ?? ""}" aria-label="${esc(r.name)}の個数" inputmode="numeric" autocomplete="off"><button aria-label="${esc(r.name)}を外す">×</button></div>`).join("");
+    <input data-k="name" value="${esc(r.name)}" aria-label="ルート名" autocomplete="off" autocapitalize="characters"><input data-k="min" value="${r.min == null ? "" : fmtTime(r.min)}" aria-label="${esc(r.name)}の時間" inputmode="numeric" autocomplete="off"><input data-k="count" value="${r.count ?? ""}" aria-label="${esc(r.name)}の個数" inputmode="numeric" autocomplete="off"><button aria-label="${esc(r.name)}を外す">×</button>${r.note || r.area ? `<small>${esc([r.note, r.area].filter(Boolean).join("　"))}</small>` : ""}</div>`).join("");
   renderImport();
   $("importDlg").showModal(); $("importDlg").scrollTop = 0;
 }
