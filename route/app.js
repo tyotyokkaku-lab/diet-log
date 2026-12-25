@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25f";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25g";
 
-const APP_VERSION = "2026-12-25f";
+const APP_VERSION = "2026-12-25g";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
