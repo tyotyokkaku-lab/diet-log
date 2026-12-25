@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25n";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25o";
 
-const APP_VERSION = "2026-12-25n";
+const APP_VERSION = "2026-12-25o";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
@@ -59,9 +59,9 @@ try {
   if (Array.isArray(m)) markRows = m;
 } catch {}
 let marks = resolveMarks(markRows);
-function markHtml(min) {
-  const m = markOf(marks, min);
-  return `<span class="mk${m ? ` m${marks.indexOf(m) % 6}` : ""}">${m ? esc(m.label) : ""}</span>`;
+function markHtml(r) {
+  const m = markOf(marks, r);
+  return `<span class="mk${r.mark && m?.label === r.mark ? " hand" : ""}${m ? ` m${marks.indexOf(m) % 6}` : ""}">${m ? esc(m.label) : ""}</span>`;
 }
 function saveMarks() {
   marks = resolveMarks(markRows);
@@ -90,7 +90,11 @@ function renderMarks() {
 }
 $("markRows").onchange = (ev) => {
   const r = markRows[+ev.target.closest("[data-i]").dataset.i], v = ev.target.value.trim();
-  if (ev.target.dataset.k === "label") r.label = v;
+  if (ev.target.dataset.k === "label") {
+    // 手で変えたルートも新しい名前についていく
+    if (r.label && v) for (const x of state.routes) if (x.mark === r.label) x.mark = v;
+    r.label = v; save();
+  }
   else if (ev.target.dataset.k === "people") {
     const n = parseCount(v);
     if (v && !n) { renderRanges(); $("markMsg").textContent = "人数は1以上の数字で入れてください。"; return; }
@@ -123,7 +127,7 @@ function rowHtml(r) {
   const tags = (r.dsp ? `<span class="tag dsp">DSP</span>` : "") + (!r.done && r.prio < 0 ? `<span class="tag">後回し</span>` : "");
   const sub = [r.memo, r.area].filter(Boolean).join("　");
   return `<li><button class="tick" data-tick="${esc(r.name)}" aria-label="${esc(r.name)}を${r.done ? "残りに戻す" : "渡したにする"}"><i>${r.done ? "戻す" : "渡す"}</i></button>
-    <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="sub">${esc(sub)}</span>${markHtml(r.min)}<span class="num">${fmtTime(r.min)}</span><span class="num">(${r.count ?? "—"})</span></button></li>`;
+    <button class="r" data-edit="${esc(r.name)}" aria-label="${esc(r.name)}、${fmtTime(r.min)}、${r.count ?? "—"}個。直す"><span class="nm">${esc(r.name)}${tags}</span><span class="sub">${esc(sub)}</span>${markHtml(r)}<span class="num">${fmtTime(r.min)}</span><span class="num">(${r.count ?? "—"})</span></button></li>`;
 }
 function render() {
   const list = remaining(), done = doneRoutes(), any = state.routes.length > 0;
@@ -136,9 +140,9 @@ function render() {
   const cut = cutCount(list, state.cut), marked = cutCount(list, 0);
   $("cut").textContent = cut || "なし";
   $("cutDown").disabled = cut <= marked; $("cutUp").disabled = cut >= list.length; // 印を付けた分より少なくはできない
-  const noTime = list.filter((r) => r.min == null).length;
+  const noTime = list.filter((r) => !markOf(marks, r)).length;
   $("need").hidden = !list.length;
-  $("need").innerHTML = `<span>必要 <b>${needPeople(list, marks)}</b>人</span><span class="by">${marks.map((m, i) => [m, i, list.filter((r) => markOf(marks, r.min) === m).length]).filter(([, , n]) => n)
+  $("need").innerHTML = `<span>必要 <b>${needPeople(list, marks)}</b>人</span><span class="by">${marks.map((m, i) => [m, i, list.filter((r) => markOf(marks, r) === m).length]).filter(([, , n]) => n)
     .map(([m, i, n]) => `<span class="mk m${i % 6}">${esc(m.label)} ${n}${m.people > 1 ? `×${m.people}人` : ""}</span>`).join("")}${noTime ? `<span class="mk m4">時間なし ${noTime}</span>` : ""}</span>`;
   const groups = split(list, cutCount(list, state.cut));
   $("list").innerHTML = list.length
@@ -163,7 +167,11 @@ function fit() {
 addEventListener("resize", fit);
 function onRow(ev) {
   const t = ev.target.closest("[data-tick]"), e = ev.target.closest("[data-edit]");
-  if (e) return openEdit(find(e.dataset.edit));
+  if (e) {
+    // マークのあたりを押したときは、マークを変える画面
+    const mk = e.querySelector(".mk").getBoundingClientRect(), r = find(e.dataset.edit);
+    return !r.done && ev.clientX >= mk.left - 6 && ev.clientX <= mk.right + 4 ? openMark(r) : openEdit(r);
+  }
   if (!t) return;
   const r = find(t.dataset.tick);
   if (r.done) change(() => { r.done = 0; }, `${r.name} を残りに戻しました`);
@@ -192,6 +200,32 @@ document.querySelectorAll("dialog").forEach((d) => {
   });
 });
 
+// ---------- マークを途中で変える
+let marking = null;
+const sameMark = () => { const m = markOf(marks, marking); return remaining().filter((r) => markOf(marks, r) === m); };
+function openMark(r) {
+  if (!marks.length) return openEdit(r);
+  marking = r;
+  const now = markOf(marks, r), same = sameMark(), auto = autoMark(marks, r.min);
+  $("markH").textContent = `${r.name} のマーク`;
+  $("markNow").textContent = `シフトタイム ${fmtTime(r.min)}・いまは ${now?.label ?? "なし"}`;
+  $("markPick").innerHTML = marks.map((m, i) => `<button class="mk m${i % 6}" data-mark="${esc(m.label)}" aria-pressed="${m === now}">${esc(m.label)}<small>${m.people}人</small></button>`).join("");
+  $("markAll").checked = false; $("markAllBox").hidden = same.length < 2;
+  $("markAllText").textContent = `${now?.label ?? "マークなし"}の ${same.length}ルート全部を変える`;
+  $("markAuto").textContent = `時間どおりに戻す（${auto?.label ?? "なし"}）`;
+  $("markAuto").hidden = !same.some((x) => x.mark);
+  $("markDlg").showModal();
+}
+function setMark(label) {
+  const list = $("markAll").checked ? sameMark() : [marking], before = needPeople(remaining(), marks);
+  change(() => { for (const r of list) r.mark = label && label !== autoMark(marks, r.min)?.label ? label : ""; }, " ");
+  const after = needPeople(remaining(), marks);
+  $("toastText").textContent = `${list.length > 1 ? `${list.length}ルート` : list[0].name}を${label || "時間どおり"}に（必要 ${before === after ? after : `${before}→${after}`}人）`;
+  $("markDlg").close();
+}
+$("markPick").onclick = (ev) => { const b = ev.target.closest("[data-mark]"); if (b) setMark(b.dataset.mark); };
+$("markAuto").onclick = () => setMark("");
+
 // ---------- 手で足す・直す
 let editing = null, prio = 0;
 function setPrio(p) { prio = p; for (const b of $("ePrio").children) b.setAttribute("aria-pressed", +b.dataset.p === p); }
@@ -200,6 +234,8 @@ function openEdit(r) {
   $("editH").textContent = r ? `${r.name} を直す` : "ルートを足す";
   $("eName").value = r?.name ?? ""; $("eTime").value = r?.min != null ? fmtTime(r.min) : ""; $("eCount").value = r?.count ?? "";
   $("eArea").value = r?.area ?? ""; $("eMemo").value = r?.memo ?? ""; $("eDsp").checked = !!r?.dsp;
+  $("eMark").innerHTML = `<option value="">時間どおり</option>` + marks.map((m) => `<option>${esc(m.label)}</option>`).join("");
+  $("eMark").value = marks.some((m) => m.label === r?.mark) ? r.mark : "";
   setPrio(r?.prio ?? 0); $("editErr").textContent = ""; $("eDel").hidden = !r;
   $("editDlg").showModal(); $("editDlg").scrollTop = 0;
 }
@@ -213,7 +249,7 @@ $("eSave").onclick = () => {
     : $("eCount").value.trim() && count == null ? "個数は数字で入れてください。" : "";
   $("editErr").textContent = err;
   if (err) return;
-  const v = { name, min, count, area: $("eArea").value.trim(), memo: $("eMemo").value.trim(), dsp: $("eDsp").checked, prio };
+  const v = { name, min, count, area: $("eArea").value.trim(), memo: $("eMemo").value.trim(), dsp: $("eDsp").checked, prio, mark: $("eMark").value };
   change(() => {
     if (editing) Object.assign(find(editing), v);
     else state.routes.push({ ...v, done: 0, no: Math.max(0, ...state.routes.map((r) => r.no)) + 1 });

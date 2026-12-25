@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="残りルート">
-  <link rel="stylesheet" href="style.css?v=2026-12-25n">
+  <link rel="stylesheet" href="style.css?v=2026-12-25o">
 </head>
 <body>
 <header><div class="wrap"><h1 id="total" aria-live="polite">残りルート</h1></div></header>
@@ -72,12 +72,21 @@
     <label>個数<input id="eCount" inputmode="numeric" autocomplete="off"></label>
     <label>地域<input id="eArea" autocomplete="off"></label>
     <label>メモ（ドライバー名など）<input id="eMemo" autocomplete="off"></label>
+    <label>マーク<select id="eMark"></select></label>
     <label class="chk"><input type="checkbox" id="eDsp">DSPのルート</label>
     <div class="seg" id="ePrio" role="group" aria-label="優先順位"><button data-p="1">先に出す</button><button data-p="0">ふつう</button><button data-p="-1">後回し</button></div>
   </div>
   <p class="status err" id="editErr" role="alert"></p>
   <div class="row two foot"><button class="btn" data-close>やめる</button><button class="btn primary" id="eSave">保存</button></div>
   <button class="link danger" id="eDel">このルートを消す</button>
+</dialog>
+
+<dialog id="markDlg" aria-labelledby="markH">
+  <h2 tabindex="-1" autofocus id="markH"></h2>
+  <p class="hint" id="markNow"></p>
+  <label class="mode" id="markAllBox"><input type="checkbox" id="markAll"><span id="markAllText"></span></label>
+  <div id="markPick"></div>
+  <div class="row two"><button class="btn" id="markAuto"></button><button class="btn" data-close>やめる</button></div>
 </dialog>
 
 <dialog id="imageDlg" aria-label="画像">
@@ -105,6 +114,6 @@
   <p class="hint">バージョン：<span id="appVersion"></span></p>
   <div class="row two foot"><button class="btn" id="forceUpdate">最新バージョンに更新</button><button class="btn primary" data-close>とじる</button></div>
 </dialog>
-<script type="module" src="app.js?v=2026-12-25n"></script>
+<script type="module" src="app.js?v=2026-12-25o"></script>
 </body>
 </html>
