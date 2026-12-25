@@ -119,3 +119,6 @@ main{gap:6px;padding-top:6px;padding-bottom:calc(64px + env(safe-area-inset-bott
 .toast{bottom:calc(62px + env(safe-area-inset-bottom))}
 .grid{gap:4px;margin-top:4px}.grid input{min-height:36px!important;padding:3px 8px!important}
 @media (max-width:350px){.bar .btn{font-size:13px}.step button{width:38px}}
+.grid small{grid-column:1/-1;font-size:12px;color:var(--muted);padding:0 2px 4px;margin-top:-2px}
+.tick i{line-height:18px}
+#old{padding:2px 10px;font-size:12px;border-radius:8px}
