@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25c";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split } from "./logic.js?v=2026-12-25d";
 
-const APP_VERSION = "2026-12-25c";
+const APP_VERSION = "2026-12-25d";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const KEY_KEY = "route.apiKey";
@@ -61,11 +61,9 @@ function rowHtml(r) {
 }
 function render() {
   const list = remaining(), done = doneRoutes(), any = state.routes.length > 0;
-  $("date").value = state.date;
-  $("old").hidden = !any || state.date === today();
-  $("old").textContent = `${md(state.date)} のリストです（新しくするときは一番下から）`;
   const noCount = list.filter((r) => r.count == null).length;
-  $("total").innerHTML = any ? `残り${list.length}ルート<small>${num(sum(list))}個${noCount ? `（不明${noCount}）` : ""}・渡した${done.length}</small>` : "残りルート";
+  $("total").innerHTML = any
+    ? `<span>残り<b>${list.length}</b>ルート</span><span><b>${num(sum(list))}</b>個${noCount ? `<small>（不明${noCount}）</small>` : ""}</span><span>渡した<b>${done.length}</b></span>` : "残りルート";
   $("controls").hidden = $("image").hidden = $("copy").hidden = !list.length;
   for (const b of $("sort").children) b.setAttribute("aria-pressed", b.dataset.sort === state.sort);
   $("dspLast").checked = state.dspLast;
@@ -105,7 +103,6 @@ $("sort").onclick = (ev) => { const b = ev.target.closest("[data-sort]"); if (b)
 $("dspLast").onchange = (ev) => change(() => { state.dspLast = ev.target.checked; });
 $("cutUp").onclick = () => change(() => { state.cut++; });
 $("cutDown").onclick = () => change(() => { state.cut--; });
-$("date").onchange = (ev) => change(() => { state.date = ev.target.value || today(); });
 $("reset").onclick = () => {
   if (!confirm("渡したルートも含めて全部消して、新しいリストにしますか？")) return;
   change(() => { state.routes = []; state.cut = 0; state.date = today(); }, "リストを消しました");
@@ -315,6 +312,7 @@ $("importOk").onclick = () => {
   change(() => {
     if (replace) cutAfter(new Set(diff(state.routes, rows).gone.map((r) => r.name)));
     state.routes = merge(state.routes, rows, replace, Date.now());
+    state.date = today(); // 「画像にする」に出る日付
   }, "リストに入れました");
   $("importDlg").close();
 };
@@ -413,7 +411,6 @@ $("checkKey").onclick = async () => {
 };
 $("appVersion").textContent = APP_VERSION;
 $("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Date.now());
-document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); }); // 日付が変わったとき
 render();
 
 // 公開中の最新版と違えば読み込み直す（Safariが古いページを覚えていることがあるため）

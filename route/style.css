@@ -12,7 +12,6 @@ header{position:sticky;top:0;z-index:5;background:var(--head);color:var(--on);pa
 header .wrap{display:flex;align-items:center;gap:10px;min-height:52px}
 h1{font-size:18px;flex:1;white-space:nowrap}
 h2{font-size:18px}
-header input[type=date]{font:inherit;font-size:16px;color:inherit;background:transparent;border:1px solid #ffffff55;border-radius:8px;min-height:36px;padding:2px 8px;color-scheme:dark}
 main{padding-top:14px;padding-bottom:calc(110px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 .link{background:none;border:0;min-height:44px;padding:0 4px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .reset{align-self:center;color:var(--muted)}
@@ -85,7 +84,6 @@ input:not([type=file],[type=checkbox],[type=radio],[type=date]){font:inherit;fon
 .tick i{display:block;font-style:normal;border:1.5px solid currentColor;border-radius:8px;margin:0 8px;padding:6px 0}
 dialog [tabindex="-1"]:focus{outline:0}
 .link{white-space:nowrap}
-header input[type=date]{min-width:0;flex:0 1 auto}
 details{overflow:hidden}
 .done{position:relative}
 .done summary{padding-right:120px}
@@ -94,8 +92,6 @@ details{overflow:hidden}
 /* 1画面に収めるための詰めた並び */
 header .wrap{min-height:44px}
 h1{font-size:16px;line-height:1.2}
-h1 small{display:block;font-size:12px;font-weight:400}
-header input[type=date]{min-height:32px}
 main{gap:6px;padding-top:6px;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .controls{gap:4px}
 .controls .seg{padding:2px}.controls .seg button{min-height:32px;font-size:13px}
@@ -120,4 +116,10 @@ main{gap:6px;padding-top:6px;padding-bottom:calc(64px + env(safe-area-inset-bott
 .grid{gap:4px;margin-top:4px}.grid input{min-height:36px!important;padding:3px 8px!important}
 @media (max-width:350px){.bar .btn{font-size:13px}.step button{width:38px}}
 .grid small{grid-column:1/-1;font-size:12px;color:var(--muted);padding:0 2px 4px;margin-top:-2px}
-#old{padding:2px 10px;font-size:12px;border-radius:8px}
+header .wrap{min-height:48px}
+h1{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+h1:not(:has(span)){font-size:18px}
+h1 b{font-size:29px;line-height:1;margin:0 3px;font-variant-numeric:tabular-nums}
+h1 small{font-size:11px;font-weight:400}
+.bar .wrap{gap:5px}.bar .btn{flex:1 1 auto;font-size:13px;padding:2px 4px}
+@media (max-width:350px){h1{font-size:12px}h1 b{font-size:23px;margin:0 2px}.bar .wrap{gap:4px}.bar .btn{font-size:12px;padding:2px 1px}}
