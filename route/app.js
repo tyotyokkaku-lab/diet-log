@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25q";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-25r";
 
-const APP_VERSION = "2026-12-25q";
+const APP_VERSION = "2026-12-25r";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
@@ -133,7 +133,7 @@ function render() {
   const list = remaining(), done = doneRoutes(), any = state.routes.length > 0;
   const noCount = list.filter((r) => r.count == null).length;
   $("total").innerHTML = any
-    ? `<span>残り<b>${list.length}</b>ルート</span><span><b>${num(sum(list))}</b>個${noCount ? `<small>（不明${noCount}）</small>` : ""}</span><span>渡した<b>${done.length}</b></span>` : "残りルート";
+    ? `<span>残り<b>${list.length}</b>ルート</span><span><b>${num(sum(list))}</b>個${noCount ? `<small>（不明${noCount}）</small>` : ""}</span>` : "残りルート";
   $("controls").hidden = $("image").hidden = $("copy").hidden = $("copyFull").hidden = !list.length;
   for (const b of $("sort").children) b.setAttribute("aria-pressed", b.dataset.sort === state.sort);
   $("dspLast").checked = state.dspLast;
