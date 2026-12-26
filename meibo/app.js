@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-25a";
+import { compare, gaps, pairKey } from "./match.js?v=2026-12-26a";
 
-const APP_VERSION = "2026-12-25a";
+const APP_VERSION = "2026-12-26a";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -102,7 +102,7 @@ const SCHEMA = obj({
     no: { type: "integer", description: "paper は左端の No、sheet は左端の灰色の行番号。読めなければ 0" },
     name: str("paper は Transporter Name、sheet は DP名 の名前。空欄や「0」の行は空文字"),
     id: str("sheet の DP ID。なければ空文字"),
-    time: str("paper の Start Time（例 13:30）。なければ空文字"),
+    time: str("開始時刻を24時間表記の HH:MM で（例 13:30）。paper は Start Time の列。sheet は開始時刻の列があれば。なければ空文字"),
     route: str("paper の Route（例 MX5、緑ベスト）。なければ空文字"),
     unsure: { type: "boolean", description: "名前の文字に自信がないとき true" },
   }) },
@@ -116,6 +116,7 @@ const PROMPT = `配達ドライバーの一覧が写った写真です。まず�
 - 上から順に、1行も飛ばさずに rows に入れてください。名前が空の行も、番号を入れて name を空文字にして出してください。
 - 名前は写っている字のとおりに書き写してください。姓と名の順番や間の空白もそのままにします。よくある名前に直したり、異体字（邊・邉・辺、嶋・島、埜・野、薗・園など）を別の字に置き換えたりしないでください。
 - 端で一部が切れている行も、名前が読めれば入れてください。名前の字に少しでも迷ったら unsure を true にしてください。
+- time は開始の時刻だけです。sheet の「6 時間」のようなシフトの長さは時刻ではないので入れないでください。画面の一番上に出ているスマホの時計も入れないでください。開始時刻の列が写っていないか切れているときは空文字にし、推測で入れないでください。
 - 見出しの行は入れないでください。写っていない行を想像で足さないでください。`;
 
 async function readPhoto(client, photo) {
@@ -149,7 +150,7 @@ async function readPhoto(client, photo) {
   catch { throw new Error("AIの回答を受け取れませんでした。もう一度押してください。"); }
   if (!SIDES.includes(kind)) throw new Error("名簿でもスプレッドシートでもない写真があります。×で外してください。");
   // 名前の欄の「0」は人がいない行
-  rows = rows.map((r) => ({ ...r, name: /^[0０]?$/.test(r.name.trim()) ? "" : r.name.trim() }));
+  rows = rows.map((r) => ({ ...r, name: /^[0０]?$/.test(r.name.trim()) ? "" : r.name.trim(), time: r.time.match(/^\s*(\d{1,2}:\d{2})/)?.[1] || "" }));
   if (!rows.some((r) => r.name)) throw new Error("名前が見つかりませんでした。表がはっきり写った写真で試してください。");
   return { side: kind, rows };
 }
@@ -186,7 +187,7 @@ function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !
 const all = (side) => of(side).flatMap((p) => p.rows);
 const allRead = () => state.photos.length > 0 && state.photos.every((p) => p.rows);
 const ready = () => allRead() && SIDES.every((s) => of(s).length);
-const paperMeta = (r) => [r.no ? "No." + r.no : "", r.time, r.route].filter(Boolean).join("　");
+const paperMeta = (r) => [r.no ? "No." + r.no : "", r.route].filter(Boolean).join("　");
 const sheetMeta = (r) => [r.id, r.no ? r.no + "行目" : ""].filter(Boolean).join("　");
 
 function warnings(r) {
@@ -210,7 +211,7 @@ function renderResult() {
   const r = last = compare(all("paper"), all("sheet"), decisions());
   const w = warnings(r);
   const group = (cls, title, sub, list, meta) => `<section class="group ${cls}"><h2><span>${title}${cls === "can" && list.length ? `<button class="btn copy" id="copyCan" aria-label="キャンセルDP全員の名前をコピー">コピー</button>` : ""}</span><b>${list.length}<small>人</small></b></h2><p class="hint">${sub}</p>${
-    list.length ? `<ul>${list.map((x) => `<li><div class="name" data-copy>${esc(x.name)}</div><div class="meta" data-copy>${esc(meta(x))}</div></li>`).join("")}</ul>` : ""}</section>`;
+    list.length ? `<ul>${list.map((x) => `<li><div class="who"><div class="name" data-copy>${esc(x.name)}</div>${x.time ? `<div class="time">${esc(x.time)}</div>` : ""}</div><div class="meta" data-copy>${esc(meta(x))}</div></li>`).join("")}</ul>` : ""}</section>`;
   $("result").innerHTML =
     (r.check.length ? `<section class="group chk"><h2>要確認<b>${r.check.length}<small>組</small></b></h2><p class="hint">名前が少しだけ違います。同じ人か選んでください。「同じ人」は覚えて、次からは聞きません。</p><ul>${r.check.map((c, i) =>
       `<li><div class="pair"><span>紙</span><div class="name">${esc(c.p.name)}</div><span>シート</span><div class="name">${esc(c.s.name)}</div></div>
