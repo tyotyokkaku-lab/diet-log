@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-24b';
+  const APP_VERSION = '2026-12-27a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1622,7 +1622,7 @@
     $('incDays').innerHTML = c.days.map((x, i) => {
       const late = !x.done && x.d <= c.tday;
       const sel = `<select class="incName" aria-label="項目"${x.done ? ' disabled' : ''}>${INC_NAMES.map((n) => `<option value="${esc(n)}"${(x.name || INC_NAMES[0]) === n ? ' selected' : ''}>${esc(n.replace(/ 報酬$/, ''))}</option>`).join('')}</select>`;
-      const btn = x.done ? '<button type="button" class="incBack">戻</button>' : '<button type="button" class="incRec">記帳</button>';
+      const btn = x.done ? `${x.skip ? '<small class="incSkip">済</small>' : ''}<button type="button" class="incBack">戻</button>` : '<button type="button" class="incRec">記帳</button><button type="button" class="incEnd">済</button>';
       return `<li data-i="${i}" class="${x.done ? 'past' : late ? 'late' : ''}"><span>${mo2}/${x.d}</span>${sel}<b class="incAmt">${fmt(x.amt)}</b>${btn}<button type="button" class="incDel" aria-label="消す"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></li>`;
     }).join('') || '<li class="none">まだありません</li>';
     $('incManual').hidden = !!c.days.length;
@@ -1730,9 +1730,13 @@
       addEntry({ date, item: name, amount: x.amt, kind: 'in', wallet: 'bank' });
       x.done = true; persist(); render(); toast(`「${name}」${fmt(x.amt)}円を記帳しました`); return;
     }
+    // 済：記帳しないで終わりにする（線で消して収入見込から外す）
+    if (e.target.closest('.incEnd')) {
+      x.done = true; x.skip = true; persist(); render(); toast(`${x.d}日の分を済にしました（記帳はしていません）`); return;
+    }
     if (e.target.closest('.incBack')) {
-      if (!confirm('収入見込に戻しますか？（家計簿の記録は消えないので、いらなければ家計簿で消してください）')) return;
-      delete x.done; persist(); render(); return;
+      if (!x.skip && !confirm('収入見込に戻しますか？（家計簿の記録は消えないので、いらなければ家計簿で消してください）')) return;
+      delete x.done; delete x.skip; persist(); render(); return;
     }
     if (!e.target.closest('.incDel')) return;
     if (!confirm(`${x.d}日の ${fmt(x.amt)}円を消しますか？`)) return;
