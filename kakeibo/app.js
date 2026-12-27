@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-27a';
+  const APP_VERSION = '2026-12-27b';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1623,7 +1623,7 @@
       const late = !x.done && x.d <= c.tday;
       const sel = `<select class="incName" aria-label="項目"${x.done ? ' disabled' : ''}>${INC_NAMES.map((n) => `<option value="${esc(n)}"${(x.name || INC_NAMES[0]) === n ? ' selected' : ''}>${esc(n.replace(/ 報酬$/, ''))}</option>`).join('')}</select>`;
       const btn = x.done ? `${x.skip ? '<small class="incSkip">済</small>' : ''}<button type="button" class="incBack">戻</button>` : '<button type="button" class="incRec">記帳</button><button type="button" class="incEnd">済</button>';
-      return `<li data-i="${i}" class="${x.done ? 'past' : late ? 'late' : ''}"><span>${mo2}/${x.d}</span>${sel}<b class="incAmt">${fmt(x.amt)}</b>${btn}<button type="button" class="incDel" aria-label="消す"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></li>`;
+      return `<li data-i="${i}" class="${x.done ? 'past' : late ? 'late' : ''}"><span class="incDay">${mo2}/${x.d}</span>${sel}<b class="incAmt">${fmt(x.amt)}</b>${btn}<button type="button" class="incDel" aria-label="消す"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></li>`;
     }).join('') || '<li class="none">まだありません</li>';
     $('incManual').hidden = !!c.days.length;
     $('planPay').textContent = fmt(c.paySum);
@@ -1714,6 +1714,15 @@
   $('incDays').addEventListener('click', (e) => {
     const li = e.target.closest('li[data-i]'); if (!li) return;
     const m = planMonth(), c = planCalc(), x = c.days[Number(li.dataset.i)]; if (!x) return;
+    // 日付を押すと変えられる（入る日がずれたとき）
+    if (e.target.closest('.incDay')) {
+      if (x.done) return;
+      const [yy, mm] = planYm().split('-').map(Number), last = new Date(yy, mm, 0).getDate();
+      const v = prompt(`入る日を変える（${mm}月の何日？ 1〜${last}）`, String(x.d)); if (v === null || !v.trim()) return;
+      const n = toNum(v.replace(/日$/, '').replace(/^.*[月/]/, ''));
+      if (!Number.isFinite(n) || n < 1 || n > last) { toast(`1〜${last}の数字で入れてください`); return; }
+      x.d = n; persist(); render(); return;
+    }
     // 金額を押すと変えられる（実際の振込額と違うとき）
     if (e.target.closest('.incAmt')) {
       if (x.done) return;
