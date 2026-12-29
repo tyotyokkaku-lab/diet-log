@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <title>ねこのキッチン</title>
+  <meta name="theme-color" content="#fff3dc">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ねこのキッチン">
+  <link rel="stylesheet" href="style.css?v=2026-12-29a">
+</head>
+<body>
+<div id="app">
+  <header><button id="back" hidden>もどる</button><b id="title">ねこのキッチン</b><button id="mute" aria-pressed="false">おと あり</button></header>
+  <div id="menu" class="page">
+    <canvas id="hero" aria-hidden="true"></canvas>
+    <h1>なにを つくる？</h1>
+    <div id="dishes" class="grid two"></div>
+    <button class="big sub" id="toAlbum">つくった ごはんを みる</button>
+    <p class="ver">バージョン <span id="ver"></span></p>
+  </div>
+  <div id="pick" class="page" hidden>
+    <h1>れいぞうこから えらんでね</h1>
+    <div id="foods" class="grid three"></div>
+  </div>
+  <div id="album" class="page" hidden><div id="photos" class="grid two"></div></div>
+  <canvas id="c" hidden aria-label="キッチン"></canvas>
+  <footer id="foot" hidden><p id="hint" role="status"></p><div id="chips"></div><button class="big" id="next"></button></footer>
+</div>
+<script type="module" src="app.js?v=2026-12-29a"></script>
+</body>
+</html>
