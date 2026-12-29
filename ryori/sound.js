@@ -1,6 +1,7 @@
 // 音もその場で作る（音声ファイルは使わない）
 let ac = null, noise, loops = {}, muted = false;
 export function unlock() {
+  prime();
   try {
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -11,7 +12,15 @@ export function unlock() {
   } catch { ac = null; }
 }
 function src(type, f) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; s.connect(b).connect(g).connect(ac.destination); return [s, g]; }
-export function setMute(m) { muted = m; if (m) for (const k in loops) loop(k, 0); }
+// 案内を声で読む（字がまだ読めなくても遊べるように）。声のないスマホでは何もしない
+let primed = false;
+export function say(t) {
+  const v = window.speechSynthesis; if (!v) return;
+  v.cancel(); if (muted || !t) return;
+  const u = new SpeechSynthesisUtterance(t); u.lang = "ja-JP"; u.rate = 0.95; u.pitch = 1.25; v.speak(u);
+}
+function prime() { if (primed || !window.speechSynthesis) return; primed = true; const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } // iPhone は最初に触れたときに一度しゃべらせないと声が出ない
+export function setMute(m) { muted = m; if (m) window.speechSynthesis?.cancel(); if (m) for (const k in loops) loop(k, 0); }
 export function loop(k, v) { if (ac && loops[k]) loops[k].gain.setTargetAtTime(muted ? 0 : v, ac.currentTime, 0.08); }
 export function stopLoops() { for (const k in loops) loop(k, 0); }
 function hiss(type, f, dur, v) { if (!ac || muted) return; const [s, g] = src(type, f), t = ac.currentTime; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.start(t, Math.random()); s.stop(t + dur); }

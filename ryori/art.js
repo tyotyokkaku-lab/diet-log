@@ -15,11 +15,11 @@ export const FOODS = {
   carrot: { name: "にんじん", peel: true, skin: "#e8742a", flesh: "#ff9d47", core: "#ffc27a", path: "M14 72C40 48 120 34 180 40C206 44 206 100 180 104C120 110 40 94 14 72Z" },
   potato: { name: "じゃがいも", peel: true, skin: "#b98a55", flesh: "#f7e08f", core: "#fdf0b8", path: "M40 70C38 34 80 24 116 30C156 26 190 44 186 78C184 112 146 118 108 112C70 120 42 104 40 70Z" },
   onion: { name: "たまねぎ", peel: true, skin: "#cf8a45", flesh: "#f6f3dc", core: "#dfe8b8", path: "M22 70C44 64 56 20 110 20C164 20 188 44 190 70C188 96 164 120 110 120C56 120 44 76 22 70Z" },
-  tomato: { name: "トマト", skin: "#e8402f", flesh: "#f4654d", core: "#ffb08a", path: "M52 72C50 36 80 24 110 28C142 22 170 38 168 74C166 108 138 118 110 116C80 118 54 106 52 72Z" },
+  tomato: { name: "とまと", skin: "#e8402f", flesh: "#f4654d", core: "#ffb08a", path: "M52 72C50 36 80 24 110 28C142 22 170 38 168 74C166 108 138 118 110 116C80 118 54 106 52 72Z" },
   cucumber: { name: "きゅうり", skin: "#3f8f3c", flesh: "#d8efb0", core: "#eef9d2", path: "M16 70C18 48 40 48 110 46C180 44 204 50 204 70C204 92 180 94 110 94C40 94 18 92 16 70Z" },
-  cabbage: { name: "キャベツ", skin: "#9fd36a", flesh: "#e6f5bf", core: "#f6fbe0", path: "M34 74C30 30 74 14 114 18C160 16 190 42 188 78C186 112 150 126 110 122C70 126 38 112 34 74Z" },
+  cabbage: { name: "きゃべつ", skin: "#9fd36a", flesh: "#e6f5bf", core: "#f6fbe0", path: "M34 74C30 30 74 14 114 18C160 16 190 42 188 78C186 112 150 126 110 122C70 126 38 112 34 74Z" },
   eggplant: { name: "なす", skin: "#5b2f7d", flesh: "#f1ebcd", core: "#dccf9d", path: "M44 58C80 46 116 26 156 28C194 32 206 54 202 78C196 108 160 116 126 108C94 102 70 90 44 82C34 76 34 64 44 58Z" },
-  pepper: { name: "ピーマン", skin: "#3fa045", flesh: "#8fd07a", core: "#cdeeb0", path: "M48 70C44 36 70 26 92 34C112 22 150 28 170 42C192 54 190 88 170 98C150 114 112 118 92 106C70 114 48 104 48 70Z" },
+  pepper: { name: "ぴーまん", skin: "#3fa045", flesh: "#8fd07a", core: "#cdeeb0", path: "M48 70C44 36 70 26 92 34C112 22 150 28 170 42C192 54 190 88 170 98C150 114 112 118 92 106C70 114 48 104 48 70Z" },
   meat: { name: "おにく", raw: true, skin: "#d9534f", flesh: "#e06a62", core: "#ffd9cf", path: "M34 82C28 48 66 30 104 36C130 22 184 28 190 62C194 96 164 116 128 108C96 120 42 118 34 82Z" },
   egg: { name: "たまご", egg: true, skin: "#fbe6cf", flesh: "#ffffff", core: "#ffc02e", path: "M52 70C54 40 90 30 124 34C156 38 168 54 168 70C168 86 156 102 124 106C90 110 54 100 52 70Z" },
 };
@@ -94,7 +94,7 @@ export function piece(g, p, cook = 0, scale = 1) {
 }
 
 // ---------- かざり ----------
-export const TOPS = { parsley: "パセリ", sesame: "ごま", flag: "はた", heart: "ハート", mini: "ミニトマト", star: "チーズほし" };
+export const TOPS = { parsley: "ぱせり", sesame: "ごま", flag: "はた", heart: "はーと", mini: "みにとまと", star: "おほしさま" };
 export function topping(g, k, x, y, s = 1) {
   g.save(); g.translate(x, y); g.scale(s, s);
   if (k === "parsley") for (const [a, b, r] of [[-5, 1, 6], [5, 1, 6], [0, -6, 6.5], [0, 2, 5]]) dot(g, a, b, r, r > 6 ? "#5cb84c" : "#3f9a3a");

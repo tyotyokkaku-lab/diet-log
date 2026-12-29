@@ -12,21 +12,24 @@ header button{min-height:44px;font-size:14px;padding:0 10px}
 .page{flex:1;min-height:0;overflow-y:auto;padding:0 16px calc(env(safe-area-inset-bottom) + 24px)}
 h1{font-size:21px;text-align:center;margin:8px 0 14px}
 #hero{display:block;width:100%;height:170px}
-.grid{display:grid;gap:12px}.two{grid-template-columns:1fr 1fr}.three{grid-template-columns:repeat(3,1fr);gap:10px}
-.card{background:#fff;border-radius:20px;padding:10px 6px 12px;text-align:center;box-shadow:0 4px 0 #ecd3a8;border:3px solid #fff}
+.grid{display:grid;gap:12px}.two{grid-template-columns:1fr 1fr}.three{grid-template-columns:repeat(3,1fr);gap:10px}.three .card{font-size:17px;padding:16px 2px 18px}
+.card{font-size:19px;background:#fff;border-radius:20px;padding:10px 6px 12px;text-align:center;box-shadow:0 4px 0 #ecd3a8;border:3px solid #fff}
 .card:active{transform:translateY(3px);box-shadow:0 1px 0 #ecd3a8}
 .card canvas,.card img{display:block;width:100%;border-radius:14px}
-.card[aria-pressed=true]{border-color:#ff8f5a;background:#fff0e4}
+
 .card span{display:block;font-size:12px;color:#8a6a54}
-.big{display:block;width:100%;min-height:52px;border-radius:26px;background:#e0622b;color:#fff;font-size:18px;box-shadow:0 4px 0 #b34a1c}
+.big{display:block;width:100%;min-height:60px;border-radius:30px;background:#e0622b;color:#fff;font-size:22px;box-shadow:0 4px 0 #b34a1c}
 .big:active{transform:translateY(3px);box-shadow:0 1px 0 #b34a1c}
 .big:disabled{background:#d9c7ae;box-shadow:0 4px 0 #c3ae92;color:#6d5a45}
 .big.sub{background:#fff;color:#5a3a28;box-shadow:0 4px 0 #ecd3a8;margin-top:18px}
 .ver,.empty{text-align:center;font-size:12px;color:#8a6a54}.empty{grid-column:1/-1;font-size:15px;padding:40px 0}
 #c{flex:1;min-height:0;width:100%;display:block;touch-action:none}
 footer{flex:none;padding:6px 14px calc(env(safe-area-inset-bottom) + 12px)}
-#hint{margin:0 0 6px;text-align:center;font-size:15px;min-height:1.5em}
+#hint{margin:0 0 6px;text-align:center;font-size:19px;min-height:1.5em}
 #chips{display:flex;gap:6px;margin-bottom:8px}#chips:empty{display:none}
-#chips button{flex:1;min-height:44px;border-radius:14px;background:#fff;font-size:13px;box-shadow:0 3px 0 #ecd3a8;white-space:nowrap}
+#chips button{flex:1;min-height:56px;border-radius:16px;background:#fff;font-size:16px;box-shadow:0 3px 0 #ecd3a8;white-space:nowrap}
 #chips button[aria-pressed=true]{background:#ffd56b}
 button:focus-visible{outline:3px solid #3b82c4;outline-offset:2px}
+#chips i{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #d8b98a;margin-right:5px;vertical-align:-2px}
+#chips.call button{animation:call .9s ease-in-out infinite alternate}
+@keyframes call{to{transform:translateY(-5px);box-shadow:0 0 0 4px #ff8f5a}}
