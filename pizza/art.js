@@ -1,5 +1,5 @@
 // 絵はすべて Canvas で描く（画像ファイルは使わない）
-import { R, M, TOPS } from "./logic.js?v=2026-12-29a";
+import { R, M, TOPS } from "./logic.js?v=2026-12-29b";
 export const TAU = Math.PI * 2, INK = "#4a2a2a";
 export function mk(w, h, s = 2) { const c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext("2d"); g.scale(s, s); return [c, g]; }
 export function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -32,14 +32,31 @@ export function topping(g, k, x, y, rot = 0, s = 1) {
 }
 
 // ---------- ピザ ----------
-export function pizza(lay, half, res = 2) {
-  const [c, g] = mk(M * 2, M * 2, res), seed = Math.random() * 9, rd = (a, b) => a + Math.random() * (b - a);
-  g.translate(M, M);
-  blob(g, R - 1, 0.9, seed); let q = g.createRadialGradient(0, 0, R * 0.78, 0, 0, R); q.addColorStop(0, "#d18a3e"); q.addColorStop(0.35, "#f3c57a"); q.addColorStop(0.75, "#e3a04d"); q.addColorStop(1, "#b9692c"); fill(g, q);
-  g.save(); g.clip();
-  for (let i = 0; i < 46; i++) { const a = rd(0, TAU), r = R * rd(0.87, 0.98); el(g, Math.cos(a) * r, Math.sin(a) * r, rd(2, 9), rd(1.5, 4), a + TAU / 4); fill(g, Math.random() < 0.6 ? "rgba(140,70,25,.28)" : "rgba(255,232,180,.5)"); }
-  g.restore(); blob(g, R - 1, 0.9, seed); ink(g, 3);
-  blob(g, R * 0.845, 1.8, seed + 2); fill(g, "#bf3c26"); ink(g, 1.6, "#8f2b1f");
+const rd = (a, b) => a + Math.random() * (b - a);
+export const layer = (res) => { const [c, g] = mk(M * 2, M * 2, res); g.translate(M, M); return [c, g]; };
+function crust(g, seed, cs, n) {
+  blob(g, R - 1, 0.9, seed); const q = g.createRadialGradient(0, 0, R * 0.78, 0, 0, R); [0, 0.35, 0.75, 1].forEach((p, i) => q.addColorStop(p, cs[i])); fill(g, q);
+  g.save(); g.clip(); for (let i = 0; i < n; i++) { const a = rd(0, TAU), r = R * rd(0.87, 0.98); el(g, Math.cos(a) * r, Math.sin(a) * r, rd(2, 9), rd(1.5, 4), a + TAU / 4); fill(g, Math.random() < 0.6 ? "rgba(140,70,25,.28)" : "rgba(255,232,180,.5)"); } g.restore();
+  blob(g, R - 1, 0.9, seed); ink(g, 3);
+}
+export function dough(seed, res) { // 焼く前の生地
+  const [c, g] = layer(res); crust(g, seed, ["#f3dfb9", "#fbeed2", "#f4e0ba", "#dcbc8a"], 0); el(g, 0, 0, R * 0.86); ink(g, 2, "rgba(170,120,70,.35)");
+  for (let i = 0; i < 40; i++) { const a = rd(0, TAU), r = R * Math.sqrt(Math.random()) * 0.9; el(g, Math.cos(a) * r, Math.sin(a) * r, rd(1, 5), rd(1, 3), rd(0, 3)); fill(g, "rgba(255,255,255,.6)"); } return c;
+}
+export function sauceDab(g, seed, x0, y0, x, y) {
+  g.save(); blob(g, R * 0.845, 1.8, seed + 2); g.clip(); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x + 0.1, y); ink(g, 58, "#bf3c26");
+  for (let i = 0; i < 2; i++) { const a = rd(0, TAU), r = rd(0, 22); el(g, x + Math.cos(a) * r, y + Math.sin(a) * r, rd(2, 7), rd(1, 3), rd(0, 3)); fill(g, i ? "rgba(232,104,72,.5)" : "rgba(140,35,25,.3)"); } g.restore();
+}
+export function cheeseDab(g, mask, seed, x, y) { // g は焼く前の見た目、mask は焼いたあとに溶けるところ
+  g.save(); blob(g, R * 0.8, 2.6, seed + 5); g.clip();
+  for (let i = 0; i < 4; i++) { const a = rd(0, 3.14), l = rd(6, 11), X = x + rd(-9, 9), Y = y + rd(-9, 9), dx = Math.cos(a) * l, dy = Math.sin(a) * l; g.beginPath(); g.moveTo(X - dx, Y - dy); g.quadraticCurveTo(X + rd(-4, 4), Y + rd(-4, 4), X + dx, Y + dy); ink(g, 5.4, "#b98a35"); ink(g, 3.6, i % 2 ? "#ffe59a" : "#f9d26c"); }
+  g.restore(); el(mask, x, y, 15); fill(mask, "#000");
+}
+// made を渡すと、自分でぬったソースとチーズで焼きあがる
+export function pizza(lay, half, res = 2, made = null) {
+  const [c, main] = layer(res), seed = made ? made.seed : Math.random() * 9; let g = main;
+  crust(g, seed, ["#d18a3e", "#f3c57a", "#e3a04d", "#b9692c"], 46);
+  if (made) { el(g, 0, 0, R * 0.86); fill(g, "#efc684"); g.drawImage(made.sauce, -M, -M, M * 2, M * 2); } else { blob(g, R * 0.845, 1.8, seed + 2); fill(g, "#bf3c26"); ink(g, 1.6, "#8f2b1f"); }
   const cheese = (base, hi, toast) => {
     blob(g, R * 0.8, 2.6, seed + 5); fill(g, base); g.save(); g.clip();
     for (let i = 0; i < 40; i++) { const a = rd(0, TAU), r = R * 0.76 * Math.sqrt(Math.random()); el(g, Math.cos(a) * r, Math.sin(a) * r, rd(8, 22), rd(5, 13), rd(0, 3)); fill(g, hi); }
@@ -47,12 +64,17 @@ export function pizza(lay, half, res = 2) {
     for (let i = 0; i < 34; i++) { const a = rd(0, TAU), r = R * 0.78 * Math.sqrt(Math.random()); el(g, Math.cos(a) * r, Math.sin(a) * r, rd(1, 3.6), rd(0.8, 2), rd(0, 3)); fill(g, "rgba(191,60,38,.75)"); }
     g.restore();
   };
+  let melt; if (made) [melt, g] = layer(res);
   cheese("#f5c65a", "rgba(255,226,140,.6)", "rgba(208,120,40,.42)");
   if (half) { g.save(); g.beginPath(); g.arc(0, 0, R, lay.phi + Math.PI, lay.phi + TAU); g.closePath(); g.clip(); cheese("#a9bf5c", "rgba(208,220,130,.6)", "rgba(80,110,40,.4)"); g.restore(); }
+  if (made) { g.globalCompositeOperation = "destination-in"; g.drawImage(made.cheese, -M, -M, M * 2, M * 2); g = main; g.drawImage(melt, -M, -M, M * 2, M * 2); }
   for (const t of lay.tops) topping(g, t.k, t.x, t.y, t.rot);
   for (let i = 0; i < 40; i++) { const a = rd(0, TAU), r = R * 0.78 * Math.sqrt(Math.random()); g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.rotate(rd(0, 3)); g.fillStyle = "#4f7a35"; g.fillRect(-2, -0.8, 4, 1.6); g.restore(); }
   return c;
 }
+// 焼きかげん（lv は 0〜1、ちょうどいいときは色を変えない）
+export function browning(lv, good) { return lv < good[0] ? `rgba(255,243,212,${((good[0] - lv) * 1.1).toFixed(2)})` : lv > good[1] ? `rgba(45,22,14,${((lv - good[1]) * 2.3).toFixed(2)})` : null; }
+export function tint(c, col) { if (!col) return; const g = c.getContext("2d"); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-atop"; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.restore(); }
 // 切れ目を入れたピザ
 export function cutPizza(base, cuts, res) {
   const c = document.createElement("canvas"); c.width = c.height = base.width; const g = c.getContext("2d"); g.drawImage(base, 0, 0); g.scale(res, res); g.translate(M, M); g.lineCap = "round";
@@ -83,6 +105,23 @@ export function cutter(g, x, y, ang, roll, k, s = 1) {
   el(g, 0, 0, 27); fill(g, steel); ink(g, 3); el(g, 0, 0, 21); ink(g, 1.6, "rgba(74,42,42,.3)");
   g.save(); g.rotate(roll); for (let i = 0; i < 3; i++) { g.rotate(TAU / 3); el(g, 0, -13, 3); fill(g, "rgba(74,42,42,.3)"); } g.restore();
   el(g, 0, 0, 7); fill(g, col); ink(g, 2.4); g.restore();
+}
+
+export function ladle(g, x, y) {
+  g.save(); g.translate(x, y); g.beginPath(); g.moveTo(14, -14); g.lineTo(66, -92); ink(g, 13); g.beginPath(); g.moveTo(14, -14); g.lineTo(66, -92); ink(g, 8, "#b9bec8");
+  el(g, 0, 0, 25, 22); fill(g, "#d5d9e0"); ink(g, 3); el(g, 0, 0, 18, 15); fill(g, "#bf3c26"); ink(g, 2); el(g, -5, -5, 6, 3, -0.5); fill(g, "rgba(255,190,160,.6)"); g.restore();
+}
+export function pinch(g, x, y, t) { // ふりかけるチーズ
+  g.save(); g.translate(x, y - 30); for (let i = 0; i < 9; i++) { const p = (t * 2.6 + i / 9) % 1, X = Math.sin(i * 7.3) * 24, Y = p * 40; g.beginPath(); g.moveTo(X - 5, Y - 3); g.lineTo(X + 5, Y + 3); ink(g, 5.4, "#b98a35"); ink(g, 3.4, "#ffe59a"); }
+  for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 5 + i * 1.1; g.beginPath(); g.moveTo(Math.cos(a) * r - 7, Math.sin(a) * r * 0.6 - 12); g.lineTo(Math.cos(a) * r + 7, Math.sin(a) * r * 0.6 - 7); ink(g, 6.4, "#b98a35"); ink(g, 4.2, i % 2 ? "#ffe59a" : "#f9d26c"); } g.restore();
+}
+export function tub(g, k, w, h) { rr(g, 2, 2, w - 4, h - 4, 9); fill(g, "#cfd5da"); ink(g, 2.4); rr(g, 7, 7, w - 14, h - 14, 5); fill(g, "#77808c"); ink(g, 1.8); g.save(); g.clip(); for (const [i, [x, y]] of [[0.25, 0.3], [0.74, 0.3], [0.5, 0.52], [0.24, 0.76], [0.76, 0.78]].entries()) topping(g, k, x * w, y * h, i * 1.7, 0.72); g.restore(); }
+export function oven(g, t) { // 中心が 0,0、だいたい 340×300
+  rr(g, -168, -146, 336, 270, 26); fill(g, "#b4553c"); ink(g, 3.4);
+  g.save(); g.clip(); for (let j = 0; j < 8; j++) for (let i = -5; i < 5; i++) { rr(g, i * 44 + (j % 2) * 22, -146 + j * 34, 41, 31, 5); g.strokeStyle = "rgba(74,42,42,.28)"; g.lineWidth = 2; g.stroke(); } g.restore();
+  rr(g, -140, -124, 280, 226, 60); fill(g, "#3a1f1f"); ink(g, 3.4); g.save(); g.clip();
+  const q = g.createRadialGradient(0, 40, 20, 0, 40, 170); q.addColorStop(0, "#ff9d3c"); q.addColorStop(1, "rgba(120,30,20,0)"); g.globalAlpha = 0.75 + Math.sin(t * 7) * 0.1; fill(g, "#3a1f1f"); g.fillStyle = q; g.fillRect(-140, -124, 280, 226);
+  g.globalAlpha = 1; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const h = 34 + Math.sin(t * 9 + i * 2 + s) * 9, x = s * (122 - i * 13); g.beginPath(); g.moveTo(x - 11, 104); g.quadraticCurveTo(x - 9, 104 - h * 0.6, x, 104 - h); g.quadraticCurveTo(x + 11, 104 - h * 0.5, x + 11, 104); fill(g, i % 2 ? "#ffd05a" : "#f2742e"); } g.restore();
 }
 
 // ---------- お客さん ----------
