@@ -66,8 +66,36 @@ export function judge(o, res, tops) {
   else if (o.t === "fair") { const ok = ps.filter((p) => (p.good = p.cnt === o.k)).length / ps.length; if (ok < 1) { score *= 0.5 + 0.4 * ok; why = "のっている具の数がちがうよ"; } }
   else if (o.t === "mix") { const ok = ps.filter((p) => (p.good = p.kinds.size < 2)).length / ps.length; if (ok < 1) { score *= 0.5 + 0.4 * ok; why = "味がまざったピースがあるよ"; } }
   score = Math.max(0, Math.min(100, Math.round(score)));
-  return { score, stars: score >= 92 ? 3 : score >= 78 ? 2 : score >= 50 ? 1 : 0, why, pieces: ps };
+  return { score, stars: starsOf(score), why, pieces: ps };
 }
+
+// ---------- 作る ----------
+// ぬったところを数えるマス目。円の中のマスだけを使う
+export const CELL = 12, SPREAD = R * 0.8;
+export function grid() { const cells = []; for (let y = -SPREAD; y <= SPREAD; y += CELL) for (let x = -SPREAD; x <= SPREAD; x += CELL) if (x * x + y * y < SPREAD * SPREAD) cells.push({ x, y, on: false }); return cells; }
+export function rub(cells, x, y, r) { return cells.filter((c) => !c.on && (c.x - x) ** 2 + (c.y - y) ** 2 < r * r && (c.on = true)); }
+export const cover = (cells) => cells.filter((c) => c.on).length / cells.length;
+
+// 注文にあわせて、のせる具と数を決める
+export function plan(o, rnd = Math.random) {
+  const names = Object.keys(TOPS), k = o.t === "fair" && o.n > 5 ? "olive" : names[Math.floor(rnd() * names.length)], rest = names.filter((x) => x !== k), k2 = rest[Math.floor(rnd() * rest.length)];
+  if (o.t === "fair") return { k, want: { [k]: o.n * o.k } };
+  if (o.t === "mix") { const n = o.n === 2 ? 3 : o.n; return { k, k2, want: { [k]: n, [k2]: n } }; }
+  const n = 4 + Math.floor(rnd() * 3); return n > 4 ? { k, want: { [k]: n - 2, [k2]: 3 } } : { k, want: { [k]: n + 2 } };
+}
+export const GOOD = [0.42, 0.72]; // 焼きかげんのちょうどいいところ
+// 作り方の点数と、いちばん直したいところ
+export function judgeMake(o, m) {
+  const paint = (v) => Math.min(100, Math.round(v / 0.95 * 100)), kinds = new Set([...Object.keys(m.want), ...m.tops.map((t) => t.k)]), total = Object.values(m.want).reduce((a, b) => a + b, 0);
+  let miss = 0; for (const k of kinds) miss += Math.abs(m.tops.filter((t) => t.k === k).length - (m.want[k] || 0));
+  let top = Math.max(0, 100 - miss / total * 100), topWhy = "具の数が注文とちがうよ";
+  if (!miss && o.t === "eq") { const n = m.tops.length, d = Math.hypot(m.tops.reduce((a, t) => a + t.x, 0) / n, m.tops.reduce((a, t) => a + t.y, 0) / n); if (d > R * 0.3) { top = 75; topWhy = "具がかたよっているよ"; } }
+  const off = Math.max(GOOD[0] - m.bake, m.bake - GOOD[1], 0), bake = Math.round(100 - Math.min(60, off * 220));
+  const parts = [[paint(m.sauce), "ソースのぬりのこしがあるよ"], [paint(m.cheese), "チーズがたりないところがあるよ"], [top, topWhy], [bake, m.bake < GOOD[0] ? "もうすこし焼きたかったね" : "ちょっと焼きすぎたね"]];
+  const low = parts.reduce((a, b) => b[0] < a[0] ? b : a);
+  return { score: Math.round(parts[0][0] * 0.2 + parts[1][0] * 0.2 + parts[2][0] * 0.35 + parts[3][0] * 0.25), why: low[0] < 90 ? low[1] : "" };
+}
+export const starsOf = (s) => s >= 92 ? 3 : s >= 78 ? 2 : s >= 50 ? 1 : 0;
 
 // ---------- 注文 ----------
 const E = (n, g) => ({ t: "eq", n, g }), F = (n, k) => ({ t: "fair", n, k }), X = (n) => ({ t: "mix", n }), Q = (...r) => ({ t: "ratio", r, n: r.length });

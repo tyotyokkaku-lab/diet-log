@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ピザきって！">
-  <link rel="stylesheet" href="style.css?v=2026-12-29a">
+  <link rel="stylesheet" href="style.css?v=2026-12-29b">
 </head>
 <body>
 <div id="app">
@@ -28,8 +28,9 @@
   <main id="menu" class="page">
     <canvas id="hero" aria-hidden="true"></canvas>
     <h1>ピザきって！</h1>
-    <p class="lead">お客さんの注文どおりに、ピザをぴったり切ろう。</p>
+    <p class="lead">注文どおりにピザを作って、ぴったり切り分けよう。</p>
     <button class="big" id="start"></button>
+    <button class="big sub" id="quick">切るだけであそぶ</button>
     <button class="big sub" id="toShop">お店のもようがえ</button>
     <div id="days"></div>
     <p class="ver">バージョン <span id="ver"></span></p>
@@ -44,7 +45,8 @@
   <footer id="foot" hidden>
     <div id="play">
       <p id="hint" role="status"></p>
-      <div class="row"><button class="big sub" id="redo">焼きなおす</button><button class="big" id="serve">できあがり</button></div>
+      <div id="tubs" hidden></div>
+      <div class="row"><button class="big sub" id="redo">切りなおす</button><button class="big" id="serve">できあがり</button></div>
     </div>
     <div id="result" hidden>
       <p id="stars"></p><p id="score"></p><p id="note"></p>
@@ -61,6 +63,6 @@
     <button class="big sub" id="endMenu">メニューにもどる</button>
   </main>
 </div>
-<script type="module" src="app.js?v=2026-12-29a"></script>
+<script type="module" src="app.js?v=2026-12-29b"></script>
 </body>
 </html>
