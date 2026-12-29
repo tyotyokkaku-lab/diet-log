@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <title>ごはんつくる</title>
+  <meta name="theme-color" content="#2f6b3c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ごはん">
+  <link rel="stylesheet" href="style.css?v=2026-12-29a">
+</head>
+<body>
+<main>
+
+<div id="v-make" class="view">
+  <h1>ごはんつくる</h1>
+  <section>
+    <div class="head"><h2>いまある食材</h2><button class="link" id="clearFoods" hidden>全部消す</button></div>
+    <div id="foods" class="chips"></div>
+    <form id="foodForm" class="row">
+      <input id="foodInput" type="text" autocomplete="off" enterkeyhint="done" placeholder="例：豚肉、キャベツ" aria-label="食材を入力">
+      <button class="btn">入れる</button>
+    </form>
+    <div id="quick" class="chips quick"></div>
+    <button class="btn wide" id="photoBtn">冷蔵庫の写真から入れる</button>
+    <input type="file" id="photo" accept="image/*" hidden>
+    <p id="photoMsg" class="msg" role="status" hidden></p>
+  </section>
+  <section>
+    <h2>どんなごはん？</h2>
+    <div class="opt"><span>人数</span><div class="seg" id="o-people"></div></div>
+    <div class="opt"><span>時間</span><div class="seg" id="o-time"></div></div>
+    <div class="opt"><span>気分</span><div class="seg" id="o-mood"></div></div>
+    <input id="wish" type="text" autocomplete="off" placeholder="リクエスト（例：お弁当に入れたい）" aria-label="リクエスト">
+    <button class="btn primary wide" id="think">レシピを3つ考えてもらう</button>
+    <p id="aiMsg" class="msg" role="status" hidden></p>
+  </section>
+  <section id="aiBox" hidden><h2>考えたレシピ</h2><div id="aiList" class="list"></div></section>
+  <section><h2>定番レシピ</h2><p class="hint" id="baseHint"></p><div id="baseList" class="list"></div></section>
+</div>
+
+<div id="v-saved" class="view" hidden>
+  <h1>保存したレシピ</h1>
+  <div id="savedList" class="list"></div>
+</div>
+
+<div id="v-shop" class="view" hidden>
+  <h1>買い物リスト</h1>
+  <form id="shopForm" class="row">
+    <input id="shopInput" type="text" autocomplete="off" enterkeyhint="done" placeholder="買うものを足す" aria-label="買うもの">
+    <button class="btn">足す</button>
+  </form>
+  <div id="shopList"></div>
+  <button class="btn primary wide" id="shopDone" hidden>買ったものを「いまある食材」に移す</button>
+</div>
+
+<div id="v-set" class="view" hidden>
+  <h1>設定</h1>
+  <section>
+    <h2>使いたくない食材</h2>
+    <input id="avoid" type="text" autocomplete="off" placeholder="例：しいたけ、えび" aria-label="使いたくない食材">
+    <p class="hint">レシピを出すときに避けます。見落とすこともあるので、アレルギーがある人は、作る前に材料と商品の表示を必ず確かめてください。</p>
+  </section>
+  <section>
+    <h2>Claude の APIキー</h2>
+    <p class="hint">「考えてもらう」と写真の読み取りに使います（使った分だけ料金がかかります）。このスマホの中にだけ保存されます。定番レシピはキーなしで使えます。</p>
+    <p>いまの状態：<b id="keyStatus"></b></p>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="APIキー">
+    <div class="row"><button class="btn primary" id="saveKey">保存する</button><button class="btn" id="delKey" hidden>キーを消す</button></div>
+    <p id="keyMsg" class="msg" role="status" hidden></p>
+  </section>
+  <p class="hint">バージョン <span id="ver"></span></p>
+</div>
+
+<div id="v-recipe" class="view" hidden></div>
+</main>
+
+<nav id="tabs">
+  <button data-v="make">つくる</button><button data-v="saved">保存</button><button data-v="shop">買い物<i id="shopN" hidden></i></button><button data-v="set">設定</button>
+</nav>
+<script type="module" src="app.js?v=2026-12-29a"></script>
+</body>
+</html>
