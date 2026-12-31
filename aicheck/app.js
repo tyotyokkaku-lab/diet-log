@@ -1,6 +1,6 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
 
-const APP_VERSION = "2026-12-31b";
+const APP_VERSION = "2026-12-31c";
 const MODEL = "claude-opus-5-6";
 const KEY_KEY = "aicheck.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey", "meibo.apiKey", "kyuryo.apiKey", "route.apiKey", "shiftcal.sharedKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -174,10 +174,13 @@ function mark(kind, text) { const m = document.createElement("mark"); m.classNam
 function show(r, full) {
   const score = Math.max(0, Math.min(100, r.score));
   $("verdict").textContent = verdict(score, r.confidence);
-  $("scale").hidden = r.confidence === "low"; // 材料が足りないときは、当てにならない目盛りを見せない
+  const weak = r.confidence === "low";
+  $("pct").textContent = score;
+  $("rate").className = "rate " + (weak || (score > 40 && score < 60) ? "weak" : score >= 60 ? "ai" : "human"); // はっきりしないときは灰色
   $("pin").style.left = 2 + score * 0.96 + "%";
   $("summary").textContent = r.summary;
-  $("caution").textContent = chars(full) < SHORT_CHARS ? "文章が短いので、あまり当てになりません。長めの文章のほうが判断しやすくなります。" : "";
+  $("caution").textContent = chars(full) < SHORT_CHARS ? "文章が短いので、この％はあまり当てになりません。長めの文章のほうが判断しやすくなります。"
+    : weak ? "判断の材料が少ないので、この％はあまり当てになりません。" : "";
 
   // 文章の中の該当部分に色を付ける（見つからない引用と、重なる引用は付けない）
   const spans = [];
