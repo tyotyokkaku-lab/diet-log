@@ -1,9 +1,9 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
 
-const APP_VERSION = "2026-12-31a";
+const APP_VERSION = "2026-12-31b";
 const MODEL = "claude-opus-5-6";
 const KEY_KEY = "aicheck.apiKey";
-const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey", "meibo.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
+const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey", "meibo.apiKey", "kyuryo.apiKey", "route.apiKey", "shiftcal.sharedKey"]; // 同じサイトのほかのアプリに入れたキーも使う
 const MAX_SHOTS = 5, MIN_CHARS = 20, SHORT_CHARS = 100, MAX_CHARS = 20000;
 const $ = id => document.getElementById(id);
 
