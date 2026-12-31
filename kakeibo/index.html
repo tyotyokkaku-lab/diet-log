@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=111">
+  <link rel="stylesheet" href="style.css?v=112">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -68,6 +68,13 @@
     <h2 id="foodTitle">食費の月ごと</h2>
     <p class="sub">項目に「食費」が入っている支出（「未」は入れない）。1日平均は、今月は今日までの日数で割ります。月を押すとその月を表示します。</p>
     <table class="ytable food"><thead><tr><th>月</th><th>食費</th><th>日数</th><th>1日平均</th></tr></thead><tbody id="foodRows"></tbody><tfoot id="foodFoot"></tfoot></table>
+    <section class="card" id="searchCard">
+      <h2>項目の検索</h2>
+      <p class="sub">項目の名前（一部でもOK）や勘定科目で探して、日付ごとに並べて合計を出します。行を押すと家計簿のその記録のところを出します。</p>
+      <div class="srchBox"><input id="srchQ" type="text" placeholder="例：ガソリン" autocomplete="off"><button type="button" id="srchClr" aria-label="消す" hidden><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+      <p class="srchSum" id="srchSum"></p>
+      <table class="klist srch"><tbody id="srchRows"></tbody></table>
+    </section>
   </main>
 
   <!-- 予算（今月あといくら使えるか） -->
@@ -186,13 +193,6 @@
       <p class="rentInfo" id="rentInfo"></p>
       <button type="button" class="primary" id="rentApply">付ける</button>
       <button type="button" id="rentUndo" class="rentUndo" hidden>元に戻す</button>
-    </section>
-    <section class="card" id="searchCard">
-      <h2>項目の検索</h2>
-      <p class="sub">項目の名前（一部でもOK）や勘定科目で探して、日付ごとに並べて合計を出します。行を押すと直せます。</p>
-      <div class="srchBox"><input id="srchQ" type="text" placeholder="例：ガソリン" autocomplete="off"><button type="button" id="srchClr" aria-label="消す" hidden><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
-      <p class="srchSum" id="srchSum"></p>
-      <table class="klist srch"><tbody id="srchRows"></tbody></table>
     </section>
     <section class="card amz" id="amzCard" hidden>
       <h2>Amazonの入金を「Amazon 報酬」にする</h2>
@@ -373,6 +373,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=111"></script>
+  <script src="app.js?v=112"></script>
 </body>
 </html>

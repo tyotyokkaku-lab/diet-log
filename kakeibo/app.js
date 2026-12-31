@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-27c';
+  const APP_VERSION = '2026-12-31a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -301,6 +301,7 @@
     if (view === 'list') requestAnimationFrame(marquee);
 
     if (view === 'sum') {
+      renderSearch();
       setNum($('sumOut'), out); setNum($('sumIn'), inc); setNum($('sumNet'), inc - out);
       const endRow = inMonth[inMonth.length - 1];
       $('sumEnd').textContent = endRow ? `この月の終わり：口座 ${fmt(endRow.bank)} ／ 現金 ${fmt(endRow.cash)} ／ 合計 ${fmt(endRow.bank + endRow.cash)}` : '';
@@ -407,7 +408,7 @@
     if (view === 'plan') renderPlan();
 
     if (view === 'set') {
-      renderAmz(); renderSearch(); renderRent();
+      renderAmz(); renderRent();
       const custom = (db.custom && db.custom[candKind]) || [];
       document.querySelectorAll('#candKind button').forEach((b) => b.classList.toggle('on', b.dataset.k === candKind));
       $('candList').innerHTML = candidates(candKind).map((c) =>
@@ -1052,9 +1053,18 @@
   }
   $('srchQ').addEventListener('input', renderSearch);
   $('srchClr').addEventListener('click', () => { $('srchQ').value = ''; renderSearch(); });
+  // 検索の行を押すと、家計簿のその月を開いて、その記録のところまで動かして光らせる
   $('srchRows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
-    openEditor(db.entries.find((x) => x.id === Number(tr.dataset.id)));
+    const ent = db.entries.find((x) => x.id === Number(tr.dataset.id)); if (!ent) return;
+    const [y, m] = ent.date.split('-').map(Number); ym = { y, m };
+    show('list');
+    setTimeout(() => {
+      const row = document.querySelector(`#rows tr[data-id="${ent.id}"]`); if (!row) return;
+      const sc = $('scroller'), r = row.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+      sc.scrollTop += r.top - sr.top - sc.clientHeight / 3;
+      row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+    }, 120);
   });
   const rowTap = (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
