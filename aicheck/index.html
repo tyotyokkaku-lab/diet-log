@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <title>AI文章チェック</title>
+  <meta name="theme-color" content="#f3f1ea">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AI文章チェック">
+  <link rel="stylesheet" href="style.css?v=2026-12-31a">
+</head>
+<body>
+<main>
+<h1>AI文章チェック</h1>
+<p class="lead">届いた文章が、AIっぽいかどうかを調べます。</p>
+
+<section>
+  <label class="lab" for="text">届いた文章</label>
+  <textarea id="text" rows="8" placeholder="ここに貼り付け"></textarea>
+  <div class="under"><span id="count">0文字</span><button class="link" id="clear" hidden>消す</button></div>
+
+  <div id="shots" class="shots" hidden></div>
+  <button class="btn" id="addShot">スクショから読み取る</button>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+
+  <details class="usual">
+    <summary>その人のいつもの文章と比べる（任意）</summary>
+    <p class="hint">同じ人が前に書いた文章を入れると、いつもと書き方が違うかも見ます。</p>
+    <textarea id="usual" rows="5" aria-label="その人のいつもの文章" placeholder="前にもらったメールやLINEなど"></textarea>
+  </details>
+
+  <button class="btn primary" id="go">調べる</button>
+  <p id="status" class="status" role="status"></p>
+</section>
+
+<section id="result" hidden aria-live="polite">
+  <h2 id="verdict"></h2>
+  <div class="scale" id="scale">
+    <div class="bar"><i id="pin"></i></div>
+    <div class="ends"><span>人が書いた</span><span>AIが書いた</span></div>
+  </div>
+  <p id="summary"></p>
+  <p id="caution" class="caution"></p>
+  <div id="marked" class="marked" data-copy></div>
+  <div id="signs"></div>
+</section>
+
+<p class="note">結果は目安です。文章だけからAIかどうかを確実に見分ける方法はなく、人が書いた丁寧な文章がAIと出ることも、その逆もあります。これだけを理由に相手を責めたり、決めつけたりしないでください。</p>
+
+<details class="settings" id="settings">
+  <summary>設定（APIキー）</summary>
+  <p class="hint">調べるのに Claude の APIキーを使います（1回ごとに少し料金がかかります）。キーはこのスマホの中にだけ保存します。食事ログやシフトなど、ほかのアプリに入れたキーがあればそれを使います。</p>
+  <p class="hint">入れた文章とスクショは、調べるときに Claude へ送られます。このアプリには保存しません。</p>
+  <p>いまの状態：<b id="keyStatus"></b></p>
+  <input id="apiKey" type="password" autocomplete="off" aria-label="APIキー" placeholder="sk-ant-...">
+  <div class="row">
+    <button class="btn" id="saveKey">保存する</button>
+    <button class="btn" id="checkKey" hidden>使えるか確認する</button>
+    <button class="btn" id="delKey" hidden>キーを消す</button>
+  </div>
+  <p id="keyMsg" class="status" role="status"></p>
+  <p class="hint">バージョン：<span id="appVersion"></span></p>
+  <button class="btn" id="forceUpdate">最新版に更新する</button>
+</details>
+</main>
+<script type="module" src="app.js?v=2026-12-31a"></script>
+</body>
+</html>
