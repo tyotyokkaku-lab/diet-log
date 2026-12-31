@@ -26,7 +26,12 @@ summary { min-height:44px; display:list-item; padding:9px 0; font-weight:700; cu
 .status { margin:10px 0 0; min-height:1.7em; }
 .status.err { color:#b3261e; }
 #result { margin:16px 0 24px; padding-top:22px; border-top:2px solid var(--ink); scroll-margin-top:10px; }
-h2 { font-size:26px; line-height:1.35; margin:0 0 14px; }
+.rate-lab { text-align:center; font-weight:700; margin:0; }
+.rate { text-align:center; line-height:1; margin:4px 0 14px; font-weight:800; font-variant-numeric:tabular-nums; }
+.rate b { font-size:min(38vw, 168px); letter-spacing:-.04em; }
+.rate span { font-size:min(15vw, 64px); margin-left:.08em; }
+.rate.ai { color:var(--ai); } .rate.human { color:var(--hu); } .rate.weak { color:var(--sub); }
+h2 { font-size:22px; line-height:1.35; margin:0 0 18px; text-align:center; }
 h3 { font-size:16px; margin:22px 0 4px; }
 .bar { position:relative; height:12px; border-radius:6px; background:linear-gradient(90deg,#f0a45a,#e6e2d6 50%,#6f8fee); }
 .bar i { position:absolute; top:-6px; width:8px; height:24px; margin-left:-4px; border-radius:4px; background:var(--ink); box-shadow:0 0 0 2px var(--paper); }
