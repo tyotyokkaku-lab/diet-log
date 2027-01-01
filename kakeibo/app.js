@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2027-01-01e';
+  const APP_VERSION = '2027-01-01f';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1706,6 +1706,11 @@
       const { rows, mine } = planRowsFor(planYm(), true), r = rows.find((y) => y.key === k); if (!r) return;
       const ent = mine.filter((x) => x.kind === 'out' && !x.pend && (x.wallet === 'bank' || x.wallet === 'cash') && x.item === r.name)
         .sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1))[0];
+      // 家計簿の記録を先に消してしまったとき：持ちこしの行は「払った分」だけ戻す
+      if (!ent && r.carried && m.cpaid[k]) {
+        if (!confirm(`「${r.name}」の記録済 ${fmt(m.cpaid[k])}円 を戻しますか？\n\n家計簿には同じ項目の記録がないので、記録済だけ戻します。`)) return;
+        delete m.cpaid[k]; persist(); render(); toast(`「${r.name}」の記録済を戻しました`); return;
+      }
       if (!ent) { toast('取り消せる記録が見つかりません'); return; }
       if (!confirm(`「${r.name}」の記録済を戻しますか？\n\n家計簿の ${+ent.date.slice(5, 7)}/${+ent.date.slice(8)} ${ent.wallet === 'bank' ? '口座' : '現金'} ${fmt(ent.amount)}円 の記録も消します。`)) return;
       db.entries = db.entries.filter((x) => x !== ent);
