@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2027-01-01d';
+  const APP_VERSION = '2027-01-01e';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1661,7 +1661,7 @@
     const chkC = chk.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + shown(r), 0);
     $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}${planChk.has(r.key) ? ' chk' : ''}">
       <td class="pWhen">${planChk.has(r.key) ? '<span class="pChk">✓</span>' : esc(r.when) || '<span class="pBox"></span>'}</td>
-      <td>${r.extra || r.key[0] === 'i' ? `<span class="pName">${esc(r.name)}</span>` : esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
+      <td>${r.extra || r.key[0] === 'i' ? `<span class="pName">${esc(r.name)}</span>` : esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}${r.paidSoFar && !r.done ? `<small class="pUndo">記録済 ${fmt(r.paidSoFar)} <u>取消</u></small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
       <td>${r.pendEntry || r.daily ? '' : (r.done || r.count !== undefined ? '' : '<button type="button" class="pPay" aria-label="払う">払</button>') + `<button type="button" class="pDone${r.done ? ' back' : ''}" aria-label="${r.done ? '戻す' : '済'}">${r.done ? '戻' : '済'}</button>`}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`
@@ -1699,6 +1699,18 @@
       addEntry({ date: today(), item: r.name, amount: n, kind: 'out', wallet: r.wallet === 'bank' ? 'bank' : 'cash', ...partsOf(v) });
       if (r.carried) m.cpaid[k] = (m.cpaid[k] || 0) + n;
       persist(); render(); toast(`「${r.name}」${fmt(n)}円を記録しました`);
+      return;
+    }
+    // 「記録済」を押すと、最後に記録した分を取り消す（家計簿の記録も消す）
+    if (e.target.closest('.pUndo')) {
+      const { rows, mine } = planRowsFor(planYm(), true), r = rows.find((y) => y.key === k); if (!r) return;
+      const ent = mine.filter((x) => x.kind === 'out' && !x.pend && (x.wallet === 'bank' || x.wallet === 'cash') && x.item === r.name)
+        .sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1))[0];
+      if (!ent) { toast('取り消せる記録が見つかりません'); return; }
+      if (!confirm(`「${r.name}」の記録済を戻しますか？\n\n家計簿の ${+ent.date.slice(5, 7)}/${+ent.date.slice(8)} ${ent.wallet === 'bank' ? '口座' : '現金'} ${fmt(ent.amount)}円 の記録も消します。`)) return;
+      db.entries = db.entries.filter((x) => x !== ent);
+      if (r.carried) { m.cpaid[k] = Math.max(0, (m.cpaid[k] || 0) - ent.amount); if (!m.cpaid[k]) delete m.cpaid[k]; }
+      persist(); render(); toast(`「${r.name}」${fmt(ent.amount)}円の記録を取り消しました`);
       return;
     }
     if (e.target.closest('.pDel')) {
