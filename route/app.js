@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2026-12-26a";
+import { normName, parseTime, fmtTime, parseCount, sum, order, tidy, diff, merge, split, columns, cutCount, DEFAULT_MARKS, resolveMarks, autoMark, markOf, peopleOf, needPeople } from "./logic.js?v=2027-01-01a";
 
-const APP_VERSION = "2026-12-26a";
+const APP_VERSION = "2027-01-01a";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const SAVE_KEY = "route.state";
 const MARKS_KEY = "route.marks"; // シフトタイムのマーク。リストを消しても残る
@@ -223,6 +223,29 @@ function setMark(label) {
 }
 $("markPick").onclick = (ev) => { const b = ev.target.closest("[data-mark]"); if (b) setMark(b.dataset.mark); };
 $("markAuto").onclick = () => setMark("");
+
+// ---------- 先に出すルートをまとめて選ぶ
+const picks = () => [...$("pickRows").querySelectorAll("input")];
+function pickSum() {
+  const l = picks().filter((i) => i.checked).map((i) => find(i.value));
+  $("pickSum").textContent = l.length ? `先に出す ${l.length}ルート・${needPeople(l, marks)}人・${num(sum(l))}個` : "先に出す なし";
+}
+$("pick").onclick = () => {
+  const list = remaining(), cut = cutCount(list, state.cut);
+  $("pickRows").innerHTML = list.map((r, i) => `<label class="prow"><input type="checkbox" value="${esc(r.name)}"${i < cut ? " checked" : ""}><span class="nm">${esc(r.name)}${r.dsp ? `<span class="tag dsp">DSP</span>` : ""}${r.prio < 0 ? `<span class="tag">後回し</span>` : ""}</span>${markHtml(r)}<span class="num">${fmtTime(r.min)}</span><span class="num">(${r.count ?? "—"})</span></label>`).join("");
+  pickSum();
+  $("pickDlg").showModal(); $("pickDlg").scrollTop = 0;
+};
+$("pickRows").onchange = pickSum;
+$("pickAll").onclick = () => { for (const i of picks()) i.checked = true; pickSum(); };
+$("pickNone").onclick = () => { for (const i of picks()) i.checked = false; pickSum(); };
+$("pickOk").onclick = () => {
+  const on = new Set(picks().filter((i) => i.checked).map((i) => i.value));
+  // 「後回し」のルートは、チェックしなければ後回しのまま
+  change(() => { for (const r of remaining()) r.prio = on.has(r.name) ? 1 : Math.min(r.prio, 0); state.cut = 0; },
+    on.size ? `先に出すを ${on.size}ルートにしました` : "先に出すをなしにしました");
+  $("pickDlg").close();
+};
 
 // ---------- 手で足す・直す
 let editing = null, prio = 0;
@@ -474,8 +497,10 @@ function drawTable() {
   return cv;
 }
 let png = null;
-$("image").onclick = async () => {
-  const blob = await new Promise((ok) => drawTable().toBlob(ok, "image/png"));
+$("image").onclick = () => {
+  // toBlob は返事が来ないことがあった（画面が開かない）ので、その場で変換する toDataURL を使う
+  const url = drawTable().toDataURL("image/png");
+  const blob = url.startsWith("data:image/png") ? new Blob([Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0))], { type: "image/png" }) : null;
   if (!blob) { setStatus("画像を作れませんでした。もう一度試してください。", true); return; }
   if (png) URL.revokeObjectURL($("png").src);
   png = new File([blob], `残りルート_${state.date}.png`, { type: "image/png" });
