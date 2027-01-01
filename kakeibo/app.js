@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2027-01-01a';
+  const APP_VERSION = '2027-01-01b';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1529,6 +1529,16 @@
       db.plan.incDays1 = true;
       db.plan.months[k].days = [[2, 142659], [9, 208952], [16, 166541], [23, 75035], [30, 100247], [31, 154470]].map(([d, amt]) => ({ d, amt }));
       delete db.plan.months[k].incTotal;
+    }
+    // 2027年1月の収入見込（シフトアプリの入金の画面から）を1回だけ入れる。31日は井上商事
+    if (k === '2027-01' && !db.plan.incDays2701) {
+      db.plan.incDays2701 = true;
+      const mm = db.plan.months[k];
+      if (!(mm.days || []).length) {
+        mm.days = [[6, 75035], [13, 100247], [20, 100247], [27, 100247]].map(([d, amt]) => ({ d, amt, name: INC_NAMES[0] }));
+        mm.days.push({ d: 31, amt: 158950, name: INC_NAMES[1] });
+        delete mm.incTotal;
+      }
     }
     // 日ごとの入金は「記帳」を押すまで収入見込に入れる。もう過ぎた日の分は記帳済にしておく（1回だけ）
     if (!db.plan.incDays2) {
