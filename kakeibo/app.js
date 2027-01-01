@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2027-01-01b';
+  const APP_VERSION = '2027-01-01c';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1809,6 +1809,102 @@
     if (!list.length) { toast('「日 金額」の行が見つかりません'); return; }
     if (!confirm(`${list.length}件（合計 ${fmt(list.reduce((a, x) => a + x.amt, 0))}円）で今月の分を入れ直しますか？`)) return;
     planMonth().days = list; $('incBulkTxt').value = ''; persist(); render();
+  });
+  // ---------- スクショから収入見込を読み取る（Claude API） ----------
+  const AI_MODEL = 'claude-opus-5-6';
+  const AI_KEY = 'kakeibo.apiKey';
+  // 同じサイトのほかのアプリ（給料・シフト共有・食事ログ）に入れたキーがあれば、それも使う
+  const AI_KEYS = [AI_KEY, 'kyuryo.apiKey', 'shiftcal.apiKey', 'shiftcal.sharedKey', 'dietlog.apiKey'];
+  const aiKey = () => { try { return AI_KEYS.map((k) => localStorage.getItem(k)).find(Boolean) || ''; } catch { return ''; } };
+  const aiSdk = async () => {
+    try { return (await import('../vendor/anthropic-sdk-1.3.0.js')).default; } catch { throw new Error('通信できませんでした。電波の状態を確認してください。'); }
+  };
+  async function aiExplain(e) {
+    const A = await aiSdk().catch(() => null);
+    if (!A || !(e instanceof A.APIError)) return e.message;
+    if (e instanceof A.AuthenticationError) { try { localStorage.removeItem(AI_KEY); } catch {} return 'APIキーが使えません。もう一度押して、キーを入れ直してください。'; }
+    if (e instanceof A.RateLimitError) return '混み合っています。少し待ってからもう一度試してください。';
+    if (e instanceof A.APIConnectionError) return '通信できませんでした。電波の状態を確認してください。';
+    if (e.status === 400 && /credit|balance/i.test(e.message)) return 'APIのクレジット残高が足りないようです。';
+    return `読み取りに失敗しました（${e.status ?? ''}）：${e.message}`;
+  }
+  // 小さい文字も読めるよう、長辺2400pxまでのJPEGにする
+  async function aiJpeg(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise((ok, ng) => { img.onload = ok; img.onerror = () => ng(new Error('画像を読み込めませんでした。')); img.src = url; });
+      const r = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.naturalWidth * r); cv.height = Math.round(img.naturalHeight * r);
+      const c = cv.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function readIncShots(files) {
+    const imgs = [];
+    for (const f of files) imgs.push(await aiJpeg(f));
+    const ym = planYm(), y = +ym.slice(0, 4), mo = +ym.slice(5);
+    const schema = {
+      type: 'object', additionalProperties: false, required: ['days', 'note'],
+      properties: {
+        days: { type: 'array', items: {
+          type: 'object', additionalProperties: false, required: ['d', 'amt', 'name'],
+          properties: {
+            d: { type: 'integer', description: '入金がある日（1〜31）' },
+            amt: { type: 'integer', description: '入金額（円）' },
+            name: { type: 'string', enum: INC_NAMES },
+          } } },
+        note: { type: 'string', description: '迷った点を日本語で短く。なければ空文字' },
+      },
+    };
+    const text = `給料（報酬）アプリなどのスクショです。${y}年${mo}月に口座へ入る金額（入金・振込）を、日ごとに days に入れてください。
+
+- 入金の列（「入金」「振込」など）に書かれた金額だけを使ってください。1日ごとの報酬・燃料費・合計・残額などは入れないでください。
+- 同じ日が何枚かのスクショに重なって写っていたら、1件だけにしてください。
+- name は、月末の日の入金と「井上」と書かれた入金は「${INC_NAMES[1]}」、それ以外は「${INC_NAMES[0]}」にしてください。
+- 「来月に入る分」など、${mo}月ではない分は入れないでください。
+- 読み取れない数字は入れずに、note に書いてください。`;
+    const A = await aiSdk();
+    const res = await new A({ apiKey: aiKey(), dangerouslyAllowBrowser: true }).beta.messages.create({
+      model: AI_MODEL, max_tokens: 16000,
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+      messages: [{ role: 'user', content: [...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text }] }],
+    });
+    if (res.stop_reason !== 'end_turn') throw new Error('うまく読み取れませんでした。もう一度試すか、別のスクショを選んでください。');
+    let data;
+    try { data = JSON.parse(res.content.filter((b) => b.type === 'text').pop().text); } catch { throw new Error('うまく読み取れませんでした。もう一度試してください。'); }
+    const last = new Date(y, mo, 0).getDate(), byDay = new Map();
+    (data.days || []).forEach((x) => { if (Number.isInteger(x.d) && x.d >= 1 && x.d <= last && Number.isFinite(x.amt) && x.amt > 0) byDay.set(x.d, { d: x.d, amt: Math.round(x.amt), name: INC_NAMES.includes(x.name) ? x.name : INC_NAMES[0] }); });
+    return { list: [...byDay.values()].sort((a, b) => a.d - b.d), note: data.note || '' };
+  }
+  $('incShotBtn').addEventListener('click', (e) => {
+    if (aiKey()) return; // キーがあればそのまま画像を選ぶ
+    e.preventDefault();
+    const v = (prompt('スクショの読み取りには Claude の APIキーが要ります（最初の1回だけ）。sk-ant- で始まるキーを貼り付けてください。このスマホの中にだけ保存されます。') || '').replace(/[\s\u200b-\u200d\ufeff]/g, '');
+    if (!v) return;
+    if (!/^sk-ant-[A-Za-z0-9_-]{80,}$/.test(v)) { alert('APIキーの形ではないようです。sk-ant- で始まる長いキーを、全部コピーして貼り付けてください。'); return; }
+    try { localStorage.setItem(AI_KEY, v); } catch {}
+    $('incShot').click();
+  });
+  $('incShot').addEventListener('change', async (ev) => {
+    const files = [...ev.target.files].slice(0, 6);
+    ev.target.value = '';
+    if (!files.length) return;
+    const msg = $('incShotMsg'), btn = $('incShotBtn');
+    btn.classList.add('busy'); msg.textContent = '読み取り中…（30秒ほどかかることがあります）';
+    try {
+      const { list, note } = await readIncShots(files);
+      msg.textContent = note ? `メモ：${note}` : '';
+      if (!list.length) { msg.textContent = '入金が見つかりませんでした。' + (note ? `（${note}）` : ''); return; }
+      const mo = +planYm().slice(5);
+      const lines = list.map((x) => `${mo}/${x.d}　${x.name}　${fmt(x.amt)}円`).join('\n');
+      if (!confirm(`読み取った入金です：\n\n${lines}\n\n合計 ${fmt(list.reduce((a, x) => a + x.amt, 0))}円\n\nこれで今月の収入見込を入れ直しますか？`)) return;
+      planMonth().days = list; delete planMonth().incTotal; persist(); render();
+    } catch (e) { msg.textContent = await aiExplain(e); }
+    finally { btn.classList.remove('busy'); }
   });
   // 日ごとの入金がないときは、合計を手で入れる（空にすると家計簿の「未」の収入の合計に戻る）
   $('incManual').addEventListener('click', () => {
