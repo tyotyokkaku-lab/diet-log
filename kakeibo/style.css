@@ -560,3 +560,9 @@ body.rowDragging #scroller { overflow-y: hidden; }
 .incShot { display: block; margin-top: 10px; padding: 10px 12px; text-align: center; font-size: 15px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 8px; }
 .incShot.busy { opacity: .5; pointer-events: none; }
 #incShotMsg:empty { display: none; }
+.planT td.pWhen { cursor: pointer; }
+.planT .pChk { display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; background: #1a73e8; color: #fff; font-size: 13px; font-weight: 700; }
+.planT .pBox { display: inline-block; width: 18px; height: 18px; border: 1.5px solid var(--line); border-radius: 50%; vertical-align: middle; }
+.planT tr.chk td { background: rgba(26,115,232,.10); }
+.planT tr.chkTot td { color: #1a73e8; border-top: 2px solid #1a73e8; }
+.planT tr.chkTot td small { color: #1a73e8; }

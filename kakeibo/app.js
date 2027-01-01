@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2027-01-01c';
+  const APP_VERSION = '2027-01-01d';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1492,6 +1492,7 @@
     return { items, months, other: 0, seq: id };
   }
   const planYm = () => today().slice(0, 7);
+  const planChk = new Set(); // 予算の支払いでチェックした行
   const INC_NAMES = ['Amazon 報酬', '井上商事 報酬'];
   function planMonth() {
     db.plan = db.plan || planSeed();
@@ -1653,12 +1654,18 @@
     const cell = (r, w) => (r.wallet === w ? (r.undecided ? '<span class="und">未定</span>' : r.done ? '<s>' + fmt(r.amt) + '</s>' : fmt(r.rem)) : '');
     const bankSum = c.rows.filter((r) => r.wallet === 'bank').reduce((a, r) => a + r.rem, 0);
     const cashSum = c.rows.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + r.rem, 0);
-    $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}">
-      <td>${esc(r.when)}</td>
+    // 時期の欄を押してチェックした行の合計（画面を開いている間だけ覚える）
+    const shown = (r) => (r.undecided ? 0 : r.done ? r.amt || 0 : r.rem || 0);
+    const chk = c.rows.filter((r) => planChk.has(r.key));
+    const chkB = chk.filter((r) => r.wallet === 'bank').reduce((a, r) => a + shown(r), 0);
+    const chkC = chk.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + shown(r), 0);
+    $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}${planChk.has(r.key) ? ' chk' : ''}">
+      <td class="pWhen">${planChk.has(r.key) ? '<span class="pChk">✓</span>' : esc(r.when) || '<span class="pBox"></span>'}</td>
       <td>${r.extra || r.key[0] === 'i' ? `<span class="pName">${esc(r.name)}</span>` : esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}${r.paidSoFar && !r.done ? `<small>記録済 ${fmt(r.paidSoFar)}</small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
       <td>${r.pendEntry || r.daily ? '' : (r.done || r.count !== undefined ? '' : '<button type="button" class="pPay" aria-label="払う">払</button>') + `<button type="button" class="pDone${r.done ? ' back' : ''}" aria-label="${r.done ? '戻す' : '済'}">${r.done ? '戻' : '済'}</button>`}</td></tr>`).join('')
-      + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`;
+      + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`
+      + (chk.length ? `<tr class="tot chkTot"><td><span class="pChk">✓</span></td><td>チェック ${chk.length}件<small>計 ${fmt(chkB + chkC)}</small></td><td class="amt">${fmt(chkB)}</td><td class="amt">${fmt(chkC)}</td><td><button type="button" id="planChkClr">外す</button></td></tr>` : '');
     $('planItems').innerHTML = db.plan.items.map((it) => `<li data-id="${it.id}">
       <input class="pw" value="${esc(it.when)}" placeholder="時期">
       <input class="pn" value="${esc(it.name)}" placeholder="項目">
@@ -1668,7 +1675,9 @@
   }
   // 支払いの行：「済」で付け外し、金額を押すと今月だけの金額を変える、×で今月だけの支払いを消す
   $('planRows').addEventListener('click', (e) => {
+    if (e.target.closest('#planChkClr')) { planChk.clear(); render(); return; }
     const tr = e.target.closest('tr[data-k]'); if (!tr) return;
+    if (e.target.closest('td.pWhen')) { const kk = tr.dataset.k; if (planChk.has(kk)) planChk.delete(kk); else planChk.add(kk); render(); return; }
     const k = tr.dataset.k, m = planMonth();
     if (e.target.closest('.pDone')) {
       const dk = k[0] === 'i' ? k.slice(1) : k;
