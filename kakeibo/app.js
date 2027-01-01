@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2027-01-01f';
+  const APP_VERSION = '2027-01-01g';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1532,6 +1532,7 @@
       delete db.plan.months[k].incTotal;
     }
     // 2027年1月の収入見込（シフトアプリの入金の画面から）を1回だけ入れる。31日は井上商事
+    if (k === '2027-01' && !db.plan.truck2701) { db.plan.truck2701 = true; db.plan.months[k].truck = db.plan.months[k].truck || [6, 13, 19, 20, 26, 27]; }
     if (k === '2027-01' && !db.plan.incDays2701) {
       db.plan.incDays2701 = true;
       const mm = db.plan.months[k];
@@ -1588,8 +1589,10 @@
       const daily = it.when === '月通し', done = !!m.done[it.id];
       // 時期が「日数」：1日あたり×自分で決める日数（＋−で増減）
       if (it.when === '日数') {
-        const n = m.cnt[it.id] || 0, dn = !!m.done[it.id];
-        rows.push({ key: 'i' + it.id, when: '', name: it.name, wallet: (m.wal || {})[it.id] || it.wallet, rem: dn ? 0 : amt * n, amt, count: n, id: it.id, done: dn });
+        // ガス車 立替：スクショで読んだトラックの日があれば、まだ来ていない（今日を含む）トラックの日の数にする
+        const tk = it.name === 'ガス車 立替' && Array.isArray(m.truck) ? m.truck : null;
+        const n = tk ? tk.filter((d) => `${ym}-${String(d).padStart(2, '0')}` >= today()).length : m.cnt[it.id] || 0, dn = !!m.done[it.id];
+        rows.push({ key: 'i' + it.id, when: '', name: it.name, wallet: (m.wal || {})[it.id] || it.wallet, rem: dn ? 0 : amt * n, amt, count: n, id: it.id, done: dn, truck: tk });
         return;
       }
       let undecided = false, fromPend = false;
@@ -1661,7 +1664,7 @@
     const chkC = chk.filter((r) => r.wallet !== 'bank').reduce((a, r) => a + shown(r), 0);
     $('planRows').innerHTML = c.rows.map((r) => `<tr data-k="${r.key}" class="${r.done ? 'done' : ''}${planChk.has(r.key) ? ' chk' : ''}">
       <td class="pWhen">${planChk.has(r.key) ? '<span class="pChk">✓</span>' : esc(r.when) || '<span class="pBox"></span>'}</td>
-      <td>${r.extra || r.key[0] === 'i' ? `<span class="pName">${esc(r.name)}</span>` : esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}${r.paidSoFar && !r.done ? `<small class="pUndo">記録済 ${fmt(r.paidSoFar)} <u>取消</u></small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
+      <td>${r.extra || r.key[0] === 'i' ? `<span class="pName">${esc(r.name)}</span>` : esc(r.name)}${r.daily ? `<small>${fmt(r.amt)}×${c.left}日</small>` : ''}${r.count !== undefined ? `<span class="pCnt"><small>${fmt(r.amt)}×</small><input class="pDays" type="text" inputmode="numeric" value="${r.count}" aria-label="日数"><small>日</small><button type="button" class="pMinus" aria-label="1日減らす">−</button><button type="button" class="pPlus" aria-label="1日増やす">＋</button></span>${r.truck ? `<small>トラック ${r.truck.map((d) => `${`${planYm()}-${String(d).padStart(2, '0')}` < today() ? `<s>${d}</s>` : d}`).join('・')}日（過ぎた日は減ります）</small>` : ''}` : ''}${r.extra ? '<button type="button" class="pDel" aria-label="消す">×</button>' : ''}${r.paidSoFar && !r.done ? `<small class="pUndo">記録済 ${fmt(r.paidSoFar)} <u>取消</u></small>` : ''}${r.pendEntry ? '<span class="pbadge">未</span>' : ''}${r.fromPend ? '<small>家計簿の「未」の金額</small>' : ''}</td>
       <td class="amt">${cell(r, 'bank')}</td><td class="amt">${cell(r, 'cash')}</td>
       <td>${r.pendEntry || r.daily ? '' : (r.done || r.count !== undefined ? '' : '<button type="button" class="pPay" aria-label="払う">払</button>') + `<button type="button" class="pDone${r.done ? ' back' : ''}" aria-label="${r.done ? '戻す' : '済'}">${r.done ? '戻' : '済'}</button>`}</td></tr>`).join('')
       + `<tr class="tot"><td></td><td>合計</td><td class="amt">${fmt(bankSum)}</td><td class="amt">${fmt(cashSum)}</td><td></td></tr>`
@@ -1686,6 +1689,8 @@
     }
     if (e.target.closest('.pMinus, .pPlus')) {
       const id = Number(k.slice(1));
+      const r = planCalc().rows.find((y) => y.key === k);
+      if (r && r.truck) { m.cnt[id] = r.count; delete m.truck; } // 手で変えたら、トラックの日から数えるのをやめる
       m.cnt[id] = Math.max(0, (m.cnt[id] || 0) + (e.target.closest('.pPlus') ? 1 : -1));
       persist(); render(); return;
     }
@@ -1767,7 +1772,9 @@
     const inp = e.target.closest('.pDays'); if (!inp) return;
     const tr = inp.closest('tr[data-k]'), n = toNum(inp.value || '0');
     if (!Number.isFinite(n) || n < 0) { toast('日数を数字で入れてください'); render(); return; }
-    planMonth().cnt[Number(tr.dataset.k.slice(1))] = n; persist(); render();
+    const pm = planMonth(), it = db.plan.items.find((y) => 'i' + y.id === tr.dataset.k);
+    if (it && it.name === 'ガス車 立替') delete pm.truck;
+    pm.cnt[Number(tr.dataset.k.slice(1))] = n; persist(); render();
   });
   // 収入見込の枠を押すと、日ごとの入金（内訳）を出したりしまったりする
   let incOpen = false;
@@ -1873,7 +1880,7 @@
     for (const f of files) imgs.push(await aiJpeg(f));
     const ym = planYm(), y = +ym.slice(0, 4), mo = +ym.slice(5);
     const schema = {
-      type: 'object', additionalProperties: false, required: ['days', 'note'],
+      type: 'object', additionalProperties: false, required: ['days', 'truck', 'note'],
       properties: {
         days: { type: 'array', items: {
           type: 'object', additionalProperties: false, required: ['d', 'amt', 'name'],
@@ -1882,6 +1889,7 @@
             amt: { type: 'integer', description: '入金額（円）' },
             name: { type: 'string', enum: INC_NAMES },
           } } },
+        truck: { type: 'array', items: { type: 'integer' }, description: 'シフトが「トラック」の日（1〜31）。写っていなければ空' },
         note: { type: 'string', description: '迷った点を日本語で短く。なければ空文字' },
       },
     };
@@ -1891,6 +1899,7 @@
 - 同じ日が何枚かのスクショに重なって写っていたら、1件だけにしてください。
 - name は、月末の日の入金と「井上」と書かれた入金は「${INC_NAMES[1]}」、それ以外は「${INC_NAMES[0]}」にしてください。
 - 「来月に入る分」など、${mo}月ではない分は入れないでください。
+- シフトの列が「トラック」の日を、truck にすべて入れてください（${mo}月の日だけ。重なった日は1回）。
 - 読み取れない数字は入れずに、note に書いてください。`;
     const A = await aiSdk();
     const res = await new A({ apiKey: aiKey(), dangerouslyAllowBrowser: true }).beta.messages.create({
@@ -1904,7 +1913,8 @@
     try { data = JSON.parse(res.content.filter((b) => b.type === 'text').pop().text); } catch { throw new Error('うまく読み取れませんでした。もう一度試してください。'); }
     const last = new Date(y, mo, 0).getDate(), byDay = new Map();
     (data.days || []).forEach((x) => { if (Number.isInteger(x.d) && x.d >= 1 && x.d <= last && Number.isFinite(x.amt) && x.amt > 0) byDay.set(x.d, { d: x.d, amt: Math.round(x.amt), name: INC_NAMES.includes(x.name) ? x.name : INC_NAMES[0] }); });
-    return { list: [...byDay.values()].sort((a, b) => a.d - b.d), note: data.note || '' };
+    const truck = [...new Set((data.truck || []).filter((d) => Number.isInteger(d) && d >= 1 && d <= last))].sort((a, b) => a - b);
+    return { list: [...byDay.values()].sort((a, b) => a.d - b.d), truck, note: data.note || '' };
   }
   $('incShotBtn').addEventListener('click', (e) => {
     if (aiKey()) return; // キーがあればそのまま画像を選ぶ
@@ -1922,13 +1932,17 @@
     const msg = $('incShotMsg'), btn = $('incShotBtn');
     btn.classList.add('busy'); msg.textContent = '読み取り中…（30秒ほどかかることがあります）';
     try {
-      const { list, note } = await readIncShots(files);
+      const { list, truck, note } = await readIncShots(files);
       msg.textContent = note ? `メモ：${note}` : '';
-      if (!list.length) { msg.textContent = '入金が見つかりませんでした。' + (note ? `（${note}）` : ''); return; }
+      if (!list.length && !truck.length) { msg.textContent = '入金が見つかりませんでした。' + (note ? `（${note}）` : ''); return; }
       const mo = +planYm().slice(5);
       const lines = list.map((x) => `${mo}/${x.d}　${x.name}　${fmt(x.amt)}円`).join('\n');
-      if (!confirm(`読み取った入金です：\n\n${lines}\n\n合計 ${fmt(list.reduce((a, x) => a + x.amt, 0))}円\n\nこれで今月の収入見込を入れ直しますか？`)) return;
-      planMonth().days = list; delete planMonth().incTotal; persist(); render();
+      const tkTxt = truck.length ? `\n\nトラックの日：${truck.join('・')}日（${truck.length}日）\n→ ガス車 立替の日数にします` : '';
+      if (!confirm(`読み取った入金です：\n\n${lines || '（なし）'}\n\n合計 ${fmt(list.reduce((a, x) => a + x.amt, 0))}円${tkTxt}\n\nこれで今月の分を入れ直しますか？`)) return;
+      const pm = planMonth();
+      if (list.length) { pm.days = list; delete pm.incTotal; }
+      if (truck.length) pm.truck = truck;
+      persist(); render();
     } catch (e) { msg.textContent = await aiExplain(e); }
     finally { btn.classList.remove('busy'); }
   });
