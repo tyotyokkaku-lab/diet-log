@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2026-12-31a';
+  const APP_VERSION = '2027-01-01a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1567,7 +1567,7 @@
     const paid = (name) => Math.max(0, mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.wallet !== 'pay' && e.wallet !== 'none' && e.item === name).reduce((a, e) => a + e.amount, 0) - (cpByName[name] || 0));
     const rows = carried.map((c) => {
       const done = !!m.done[c.ckey], cp = m.cpaid[c.ckey] || 0;
-      return { key: c.ckey, when: prevYm(ym) === c.src ? '前月' : `${+c.src.slice(5)}月`, name: c.name, wallet: c.wallet, amt: c.amt, rem: done ? 0 : Math.max(0, c.amt - cp), done, carried: true, src: c.src, paidSoFar: cp };
+      return { key: c.ckey, when: prevYm(ym) === c.src ? '前月' : `${+c.src.slice(5)}月`, name: c.name, wallet: (m.wal || {})[c.ckey] || c.wallet, amt: c.amt, rem: done ? 0 : Math.max(0, c.amt - cp), done, carried: true, src: c.src, paidSoFar: cp };
     });
     // 金額が決まっていない支払い（メルカードなど）は、家計簿に同じ項目の「未」があればその金額を使う。なければ「未定」
     const pendOut = (name) => mine.filter((e) => e.pend && e.kind === 'out' && e.wallet !== 'card' && e.item === name).reduce((a, e) => a + e.amount, 0);
@@ -1578,7 +1578,7 @@
       // 時期が「日数」：1日あたり×自分で決める日数（＋−で増減）
       if (it.when === '日数') {
         const n = m.cnt[it.id] || 0, dn = !!m.done[it.id];
-        rows.push({ key: 'i' + it.id, when: '', name: it.name, wallet: it.wallet, rem: dn ? 0 : amt * n, amt, count: n, id: it.id, done: dn });
+        rows.push({ key: 'i' + it.id, when: '', name: it.name, wallet: (m.wal || {})[it.id] || it.wallet, rem: dn ? 0 : amt * n, amt, count: n, id: it.id, done: dn });
         return;
       }
       let undecided = false, fromPend = false;
@@ -1587,7 +1587,7 @@
         if (pv) { amt = pv; fromPend = true; } else { amt = 0; undecided = !done && !paid(it.name); }
       }
       const rem = daily ? amt * left : done || undecided ? 0 : amt < 0 ? amt : Math.max(0, amt - paid(it.name));
-      rows.push({ key: 'i' + it.id, when: it.when, name: it.name, wallet: it.wallet, rem, done, daily, amt, undecided, fromPend, paidSoFar: daily ? 0 : paid(it.name) });
+      rows.push({ key: 'i' + it.id, when: it.when, name: it.name, wallet: (m.wal || {})[it.id] || it.wallet, rem, done, daily, amt, undecided, fromPend, paidSoFar: daily ? 0 : paid(it.name) });
     });
     m.extra.forEach((x) => {
       const done = !!m.done['x' + x.id];
@@ -1701,7 +1701,20 @@
       if (v === null || !v.trim() || v.trim() === it.name) return;
       it.name = v.trim(); persist(); render(); return;
     }
-    if (e.target.closest('td.amt') && k[0] !== 'e' && k[0] !== 'c') {
+    // 金額が出ていない方（口座／現金）の欄を押すと、そちらから払うように変える（毎月の支払いは今月だけ）
+    const amtTd = e.target.closest('td.amt');
+    if (amtTd && k[0] !== 'e') {
+      const r = planCalc().rows.find((y) => y.key === k);
+      const to = amtTd.cellIndex === 2 ? 'bank' : 'cash', cur = r && r.wallet === 'bank' ? 'bank' : 'cash';
+      if (r && to !== cur) {
+        const lb = { bank: '口座', cash: '現金' };
+        if (!confirm(`「${r.name}」を${lb[to]}から払うように変えますか？${k[0] === 'i' ? '（今月だけ。毎月ずっと変えるときは下の「毎月の支払い（基本）」で）' : ''}`)) return;
+        if (k[0] === 'x') { const x = m.extra.find((y) => 'x' + y.id === k); if (x) x.wallet = to; }
+        else { m.wal = m.wal || {}; m.wal[k[0] === 'i' ? k.slice(1) : k] = to; }
+        persist(); render(); return;
+      }
+    }
+    if (amtTd && k[0] !== 'e' && k[0] !== 'c') {
       const it = k[0] === 'i' ? db.plan.items.find((y) => 'i' + y.id === k) : m.extra.find((y) => 'x' + y.id === k);
       if (!it) return;
       const cur = k[0] === 'i' ? (m.amt[it.id] ?? it.amt ?? '') : it.amt;
