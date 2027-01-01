@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="家計簿">
-  <link rel="stylesheet" href="style.css?v=114">
+  <link rel="stylesheet" href="style.css?v=115">
 </head>
 <body>
   <!-- 画面全体は動かさず、この中だけをスクロール（上下に引っぱっても伸びない） -->
@@ -100,6 +100,9 @@
         <textarea id="incBulkTxt" rows="5" placeholder="2 142659&#10;9 208952"></textarea>
         <button type="button" id="incBulkBtn">入れ直す</button>
       </details>
+      <label class="incShot" id="incShotBtn">スクショから読み取る<input type="file" id="incShot" accept="image/*" multiple hidden></label>
+      <p class="sub">給料アプリの報酬の画面（入金の列が写ったもの）を何枚か選ぶと、AIが日付と金額を読み取ります。月末の分は井上商事になります。</p>
+      <p class="sub" id="incShotMsg"></p>
       <button type="button" id="incManual" class="incManual">日ごとではなく合計を手で入れる</button>
     </div>
     <p class="sub" id="planHaveSub"></p>
@@ -373,6 +376,6 @@
     </nav>
   </div>
 
-  <script src="app.js?v=114"></script>
+  <script src="app.js?v=115"></script>
 </body>
 </html>
