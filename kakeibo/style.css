@@ -566,3 +566,4 @@ body.rowDragging #scroller { overflow-y: hidden; }
 .planT tr.chk td { background: rgba(26,115,232,.10); }
 .planT tr.chkTot td { color: #1a73e8; border-top: 2px solid #1a73e8; }
 .planT tr.chkTot td small { color: #1a73e8; }
+.planT .pUndo { cursor: pointer; } .planT .pUndo u { color: #d93025; text-decoration: none; margin-left: 4px; }
