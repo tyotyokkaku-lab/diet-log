@@ -1,8 +1,10 @@
-import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName } from "./store.js?v=2027-01-02a";
+import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02b";
+import { level, LEVEL, readTable, textTable, readFile } from "./sheet.js?v=2027-01-02b";
 
-const APP_VERSION = "2027-01-02a";
+const APP_VERSION = "2027-01-02b";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const DB_KEY = "nursery.drivers";
+const SHEET_KEY = "nursery.sheet"; // 毎日入れ替えるシート { date, rows }
 const DRAFT_KEY = "nursery.draft"; // sessionStorage：登録前の確認の途中
 const BACKUP_KEY = "nursery.backupAt";
 const KEY_KEY = "nursery.apiKey";
@@ -34,19 +36,67 @@ function change(fn) {
   const next = structuredClone(drivers), r = fn(next);
   try { localStorage.setItem(DB_KEY, JSON.stringify(next)); }
   catch { throw new Error("保存できませんでした。スマホの空き容量か、プライベートモードでないかを確認してください。"); }
-  drivers = next;
+  drivers = next; renderSheet();
   navigator.storage?.persist?.().catch(() => {});
   renderFind();
   return r;
 }
-addEventListener("storage", (e) => { if (e.key === DB_KEY) { load(); renderFind(); if (rows) renderRows(); } });
+addEventListener("storage", (e) => { if (e.key === DB_KEY) { load(); renderFind(); if (rows) renderRows(); } if (e.key === SHEET_KEY) { loadSheet(); renderSheet(); renderFind(); } });
+
+// ---------- データ（毎日入れ替えるシート）
+let sheet = null, sheetFilter = "all";
+function loadSheet() { try { const s = JSON.parse(localStorage.getItem(SHEET_KEY) || "null"); sheet = Array.isArray(s?.rows) ? s : null; } catch { sheet = null; } }
+const LV_CLS = { day1: "yes", lv1: "yes", lv2: "yes", done: "no", blank: "unk" };
+const LV_ANS = { day1: "Day1", lv1: "nursery Lv1", lv2: "nursery Lv2", done: "nursery ではない", blank: "回数が空欄です" };
+const isToday = () => sheet?.date === today();
+const turn = (r) => (r.n === null ? "" : `${isToday() ? "今日" : sheet.date ? jp(sheet.date) : "シートの日"}で${r.n + 1}回目`);
+const stale = () => (!sheet || isToday() ? "" : `<p class="old">${sheet.date ? `${jp(sheet.date)} のシートです。今日のシートではありません。` : "シートに日付がありません。今日のものか確かめてください。"}</p>`);
+function renderSheet() {
+  if (!sheet) { $("sheetView").innerHTML = `<p class="hint">まだシートが入っていません。</p>`; return; }
+  const n = {};
+  for (const r of sheet.rows) n[level(r.n)] = (n[level(r.n)] || 0) + 1;
+  if (sheetFilter !== "all" && !n[sheetFilter]) sheetFilter = "all";
+  const list = sheet.rows.filter((r) => sheetFilter === "all" || level(r.n) === sheetFilter);
+  const names = new Map(drivers.filter((d) => d.id).map((d) => [d.id, d.name]));
+  $("sheetView").innerHTML = `${stale()}<h2>${sheet.date ? jp(sheet.date) + " のシート" : "入っているシート"}　${sheet.rows.length}人</h2>
+    <div class="chips">${[["all", "すべて", sheet.rows.length], ...Object.keys(LEVEL).filter((k) => n[k]).map((k) => [k, LEVEL[k], n[k]])].map(([k, t, c]) => `<button data-lv="${k}" aria-pressed="${sheetFilter === k}">${t} ${c}</button>`).join("")}</div>
+    <ul class="list">${list.slice(0, 300).map((r) => { const lv = level(r.n), name = names.get(r.id); return `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(name || r.id)}</span><span class="meta">${esc([name && r.id, r.st, r.rg, turn(r)].filter(Boolean).join("　"))}</span></span><span class="tag ${LV_CLS[lv]}">${LV_CLS[lv] === "yes" ? LEAF : ""}${LEVEL[lv]}</span></div></li>`; }).join("")}</ul>
+    ${list.length > 300 ? `<p class="hint">ほかに${list.length - 300}人います。「さがす」でさがせます。</p>` : ""}`;
+}
+$("sheetView").onclick = (e) => { const b = e.target.closest("[data-lv]"); if (b) { sheetFilter = b.dataset.lv; renderSheet(); } };
+function sheetMsg(t, err) { $("sheetMsg").textContent = t; $("sheetMsg").classList.toggle("err", !!err); }
+// 読めなかったときは、前のシートをそのまま残す
+function setSheet(s) {
+  if (!s) return sheetMsg("シートを読み取れませんでした。dp_id と 365days_blocks_attended の列が入るように、シート全体をコピーしてください。うまくいかないときは「Excelファイルを選ぶ」を使ってください。", true);
+  try { localStorage.setItem(SHEET_KEY, JSON.stringify(s)); } catch { return sheetMsg("保存できませんでした。スマホの空き容量を確認してください。", true); }
+  sheet = s; sheetFilter = "all";
+  sheetMsg(`${s.rows.length}人分を入れました。「さがす」で調べられます。`);
+  renderSheet(); renderFind();
+}
+const pasteSheet = (text) => setSheet(readTable(textTable(text)));
+$("sheetPaste").onclick = async () => {
+  let text;
+  try { text = await navigator.clipboard.readText(); } catch { return sheetMsg("貼り付けできませんでした。下の欄を長押しして「ペースト」してください。", true); }
+  text.trim() ? pasteSheet(text) : sheetMsg("コピーされた文字がありません。Excelでコピーしてから押してください。", true);
+};
+$("sheetText").onpaste = (e) => { const t = e.clipboardData?.getData("text/plain"); if (t) { e.preventDefault(); pasteSheet(t); } };
+$("sheetText").onchange = (e) => { if (e.target.value.trim()) { pasteSheet(e.target.value); e.target.value = ""; } };
+$("sheetPick").onclick = () => $("sheetFile").click();
+$("sheetFile").onchange = async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  sheetMsg("読み込み中…");
+  try { setSheet(await readFile(f)); }
+  catch (e) { sheetMsg(/[ぁ-ん]/.test(e.message) ? e.message : "ファイルを読み込めませんでした。コピーして貼り付けてください。", true); }
+  ev.target.value = "";
+};
 
 // ---------- さがす
 let filter = "all";
 const since = (d) => { const l = d.log[d.log.length - 1]; return l ? `${jp(l.d)} に記録` : ""; };
 function renderFind() {
   const q = $("q").value.trim(), count = (s) => drivers.filter((d) => d.st === s).length;
-  $("total").textContent = `${drivers.length}人`;
+  $("total").textContent = `登録 ${drivers.length}人`;
   $("clear").hidden = !$("q").value;
   $("chips").hidden = !!q || !drivers.length;
   $("chips").innerHTML = [["all", "すべて", drivers.length], ["yes", "nursery", count("yes")], ["no", "ではない", count("no")], ["", "未確認", count("")]]
@@ -54,20 +104,32 @@ function renderFind() {
   if (broken) { $("hits").innerHTML = `<div class="none"><b>データを読み込めません</b><p>保存されたデータが壊れているようです。中身はそのまま残してあります。</p></div>`; return; }
   const byName = (a, b) => a.name.localeCompare(b.name, "ja");
   if (q) {
-    const hits = search(drivers, q).sort(byName);
-    $("hits").innerHTML = hits.slice(0, 50).map((d) => `<button class="hit ${CLS[d.st]}" data-k="${esc(d.k)}">${d.st === "yes" ? LEAF : ""}<div>
+    const found = search(drivers, q).sort(byName), qid = queryId(q), ids = new Set(found.map((d) => d.id).filter(Boolean));
+    // シートにいる人はシートの回数で答える。名前は、同じ DP ID で登録した人から付ける
+    const inSheet = (sheet?.rows || []).filter((r) => (qid && looseId(r.id).includes(qid)) || ids.has(r.id));
+    const sheetIds = new Set(inSheet.map((r) => r.id)), hits = found.filter((d) => !sheetIds.has(d.id));
+    const top = inSheet.slice(0, 50).map((r) => {
+      const lv = level(r.n), d = drivers.find((x) => x.id === r.id);
+      return `<button class="hit ${LV_CLS[lv]}" ${d ? `data-k="${esc(d.k)}"` : `data-new="${r.id}"`}>${LV_CLS[lv] === "yes" ? LEAF : ""}<div>
+      <span class="ans">${LV_ANS[lv]}</span>${turn(r) ? `<span class="turn">${turn(r)}</span>` : ""}
+      <span class="name">${esc(d?.name || r.id)}</span>
+      <span class="meta">${esc([d && r.id, r.st, r.rg, d?.memo].filter(Boolean).join("　"))}</span></div></button>`;
+    }).join("") + (inSheet.length > 50 ? `<p class="hint">ほかに${inSheet.length - 50}人います。もう少し長く入れてください。</p>` : "");
+    if (inSheet.length) { $("hits").innerHTML = stale() + top + (hits.length ? `<h2>シートにいない、登録した人</h2>` : ""); } else $("hits").innerHTML = sheet && hits.length ? `<p class="hint">シートにはいません。登録した内容を出しています。</p>` : "";
+    $("hits").innerHTML += hits.slice(0, 50).map((d) => `<button class="hit ${CLS[d.st]}" data-k="${esc(d.k)}">${d.st === "yes" ? LEAF : ""}<div>
       <span class="ans">${{ yes: "nursery です", no: "nursery ではない", "": "まだ未確認" }[d.st]}</span>
       <span class="name">${esc(d.name)}</span>
       <span class="meta">${[d.id, since(d), d.memo].filter(Boolean).map(esc).join("　")}</span></div></button>`).join("") +
       (hits.length > 50 ? `<p class="hint">ほかに${hits.length - 50}人います。もう少し長く入れてください。</p>` : "") +
-      (hits.length ? "" : `<div class="none"><b>登録がありません</b><p>nursery かどうかは、まだ分かりません。</p><button class="btn primary" id="addq">「${esc(q)}」を登録する</button></div>`);
+      (hits.length || inSheet.length ? "" : `<div class="none"><b>${sheet ? "シートにも登録にもいません" : "登録がありません"}</b><p>nursery かどうかは、まだ分かりません。</p><button class="btn primary" id="addq">「${esc(q)}」を登録する</button></div>`);
     return;
   }
   const list = drivers.filter((d) => filter === "all" || d.st === filter).sort(byName);
   $("hits").innerHTML = list.length
     ? `<ul class="list">${list.map((d) => `<li><button data-k="${esc(d.k)}"><span class="who"><span class="name">${esc(d.name)}</span><span class="meta">${esc([d.id, d.memo].filter(Boolean).join("　"))}</span></span><span class="tag ${CLS[d.st]}">${d.st === "yes" ? LEAF : ""}${{ yes: "nursery", no: "ではない", "": "未確認" }[d.st]}</span></button></li>`).join("")}</ul>`
     : drivers.length ? `<p class="hint">あてはまる人はいません。</p>`
-    : `<div class="none"><b>まだだれも登録されていません</b><p>写真・貼り付け・手入力で登録すると、ここでさがせます。</p><button class="btn primary" id="first">登録する</button></div>`;
+    : sheet ? `${stale()}<div class="none"><b>${sheet.rows.length}人のシートからさがせます</b><p>上に DP ID を入れてください。一部だけでもさがせます。</p></div>`
+    : `<div class="none"><b>まだだれも登録されていません</b><p>「データ」に今日のシートを入れると、DP ID でさがせます。</p><button class="btn primary" id="first">シートを入れる</button></div>`;
 }
 $("q").oninput = renderFind;
 $("q").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) $("q").blur(); };
@@ -76,11 +138,12 @@ $("chips").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { f
 $("hits").onclick = (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.id === "first") return showTab("add");
+  if (b.id === "first") return showTab("data");
   if (b.id === "addq") {
     const [r] = parse($("q").value); // ID らしければ ID の欄に入れる
     return openForm(null, r || { name: $("q").value });
   }
+  if (b.dataset.new) return openForm(null, { id: b.dataset.new, st: LV_CLS[level(sheet.rows.find((r) => r.id === b.dataset.new)?.n ?? null)] === "no" ? "no" : "yes" });
   openForm(drivers.find((d) => d.k === b.dataset.k));
 };
 
@@ -334,12 +397,13 @@ $("appVersion").textContent = APP_VERSION;
 $("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Date.now());
 
 function showTab(t) {
-  for (const k of ["find", "add", "set"]) { $("pane-" + k).hidden = k !== t; $("tab-" + k).setAttribute("aria-selected", k === t); }
+  if (t === "find" || t === "data") { renderFind(); renderSheet(); } // 日付が変わっていたら出しなおす
+  for (const k of ["find", "data", "add", "set"]) { $("pane-" + k).hidden = k !== t; $("tab-" + k).setAttribute("aria-selected", k === t); }
   scrollTo(0, 0);
 }
-for (const k of ["find", "add", "set"]) $("tab-" + k).onclick = () => showTab(k);
+for (const k of ["find", "data", "add", "set"]) $("tab-" + k).onclick = () => showTab(k);
 
-load(); renderFind(); renderRows(); renderKey(); renderBackup();
+load(); loadSheet(); renderSheet(); renderFind(); renderRows(); renderKey(); renderBackup();
 
 // 公開中の最新版と違えば読み込み直す（Safariが古いページを覚えていることがあるため）
 (async () => {
@@ -352,3 +416,4 @@ load(); renderFind(); renderRows(); renderKey(); renderBackup();
     }
   } catch {}
 })();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderFind(); renderSheet(); } });

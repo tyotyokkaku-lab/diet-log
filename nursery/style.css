@@ -17,8 +17,8 @@ header .n{font-size:14px;opacity:.85}
 h1{font-size:18px;margin:0}h2{font-size:17px;margin:0}p{margin:0}
 main{padding-top:16px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
 .pane{display:flex;flex-direction:column;gap:14px}
-header .tabs{display:grid;grid-template-columns:repeat(3,1fr);min-height:0}
-.tabs button{font:inherit;font-weight:600;min-height:44px;color:inherit;opacity:.75;background:none;border:0;border-bottom:3px solid transparent}
+header .tabs{display:grid;grid-template-columns:repeat(4,1fr);min-height:0}
+.tabs button{font:inherit;font-size:15px;padding:0;white-space:nowrap;font-weight:600;min-height:44px;color:inherit;opacity:.75;background:none;border:0;border-bottom:3px solid transparent}
 .tabs button[aria-selected=true]{opacity:1;border-color:var(--leaf-y)}
 .card,#review{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .hint{font-size:13px;color:var(--muted)}
@@ -56,7 +56,7 @@ textarea{resize:vertical}
 /* 何も入れていないときの一覧 */
 .list{list-style:none;margin:0;padding:0 12px;background:var(--card);border:1px solid var(--line);border-radius:12px}
 .list li+li{border-top:1px solid var(--line)}
-.list button{font:inherit;text-align:left;width:100%;min-height:52px;padding:6px 0;border:0;background:none;color:inherit;display:flex;align-items:center;gap:10px}
+.list button,.list .li{font:inherit;text-align:left;width:100%;min-height:52px;padding:6px 0;border:0;background:none;color:inherit;display:flex;align-items:center;gap:10px}
 .list .who{flex:1;min-width:0}
 .list .name{display:block;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .list .meta{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
@@ -93,3 +93,7 @@ fieldset{border:0;margin:0;padding:0}legend{font-size:14px;color:var(--muted);pa
 #f-log{font-size:13px;color:var(--muted)}
 #review{scroll-margin-top:calc(108px + env(safe-area-inset-top))}
 .chips button{padding:4px 10px;font-size:13px}
+.hit .turn{display:block;font-size:16px;font-weight:700}
+.old{padding:10px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-weight:600;font-size:14px}
+summary{font-size:14px;font-weight:600;min-height:32px}
+ol{margin:6px 0;padding-left:1.5em;font-size:14px}

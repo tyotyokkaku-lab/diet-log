@@ -12,9 +12,10 @@ export const sameName = (a, b) => flat(a) === flat(b) || sorted(a) === sorted(b)
 // 検索のときだけ、ひらがな／カタカナ・異体字・IDの O/0 と I/L/1 の違いを無視する
 const VARIANT = { 髙: "高", 﨑: "崎", 嵜: "崎", 邊: "辺", 邉: "辺", 澤: "沢", 齋: "斉", 齊: "斉", 斎: "斉", 嶋: "島", 嶌: "島", 濵: "浜", 濱: "浜", 眞: "真", 廣: "広", 國: "国", 櫻: "桜", 德: "徳", 惠: "恵", 埜: "野", 薗: "園", 渕: "淵", 𠮷: "吉" };
 const loose = (s) => [...flat(s)].map((c) => VARIANT[c] || (c >= "ァ" && c <= "ヶ" ? String.fromCharCode(c.charCodeAt(0) - 96) : c)).join("");
-const looseId = (s) => cleanId(s).replace(/O/g, "0").replace(/[IL]/g, "1");
+export const looseId = (s) => cleanId(s).replace(/O/g, "0").replace(/[IL]/g, "1");
+export const queryId = (q) => (/^[\x21-\x7e\s]+$/.test(nfkc(q)) ? looseId(q) : ""); // 英数字だけならIDとしてもさがす
 export function search(list, q) {
-  const words = tokens(q).map(loose), id = /^[\x21-\x7e\s]+$/.test(nfkc(q)) ? looseId(q) : "";
+  const words = tokens(q).map(loose), id = queryId(q);
   if (!words.length) return [];
   return list.filter((d) => (id && looseId(d.id).includes(id)) || words.every((w) => loose(d.name).includes(w)) ||
     loose(d.name).includes(words.join("")) || (d.memo && loose(d.memo).includes(words.join(""))));

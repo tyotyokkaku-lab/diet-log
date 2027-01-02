@@ -1,0 +1,99 @@
+// 毎日のExcelシート（1人1行。dp_id と 365days_blocks_attended の列がある）を読む
+import { cleanId } from "./store.js?v=2027-01-02b";
+
+// シートの回数は前日まで。今日はその次の回になる：0→Day1、1〜3→Lv1（4回目まで）、4〜18→Lv2（5〜19回目）
+export const level = (n) => (n === null ? "blank" : n === 0 ? "day1" : n <= 3 ? "lv1" : n <= 18 ? "lv2" : "done");
+export const LEVEL = { day1: "Day1", lv1: "Lv1", lv2: "Lv2", done: "ではない", blank: "回数なし" };
+
+const pad = (n) => String(n).padStart(2, "0");
+function toDate(v) {
+  const s = String(v ?? "").trim(), m = s.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
+  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+  return /^\d{5}(\.\d+)?$/.test(s) ? new Date((Math.floor(+s) - 25569) * 864e5).toISOString().slice(0, 10) : ""; // Excelの日付の番号
+}
+const COLS = { id: /^(dp|transporter)_?id$/, n: /^365_?days?_?blocks/, date: /^reporting_?da/, st: /^last_?working/, rg: /^onboard_?region/ };
+
+// table = 文字の2次元配列 → { date, rows: [{ id, n, st, rg }] }。形が違えば null
+export function readTable(table) {
+  let col = null, from = 0;
+  for (let i = 0; i < Math.min(table.length, 20) && !col; i++) {
+    const h = table[i].map((c) => String(c ?? "").trim().toLowerCase().replace(/\s+/g, "_"));
+    const c = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, h.findIndex((x) => re.test(x))]));
+    if (c.id >= 0 && c.n >= 0) { col = c; from = i + 1; }
+  }
+  // 見出しの行をコピーしていないときは、いつもの並び（C列＝ID、H列＝回数）とみなす
+  if (!col && table.some((r) => r.length >= 8 && /^A[A-Z0-9]{9,15}$/.test(cleanId(r[2])) && /^\d+$/.test(String(r[7]).trim()))) col = { id: 2, n: 7, date: 1, st: 0, rg: 9 };
+  if (!col) return null;
+  const by = new Map();
+  let date = "";
+  for (const r of table.slice(from)) {
+    const id = cleanId(r[col.id]), get = (k) => (col[k] < 0 ? "" : String(r[col[k]] ?? "").trim());
+    if (id.length < 8 || !/^[A-Z]/.test(id)) continue;
+    const t = get("n").replace(/,/g, ""), x = { id, n: /^\d+(\.0+)?$/.test(t) ? Math.floor(+t) : null, st: get("st"), rg: get("rg"), d: toDate(get("date")) };
+    if (x.d > date) date = x.d;
+    const o = by.get(id);
+    if (!o || x.d > o.d || (x.d === o.d && (x.n ?? -1) > (o.n ?? -1))) by.set(id, x);
+  }
+  // 日付の違う行が混ざっていたら、一番新しい日付の人だけ使う
+  const rows = [...by.values()].filter((x) => x.d === date).map(({ id, n, st, rg }) => ({ id, n, st, rg }));
+  return rows.length ? { date, rows } : null;
+}
+export function textTable(text) {
+  const sep = text.includes("\t") ? "\t" : ",";
+  return text.replace(/^\ufeff/, "").split(/\r\n|\r|\n/).filter((l) => l.trim()).map((l) => l.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, "$1")));
+}
+
+// ---------- Excelファイル（.xlsx）。中身は zip に入った XML
+async function unzip(buf) {
+  const v = new DataView(buf), dec = new TextDecoder(), files = new Map();
+  let e = v.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("ファイルが壊れているようです。もう一度保存してから試してください。");
+  let p = v.getUint32(e + 16, true);
+  for (let i = v.getUint16(e + 10, true); i > 0; i--) {
+    const nl = v.getUint16(p + 28, true);
+    files.set(dec.decode(new Uint8Array(buf, p + 46, nl)), { m: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), at: v.getUint32(p + 42, true) });
+    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return async (name) => {
+    const f = files.get(name);
+    if (!f) return null;
+    const data = new Uint8Array(buf, f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), f.size);
+    const text = f.m === 0 ? dec.decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    return new DOMParser().parseFromString(text, "application/xml");
+  };
+}
+const els = (n, t) => [...n.getElementsByTagNameNS("*", t)];
+const textOf = (n) => els(n, "t").filter((t) => t.parentNode.localName !== "rPh").map((t) => t.textContent).join(""); // ふりがなは除く
+const colNo = (ref) => [...ref.replace(/\d+/g, "")].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
+async function readXlsx(buf) {
+  const open = await unzip(buf), wb = await open("xl/workbook.xml"), rel = await open("xl/_rels/workbook.xml.rels");
+  if (!wb || !rel) throw new Error("Excelのファイルではないようです。");
+  const path = Object.fromEntries(els(rel, "Relationship").map((r) => [r.getAttribute("Id"), r.getAttribute("Target").replace(/^\/?(xl\/)?/, "xl/")]));
+  const ss = await open("xl/sharedStrings.xml"), strs = ss ? els(ss, "si").map(textOf) : [];
+  // シートがいくつもあるときは、名前に nursery とあるものから順に探す
+  const sheets = els(wb, "sheet").map((s) => ({ name: s.getAttribute("name"), path: path[[...s.attributes].find((a) => a.localName === "id" && a.name.includes(":"))?.value] }))
+    .sort((a, b) => /nursery/i.test(b.name) - /nursery/i.test(a.name));
+  for (const s of sheets) {
+    const x = s.path && await open(s.path);
+    if (!x) continue;
+    const r = readTable(els(x, "row").map((row) => {
+      const out = [];
+      els(row, "c").forEach((c, i) => {
+        const t = c.getAttribute("t"), val = els(c, "v")[0]?.textContent ?? "", ref = c.getAttribute("r");
+        out[ref ? colNo(ref) : i] = t === "s" ? strs[+val] ?? "" : t === "inlineStr" ? textOf(c) : val;
+      });
+      return Array.from(out, (c) => c ?? "");
+    }));
+    if (r) return r;
+  }
+  return null;
+}
+export async function readFile(file) {
+  const buf = await file.arrayBuffer(), b = new Uint8Array(buf);
+  if (b[0] === 0x50 && b[1] === 0x4b) return readXlsx(buf);
+  if (b[0] === 0xd0 && b[1] === 0xcf) throw new Error("古い形式か、パスワードなどで保護されたExcelファイルのため読めません。コピーして貼り付けてください。");
+  let text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { text = new TextDecoder("shift_jis").decode(buf); }
+  return readTable(textTable(text));
+}
