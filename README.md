@@ -295,3 +295,15 @@ Excelの「時間」と「給料」の2つの表を1つにまとめた、スマ�
 - **結果は目安**。文章だけからAIかどうかを確実に見分けることはできない。％はClaudeの見立てで、測った確率ではない。材料が足りないときは％を灰色にして「どちらとも言えません」とする
 - 入れた文章・スクショ・結果は保存しない（調べるときに Claude API へ送るだけ）。APIキーは設定で入力。同じサイトのほかのアプリに入れたキーがあればそれも使う
 - バージョンを上げるときは `app.js` の `APP_VERSION`・`index.html` の `?v=`・`version.txt` を揃える
+
+---
+
+# 文字をQRコードに（`qr/`）
+
+文字を入れるとその場でQRコードになるスマホ向けWebアプリ。ドライバーさんに配る用。`qr/index.html` を開く。
+
+- 配るURLは `https://tyotyokkaku-lab.github.io/diet-log/qr/?openExternalBrowser=1`（後ろの部分は、LINEで開いたときにLINEの中ではなくSafari・Chromeで開かせるためのもの）
+- 画像（PNG）として保存できる。iPhoneは共有の画面の「画像を保存」、Androidはダウンロード。「LINEなどで送る」もできる
+- 文字は端末の中だけでQRコードにする（どこにも送らず、保存もしない）。APIキー不要。日本語・絵文字はUTF-8で入れる。日本語で約980文字まで
+- ホーム画面に入れると圏外でも使える（`sw.js`）。直したら `sw.js` の `CACHE` の番号を上げる（上げないと古い画面のまま残る）
+- `qrcode-generator-2.0.4.js` は `qrcode-generator@2.0.4`（MIT）の `dist/qrcode.js` そのまま
