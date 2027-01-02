@@ -15,11 +15,17 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="名簿チェック">
-  <link rel="stylesheet" href="style.css?v=2026-12-26a">
+  <link rel="stylesheet" href="style.css?v=2027-01-02a">
 </head>
 <body>
-<header><div class="wrap"><h1>名簿チェック</h1><button class="link" id="reset">最初から</button></div></header>
+<header><div class="wrap"><h1>名簿チェック</h1><button class="link" id="reset">最初から</button></div>
+  <div class="wrap tabs" role="tablist">
+    <button role="tab" id="tab-check" aria-controls="pane-check" aria-selected="true">くらべる</button>
+    <button role="tab" id="tab-list" aria-controls="pane-list" aria-selected="false">DP一覧</button>
+  </div>
+</header>
 <main class="wrap">
+<div class="pane" id="pane-check" role="tabpanel" aria-labelledby="tab-check">
   <section class="side" aria-labelledby="h-photos">
     <div class="side-h"><h2 id="h-photos">写真</h2><span class="n" id="n"></span></div>
     <p class="hint">紙の名簿とスプレッドシートの写真を、まとめて選んでください。どちらの写真かは自動で見分けます。左端の番号の列も写してください。</p>
@@ -60,7 +66,15 @@
     <p class="hint">バージョン：<span id="appVersion"></span></p>
     <button class="btn" id="forceUpdate">最新バージョンに更新</button>
   </details>
+</div>
+<div class="pane" id="pane-list" role="tabpanel" aria-labelledby="tab-list" hidden>
+  <section class="side">
+    <div class="side-h"><h2>DP一覧</h2><span class="n" id="dp-n"></span></div>
+    <p class="hint" id="dp-empty">まだ名前がありません。「くらべる」で写真を読み取ると、ここに並びます。</p>
+    <ul id="dp-list"></ul>
+  </section>
+</div>
 </main>
-<script type="module" src="app.js?v=2026-12-26a"></script>
+<script type="module" src="app.js?v=2027-01-02a"></script>
 </body>
 </html>
