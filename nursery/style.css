@@ -76,12 +76,10 @@ summary{font-size:14px;font-weight:600;min-height:32px}
 ol{margin:6px 0;padding-left:1.5em;font-size:14px}
 details .row{margin:6px 0}
 .hit .past{display:block;font-size:15px;color:var(--fg)}
-.hit .cp{display:block;width:100%;margin-top:10px}
 /* 答え・回数・名前・コピーの4つに分けて見えるように間をあける */
 .hit .ans{margin-bottom:12px}
 .hit .name{margin-top:16px;font-size:25px;line-height:1.35}
 .hit .meta{margin-top:4px}
-.hit .cp{margin-top:18px}
 .hit .ans+.name{margin-top:0}
 #shotRows{list-style:none;margin:0;padding:0}
 #shotRows li{display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--line);padding:10px 0}
@@ -94,3 +92,7 @@ details .row{margin:6px 0}
 .fresh .list{margin-top:10px}
 .fresh .note{display:block;font-size:13px;font-weight:600;color:var(--warn)}
 .fresh .hint{padding:10px 0}
+.cps{margin-top:16px;color:var(--fg)}
+.cps>span{font-size:13px;color:var(--muted)}
+.cps>div{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:4px}
+.cps .cp{padding:8px 2px;font-size:15px;white-space:nowrap}

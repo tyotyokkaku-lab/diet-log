@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02q";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02q";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02r";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02r";
 
-const APP_VERSION = "2027-01-02q";
+const APP_VERSION = "2027-01-02r";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -333,11 +333,11 @@ $("file").onchange = async (ev) => {
 };
 
 // ---------- さがす
-// コピーするのは「ID 名前」の順。名前が分からなければ ID だけ
-const copyBtn = (id, name) => `<button class="btn cp" data-cp="${esc([id, name].filter(Boolean).join(" "))}">${id && name ? "IDと名前を" : id ? "IDを" : "名前を"}コピー</button>`;
+// 「ID+名前」は「ID 名前」の順でコピーする。名前が分からなければ ID だけ
+const copyBtn = (id, name) => `<div class="cps"><span>コピー</span><div>${[["ID", id], ...(name ? [["名前", name], ["ID+名前", `${id} ${name}`]] : [])].map(([t, v]) => `<button class="btn cp" data-cp="${esc(v)}" aria-label="${t}をコピー">${t}</button>`).join("")}</div></div>`;
 async function copyText(b, text) {
   const label = b.dataset.label ||= b.textContent;
-  try { await navigator.clipboard.writeText(text); b.textContent = "✅ コピーしました"; } catch { b.textContent = "コピーできませんでした"; }
+  try { await navigator.clipboard.writeText(text); b.textContent = "✅"; } catch { b.textContent = "失敗"; }
   setTimeout(() => { b.textContent = label; }, 1800);
 }
 const MAX = 50;
