@@ -37,12 +37,14 @@ function uniq(rows) {
 // decided: { "紙の名前|シートの名前": "same" | "diff" }
 export function compare(paperRows, sheetRows, decided = {}) {
   const P = uniq(paperRows), S = uniq(sheetRows);
-  let paper = P.list, sheet = S.list, same = 0;
+  let paper = P.list, sheet = S.list;
+  const both = []; // 両方にいる人
   const take = (test) => {
     paper = paper.filter((p) => {
       const i = sheet.findIndex((s) => test(p, s));
       if (i < 0) return true;
-      sheet = sheet.filter((_, j) => j !== i); same++;
+      both.push({ p, s: sheet[i] });
+      sheet = sheet.filter((_, j) => j !== i);
       return false;
     });
   };
@@ -61,7 +63,7 @@ export function compare(paperRows, sheetRows, decided = {}) {
   return {
     added: sheet.filter((s) => !used.has(s)),   // シートにだけいる
     canceled: paper.filter((p) => !used.has(p)), // 紙にだけいる
-    check, joined, same, paperCount: P.list.length, sheetCount: S.list.length, dupPaper: P.dup, dupSheet: S.dup,
+    check, joined, both, same: both.length, paperCount: P.list.length, sheetCount: S.list.length, dupPaper: P.dup, dupSheet: S.dup,
   };
 }
 

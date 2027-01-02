@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2026-12-26a";
+import { compare, gaps, pairKey } from "./match.js?v=2027-01-02a";
 
-const APP_VERSION = "2026-12-26a";
+const APP_VERSION = "2027-01-02a";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -207,6 +207,7 @@ function warnings(r) {
 }
 let last = null;
 function renderResult() {
+  renderDps();
   if (busy || !ready()) { last = null; $("result").innerHTML = ""; return; }
   const r = last = compare(all("paper"), all("sheet"), decisions());
   const w = warnings(r);
@@ -244,6 +245,32 @@ $("result").onclick = (ev) => {
     copyText(ev.target, "●Noshow\n" + (last.canceled.map((x) => x.name).join("\n") || "なし"));
   }
 };
+
+// ---------- DP一覧：紙とシートで読み取った人を、1人1行で時間の早い順に
+function renderDps() {
+  const r = compare(all("paper"), all("sheet"), decisions());
+  const cmp = ready(); // 片方しか読めていないうちは、追加・キャンセルの印を付けない
+  const pair = (tag) => ({ p, s }) => ({ name: s.name, time: p.time || s.time, meta: paperMeta(p), tag });
+  const mins = (t) => { const [h, m] = (t || "99:0").split(":"); return h * 60 + +m; };
+  const list = [
+    ...r.both.map(pair("")), ...r.check.map(pair("chk")),
+    ...r.canceled.map((p) => ({ name: p.name, time: p.time, meta: paperMeta(p), tag: cmp ? "can" : "" })),
+    ...r.added.map((s) => ({ name: s.name, time: s.time, meta: "", tag: cmp ? "add" : "" })),
+  ].map((x, i) => ({ ...x, i })).sort((a, b) => mins(a.time) - mins(b.time) || a.i - b.i);
+  const TAG = { add: "追加", can: "キャンセル", chk: "要確認" };
+  $("dp-n").textContent = list.length ? list.length + "人" : "";
+  $("dp-empty").hidden = list.length > 0;
+  $("dp-list").innerHTML = list.map((x) => `<li><div class="who"><div class="name" data-copy>${esc(x.name)}</div>${x.tag ? `<span class="tag ${x.tag}">${TAG[x.tag]}</span>` : ""}<div class="time">${esc(x.time)}</div></div>${x.meta ? `<div class="meta">${esc(x.meta)}</div>` : ""}</li>`).join("");
+}
+function showTab(t) {
+  for (const k of ["check", "list"]) {
+    $("pane-" + k).hidden = k !== t;
+    $("tab-" + k).setAttribute("aria-selected", k === t);
+  }
+  scrollTo(0, 0);
+}
+$("tab-check").onclick = () => showTab("check");
+$("tab-list").onclick = () => showTab("list");
 
 function renderLists() {
   $("lists").hidden = !ready() || busy;
@@ -287,7 +314,7 @@ $("reset").onclick = () => {
   if (!confirm("写真と結果を消して、最初からにしますか？")) return;
   state = empty();
   try { sessionStorage.removeItem(SAVE_KEY); } catch {}
-  setStatus(""); render(); scrollTo(0, 0);
+  setStatus(""); render(); showTab("check");
 };
 
 // ---------- 設定
