@@ -1,7 +1,7 @@
-import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02c";
-import { level, LEVEL, readTable, textTable, readFile } from "./sheet.js?v=2027-01-02c";
+import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02d";
+import { level, LEVEL, readTable, textTable, readFile } from "./sheet.js?v=2027-01-02d";
 
-const APP_VERSION = "2027-01-02c";
+const APP_VERSION = "2027-01-02d";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const DB_KEY = "nursery.drivers";
 const DRAFT_KEY = "nursery.draft"; // sessionStorage：登録前の確認の途中
@@ -69,6 +69,7 @@ const LV_CLS = { day1: "yes", lv1: "yes", lv2: "yes", done: "no", blank: "unk" }
 const LV_ANS = { day1: "Day1", lv1: "nursery Lv1", lv2: "nursery Lv2", done: "nursery ではない", blank: "回数が空欄です" };
 const isToday = () => sheet?.date === today();
 const turn = (r) => (r.n === null ? "" : `${isToday() ? "今日" : sheet.date ? jp(sheet.date) : "シートの日"}で${r.n + 1}回目`);
+const past = (r) => (r.n === null ? "" : `今まで${num(r.n)}回受託`);
 const stale = () => (!sheet || isToday() ? "" : `<p class="old">${sheet.date ? `${jp(sheet.date)} のシートです。今日のシートではありません。` : "シートに日付がありません。今日のものか確かめてください。"}</p>`);
 function renderSheet() {
   if (!sheet) { $("sheetView").innerHTML = `<p class="hint">まだシートが入っていません。</p>`; return; }
@@ -79,7 +80,7 @@ function renderSheet() {
   const names = new Map(drivers.filter((d) => d.id).map((d) => [d.id, d.name]));
   $("sheetView").innerHTML = `${stale()}<h2>${sheet.date ? jp(sheet.date) + " のシート" : "入っているシート"}　${num(sheet.rows.length)}人</h2>
     <div class="chips">${[["all", "すべて", sheet.rows.length], ...Object.keys(LEVEL).filter((k) => n[k]).map((k) => [k, LEVEL[k], n[k]])].map(([k, t, c]) => `<button data-lv="${k}" aria-pressed="${sheetFilter === k}">${t} ${num(c)}</button>`).join("")}</div>
-    <ul class="list">${list.slice(0, 300).map((r) => { const lv = level(r.n), name = names.get(r.id); return `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(name || r.id)}</span><span class="meta">${esc([name && r.id, r.st, r.rg, turn(r)].filter(Boolean).join("　"))}</span></span><span class="tag ${LV_CLS[lv]}">${LV_CLS[lv] === "yes" ? LEAF : ""}${LEVEL[lv]}</span></div></li>`; }).join("")}</ul>
+    <ul class="list">${list.slice(0, 300).map((r) => { const lv = level(r.n), name = names.get(r.id); return `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(name || r.id)}</span><span class="meta">${esc([name && r.id, r.st, r.rg, turn(r), past(r)].filter(Boolean).join("　"))}</span></span><span class="tag ${LV_CLS[lv]}">${LV_CLS[lv] === "yes" ? LEAF : ""}${LEVEL[lv]}</span></div></li>`; }).join("")}</ul>
     ${list.length > 300 ? `<p class="hint">ほかに${num(list.length - 300)}人います。「さがす」でさがせます。</p>` : ""}`;
 }
 $("sheetView").onclick = (e) => { const b = e.target.closest("[data-lv]"); if (b) { sheetFilter = b.dataset.lv; renderSheet(); } };
@@ -133,7 +134,7 @@ function renderFind() {
     const top = inSheet.slice(0, 50).map((r) => {
       const lv = level(r.n), d = drivers.find((x) => x.id === r.id);
       return `<button class="hit ${LV_CLS[lv]}" ${d ? `data-k="${esc(d.k)}"` : `data-new="${r.id}"`}>${LV_CLS[lv] === "yes" ? LEAF : ""}<div>
-      <span class="ans">${LV_ANS[lv]}</span>${turn(r) ? `<span class="turn">${turn(r)}</span>` : ""}
+      <span class="ans">${LV_ANS[lv]}</span>${turn(r) ? `<span class="turn">${turn(r)}</span><span class="past">${past(r)}</span>` : ""}
       <span class="name">${esc(d?.name || r.id)}</span>
       <span class="meta">${esc([d && r.id, r.st, r.rg, d?.memo].filter(Boolean).join("　"))}</span></div></button>`;
     }).join("") + (inSheet.length > 50 ? `<p class="hint">ほかに${num(inSheet.length - 50)}人います。もう少し長く入れてください。</p>` : "");
