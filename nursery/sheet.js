@@ -1,9 +1,9 @@
 // 毎日のExcelシート（1人1行。dp_id と 365days_blocks_attended の列がある）を読む
-import { cleanId, cleanName } from "./store.js?v=2027-01-02o";
+import { cleanId, cleanName } from "./store.js?v=2027-01-02p";
 
 // シートの回数は前日まで。今日はその次の回になる：0→Day1、1〜3→Lv1（4回目まで）、4〜18→Lv2（5〜19回目）
 export const level = (n) => (n === null ? "blank" : n === 0 ? "day1" : n <= 3 ? "lv1" : n <= 18 ? "lv2" : "done");
-export const LEVEL = { day1: "Day1", lv1: "Lv1", lv2: "Lv2", done: "ではない", blank: "回数なし" };
+export const LEVEL = { day1: "Day1", lv1: "Lv1", lv2: "Lv2", done: "通常DP", blank: "回数なし" };
 
 const pad = (n) => String(n).padStart(2, "0");
 function toDate(v) {
