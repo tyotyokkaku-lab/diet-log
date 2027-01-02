@@ -83,3 +83,10 @@ details .row{margin:6px 0}
 .hit .meta{margin-top:4px}
 .hit .cp{margin-top:18px}
 .hit .ans+.name{margin-top:0}
+#shotRows{list-style:none;margin:0;padding:0}
+#shotRows li{display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--line);padding:10px 0}
+#shotRows li>div{display:flex;flex-direction:column;gap:6px}
+#shotRows .pick{padding-top:10px}
+#shotRows .pick input{width:24px;height:24px;margin:0;accent-color:var(--leaf-g)}
+#shotRows .note{font-size:13px;font-weight:600;color:var(--warn)}
+#shotRows .note:empty{display:none}

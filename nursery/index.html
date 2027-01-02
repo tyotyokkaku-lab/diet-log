@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Nurseryチェック">
-  <link rel="stylesheet" href="style.css?v=2027-01-02l">
+  <link rel="stylesheet" href="style.css?v=2027-01-02m">
 </head>
 <body>
 <header>
@@ -58,6 +58,15 @@
   <h2>名前と DP ID　<span id="name-n"></span></h2>
   <p id="nameMsg" class="status err" role="status"></p>
   <input id="nq" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前か DP ID でしぼる" aria-label="名前か DP ID でしぼる">
+  <button class="btn primary" id="photo">スクショで登録する</button>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <p id="shotMsg" class="status" role="status"></p>
+  <section class="card" id="shot" hidden>
+    <h2>登録する前の確認</h2>
+    <p class="hint">チェックの付いた人だけ登録します。まちがいはここで直せます。</p>
+    <ul id="shotRows"></ul>
+    <div class="foot"><button class="btn" id="shotCancel">やめる</button><button class="btn primary" id="shotGo">登録する</button></div>
+  </section>
   <div id="nameList"></div>
 </div>
 
@@ -69,6 +78,14 @@
     <div class="row"><button class="btn" id="export">書き出す</button><button class="btn" id="import">ファイルから戻す</button></div>
     <input type="file" id="importFile" hidden>
     <p id="backupMsg" class="status" role="status"></p>
+  </section>
+  <section class="card">
+    <h2>スクショの読み取り</h2>
+    <p class="hint">Claude の APIキーを使います。キーはこのスマホの中にだけ保存します。名簿チェックや食事ログに入れたキーがあれば、それを使います。スクショは読み取りのために Anthropic（Claude）に送られ、このアプリには残りません。</p>
+    <p>いまの状態：<b id="keyStatus"></b></p>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="APIキー">
+    <div class="row"><button class="btn" id="saveKey">保存する</button><button class="btn" id="delKey" hidden>キーを消す</button></div>
+    <p id="keyMsg" class="status" role="status"></p>
   </section>
   <p class="hint">バージョン：<span id="appVersion"></span></p>
   <button class="btn" id="forceUpdate">最新バージョンに更新</button>
@@ -85,6 +102,6 @@
     <button type="button" class="link" id="n-del">この人を消す</button>
   </form>
 </dialog>
-<script type="module" src="app.js?v=2027-01-02l"></script>
+<script type="module" src="app.js?v=2027-01-02m"></script>
 </body>
 </html>
