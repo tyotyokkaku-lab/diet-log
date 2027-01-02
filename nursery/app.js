@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02n";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02n";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02o";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02o";
 
-const APP_VERSION = "2027-01-02n";
+const APP_VERSION = "2027-01-02o";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -46,9 +46,9 @@ async function changeNames(fn) {
 async function keepNames(list) {
   const n = { added: 0, known: 0, list: [] }; // list：今回足した人
   await changeNames((m) => {
-    for (const { id, name } of list) {
+    for (const { id, name, note } of list) {
       if (m[id]) { n.known++; continue; }
-      m[id] = { name, d: today() }; n.added++; n.list.push({ id, name });
+      m[id] = { name, d: today() }; n.added++; n.list.push({ id, name, note });
     }
   });
   return n;
@@ -121,20 +121,22 @@ const num = (n) => n.toLocaleString("ja-JP");
 function sheetMsg(t, err) { $("sheetMsg").textContent = t; $("sheetMsg").classList.toggle("err", !!err); }
 // 読めなかったときは、前のシートをそのまま残す
 // 今回のファイルで新しく登録した人（見るだけ。アプリを閉じると消える）
-let fresh = [], freshOpen = true;
-function renderFresh() {
-  $("fresh").hidden = !fresh.length;
-  $("fresh-n").textContent = `${num(fresh.length)}人`;
-  $("freshHide").textContent = freshOpen ? "隠す" : "出す"; $("freshHide").setAttribute("aria-expanded", freshOpen);
-  $("freshList").hidden = !freshOpen;
-  $("freshList").innerHTML = fresh.slice(0, 300).map((r) => `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(r.name)}</span><span class="meta" data-copy>${esc(r.id)}</span></span></div></li>`).join("") +
-    (fresh.length > 300 ? `<li class="hint">ほかに${num(fresh.length - 300)}人います。「名前」で見られます。</li>` : "");
+// 「データ」と「名前」の両方で使う。box の中身を作って、出す人を入れ替える関数を返す
+function freshList(box) {
+  let list = [], open = true;
+  const draw = () => {
+    box.hidden = !list.length;
+    box.innerHTML = `<div class="fresh-h"><h2>新しく登録した人　${num(list.length)}人</h2><button class="btn" aria-expanded="${open}">${open ? "隠す" : "出す"}</button></div>` + (open ? `<ul class="list">${list.slice(0, 300).map((r) =>
+      `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(r.name)}</span><span class="meta" data-copy>${esc(r.id)}</span>${r.note ? `<span class="note">${esc(r.note)}</span>` : ""}</span></div></li>`).join("")}${list.length > 300 ? `<li class="hint">ほかに${num(list.length - 300)}人います。「名前」で見られます。</li>` : ""}</ul>` : "");
+  };
+  box.onclick = (e) => { if (e.target.closest("button")) { open = !open; draw(); } };
+  return (l) => { list = l; open = true; draw(); };
 }
-$("freshHide").onclick = () => { freshOpen = !freshOpen; renderFresh(); };
+const showFresh = freshList($("fresh")), showShotNew = freshList($("shotNew"));
 async function setSheet({ sheet: s, names: list, from = [] }) {
   let tail = "";
-  fresh = []; renderFresh();
-  if (list.length) try { const n = await keepNames(list); fresh = n.list; freshOpen = true; renderFresh(); tail = kept(n) + (from.length ? `（${from.join("、")}）` : ""); } catch { tail = "名前は保存できませんでした。"; }
+  showFresh([]);
+  if (list.length) try { const n = await keepNames(list); showFresh(n.list); tail = kept(n) + (from.length ? `（${from.join("、")}）` : ""); } catch { tail = "名前は保存できませんでした。"; }
   if (!s && tail) return sheetMsg(`${tail}受託回数のシートはこのファイルにないので、${sheet ? `前のシート${sheet.date ? `（${jp(sheet.date)}）` : ""}のままです。` : "まだ入っていません。"}`, tail.includes("できません"));
   if (!s) return sheetMsg("シートを読み取れませんでした。dp_id と 365days_blocks_attended の列があるシートか確かめてください。", true);
   let saved = true;
@@ -223,9 +225,10 @@ async function readPhoto(Anthropic, client, data) {
 
 // 読み取ったIDを、入っているシートのIDと照らし合わせる（1文字でも違うと別の人になるため）
 function checkId(id) {
-  if (!sheet || !id || sheet.rows.some((r) => r.id === id)) return { id, note: "", ok: true };
+  if (!sheet || !id ) return { id, note: "", ok: true, hit: false };
+  if (sheet.rows.some((r) => r.id === id)) return { id, note: "", ok: true, hit: true };
   const q = looseId(id), same = sheet.rows.filter((r) => r.q === q);
-  if (same.length === 1) return { id: same[0].id, note: "O と 0、I と 1 などの読み違いを、シートのIDに合わせて直しました", ok: true };
+  if (same.length === 1) return { id: same[0].id, note: "O と 0、I と 1 などの読み違いを、シートのIDに合わせて直しました", ok: true, hit: true };
   const near = sheet.rows.filter((r) => { // 1文字だけ違うID
     if (r.q.length !== q.length) return false;
     let d = 0;
@@ -237,7 +240,7 @@ function checkId(id) {
 }
 // 登録する前の確認。[{ id, name, note, on }]
 const DRAFT_KEY = "nursery.shot";
-let shot = null;
+let shot = null, shotNew = []; // shotNew：今回のスクショで登録した人
 try { const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null"); if (Array.isArray(d)) shot = d; } catch {}
 function saveShot() { try { shot ? sessionStorage.setItem(DRAFT_KEY, JSON.stringify(shot)) : sessionStorage.removeItem(DRAFT_KEY); } catch {} }
 const shotOk = (r) => /^[A-Z0-9]{8,20}$/.test(r.id) && !!r.name && !names[r.id];
@@ -275,7 +278,7 @@ $("shotCancel").onclick = () => { if (confirm("登録せずにやめますか？
 $("shotGo").onclick = async () => {
   try {
     const n = await keepNames(shot.filter((r) => r.on && shotOk(r)));
-    shot = null; renderShot(); shotMsg(`新しく${num(n.added)}人 登録しました。`);
+    shot = null; renderShot(); shotNew = [...shotNew, ...n.list.map(({ id, name }) => ({ id, name }))]; showShotNew(shotNew); shotMsg(`新しく${num(n.added)}人 登録しました。`);
   } catch { shotMsg("保存できませんでした。もう一度試してください。", true); }
 };
 $("photo").onclick = () => {
@@ -301,7 +304,7 @@ $("file").onchange = async (ev) => {
     }));
   } catch { errs.add("読み取りの準備に失敗しました。電波の状態を確認してください。"); }
   $("photo").disabled = false;
-  const all = got.flat().filter(Boolean), seen = new Set(), rows = [];
+  const all = got.flat().filter(Boolean), seen = new Set(), rows = [], sure = []; // sure：IDがシートと一致した人。聞かずにそのまま入れる
   let known = 0, noId = 0;
   for (const r of all) {
     if (!r.id) { noId++; continue; }
@@ -309,16 +312,23 @@ $("file").onchange = async (ev) => {
     if (seen.has(c.id)) continue; // 重なって写っている人
     seen.add(c.id);
     if (names[c.id] && (c.ok || names[c.id].name === r.name)) { known++; continue; }
+    if (c.hit) { sure.push({ id: c.id, name: r.name, note: r.unsure ? "名前の字に自信がありません。違っていたら、下の一覧で押して直してください" : "" }); continue; }
     const unsure = r.unsure ? "字に自信がありません。確かめてからチェックしてください" : "";
     rows.push({ id: c.id, name: r.name, note: [c.note, unsure].filter(Boolean).join("。"), on: c.ok && !r.unsure });
   }
+  let n = { added: 0, list: [] }, lost = false;
+  if (sure.length) try { n = await keepNames(sure); } catch { lost = true; rows.unshift(...sure.map((r) => ({ ...r, on: true }))); }
+  showShotNew(shotNew = n.list);
   const failed = files.filter((_, i) => !got[i]).length, t = [];
   if (failed) t.push(`${failed}枚は読み取れませんでした。${[...errs].join(" ")}`);
-  if (all.length) t.push(rows.length ? `まだいない人が${rows.length}人いました。` : "新しい人はいませんでした。");
+  if (n.added) t.push(`新しく${num(n.added)}人 登録しました。`);
+  if (lost) t.push("保存できなかった人がいます。下からもう一度登録してください。");
+  if (rows.length) t.push(`${rows.length}人は${sheet ? "IDがシートと一致しないので" : "シートが入っていなくてIDを照らし合わせられないので"}、下で確かめてください。`);
+  if (all.length) { if (!n.added && !rows.length) t.push("新しい人はいませんでした。"); }
   else if (!failed) t.push("名前が見つかりませんでした。DP ID と名前がはっきり写ったスクショで試してください。");
   if (known) t.push(`登録ずみの${known}人はスルーしました。`);
   if (noId) t.push(`DP ID が写っていない${noId}人は登録できません。`);
-  shotMsg(t.join(""), !!failed || !all.length);
+  shotMsg(t.join(""), !!failed || lost || !all.length);
   if (rows.length) { shot = rows; renderShot(); }
 };
 
