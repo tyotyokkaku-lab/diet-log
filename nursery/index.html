@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
+  <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+  <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <title>Nurseryチェック</title>
+  <meta name="theme-color" content="#0b5b3c">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Nurseryチェック">
+  <link rel="stylesheet" href="style.css?v=2027-01-02a">
+</head>
+<body>
+<header>
+  <div class="wrap"><h1>Nurseryチェック</h1><span class="n" id="total"></span></div>
+  <div class="wrap tabs" role="tablist">
+    <button role="tab" id="tab-find" aria-controls="pane-find" aria-selected="true">さがす</button>
+    <button role="tab" id="tab-add" aria-controls="pane-add" aria-selected="false">登録する</button>
+    <button role="tab" id="tab-set" aria-controls="pane-set" aria-selected="false">設定</button>
+  </div>
+</header>
+<main class="wrap">
+<div class="pane" id="pane-find" role="tabpanel" aria-labelledby="tab-find">
+  <div class="search">
+    <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前か DP ID" aria-label="名前か DP ID でさがす">
+    <button id="clear" aria-label="入力を消す" hidden>×</button>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="hits" aria-live="polite"></div>
+</div>
+
+<div class="pane" id="pane-add" role="tabpanel" aria-labelledby="tab-add" hidden>
+  <div class="pane" id="inputs">
+    <section class="card">
+      <h2>1人ずつ</h2>
+      <button class="btn" id="one">名前を入れて登録</button>
+    </section>
+    <section class="card">
+      <h2>写真からまとめて</h2>
+      <p class="hint">スプレッドシートや名簿の写真から、名前・DP ID・サービスタイプを読み取ります。サービスタイプに Nursery とあれば nursery にします。</p>
+      <button class="btn" id="photo">写真を選ぶ・撮る</button>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </section>
+    <section class="card">
+      <h2>文字を貼り付けてまとめて</h2>
+      <p class="hint">1行に1人。名前だけでも、DP ID や「nursery」が一緒でもかまいません。</p>
+      <textarea id="paste" rows="5" autocomplete="off" aria-label="貼り付ける文字" placeholder="山田 太郎　A1B2C3D4E5　nursery"></textarea>
+      <button class="btn" id="parse">確認にすすむ</button>
+    </section>
+  </div>
+  <p id="status" class="status" role="status" hidden></p>
+  <section id="review" hidden>
+    <h2>登録する前の確認</h2>
+    <p class="hint">チェックの付いた人だけ登録します。まちがいはここで直せます。</p>
+    <div class="bulk"><span>全員を</span><button class="btn" data-all="yes">nursery</button><button class="btn" data-all="no">ではない</button><button class="btn" data-all="">未確認</button></div>
+    <ul id="rows"></ul>
+    <div class="foot"><button class="btn" id="cancel">やめる</button><button class="btn primary" id="commit">登録する</button></div>
+  </section>
+</div>
+
+<div class="pane" id="pane-set" role="tabpanel" aria-labelledby="tab-set" hidden>
+  <section class="card">
+    <h2>バックアップ</h2>
+    <p class="hint">データはこのスマホの中にだけあります。機種変更や故障で消えないように、ときどき書き出してください。戻すときは、いまのデータに足されます。</p>
+    <p>前回の書き出し：<b id="backupAt"></b></p>
+    <div class="row"><button class="btn" id="export">書き出す</button><button class="btn" id="import">ファイルから戻す</button></div>
+    <input type="file" id="importFile" hidden>
+    <p id="backupMsg" class="status" role="status"></p>
+  </section>
+  <section class="card">
+    <h2>写真の読み取り</h2>
+    <p class="hint">Claude の APIキーを使います。キーはこのスマホの中にだけ保存します。名簿チェックや食事ログに入れたキーがあれば、それを使います。写真は読み取りのために Anthropic（Claude）に送られ、このアプリには残りません。</p>
+    <p>いまの状態：<b id="keyStatus"></b></p>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="APIキー">
+    <div class="row"><button class="btn" id="saveKey">保存する</button><button class="btn" id="delKey" hidden>キーを消す</button></div>
+    <p id="keyMsg" class="status" role="status"></p>
+  </section>
+  <p class="hint">バージョン：<span id="appVersion"></span></p>
+  <button class="btn" id="forceUpdate">最新バージョンに更新</button>
+</div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-h">
+  <form id="form" novalidate>
+    <h2 id="dlg-h"></h2>
+    <label>名前<input id="f-name" autocomplete="off"></label>
+    <label>DP ID（なくてもよい）<input id="f-id" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+    <fieldset><legend>nursery かどうか</legend><div class="seg">
+      <label><input type="radio" name="st" value="yes"><span>nursery</span></label>
+      <label><input type="radio" name="st" value="no"><span>ではない</span></label>
+      <label><input type="radio" name="st" value=""><span>未確認</span></label>
+    </div></fieldset>
+    <label>メモ（ふりがなを入れると検索できます）<input id="f-memo" autocomplete="off"></label>
+    <div id="f-log"></div>
+    <p id="f-msg" class="status err" role="alert"></p>
+    <div class="foot"><button type="button" class="btn" id="f-cancel">やめる</button><button class="btn primary">保存する</button></div>
+    <button type="button" class="link" id="f-del">この人を消す</button>
+  </form>
+</dialog>
+<script type="module" src="app.js?v=2027-01-02a"></script>
+</body>
+</html>

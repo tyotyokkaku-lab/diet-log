@@ -1,0 +1,354 @@
+import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName } from "./store.js?v=2027-01-02a";
+
+const APP_VERSION = "2027-01-02a";
+const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
+const DB_KEY = "nursery.drivers";
+const DRAFT_KEY = "nursery.draft"; // sessionStorage：登録前の確認の途中
+const BACKUP_KEY = "nursery.backupAt";
+const KEY_KEY = "nursery.apiKey";
+const OTHER_KEYS = ["meibo.apiKey", "dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const LEAF = `<svg class="leaf" viewBox="0 0 100 115" aria-hidden="true"><path class="y" d="M50 27 4 0v79l46 36z"/><path class="g" d="M50 27 96 0v79l-46 36z"/></svg>`;
+const CLS = { yes: "yes", no: "no", "": "unk" };
+const pad = (n) => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const jp = (d) => d.split("-").map(Number).join("/");
+
+// ---------- 保存
+let drivers = [], broken = false;
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(DB_KEY);
+    const d = JSON.parse(raw || "[]");
+    if (!Array.isArray(d)) throw 0;
+    drivers = d; broken = false;
+  } catch { broken = true; } // 読めないデータは上書きしない
+}
+// 別の画面で変えた分を消さないように、毎回読み直してから変える
+function change(fn) {
+  load();
+  if (broken) throw new Error("保存されたデータを読み込めないため、上書きしないように止めました。");
+  const next = structuredClone(drivers), r = fn(next);
+  try { localStorage.setItem(DB_KEY, JSON.stringify(next)); }
+  catch { throw new Error("保存できませんでした。スマホの空き容量か、プライベートモードでないかを確認してください。"); }
+  drivers = next;
+  navigator.storage?.persist?.().catch(() => {});
+  renderFind();
+  return r;
+}
+addEventListener("storage", (e) => { if (e.key === DB_KEY) { load(); renderFind(); if (rows) renderRows(); } });
+
+// ---------- さがす
+let filter = "all";
+const since = (d) => { const l = d.log[d.log.length - 1]; return l ? `${jp(l.d)} に記録` : ""; };
+function renderFind() {
+  const q = $("q").value.trim(), count = (s) => drivers.filter((d) => d.st === s).length;
+  $("total").textContent = `${drivers.length}人`;
+  $("clear").hidden = !$("q").value;
+  $("chips").hidden = !!q || !drivers.length;
+  $("chips").innerHTML = [["all", "すべて", drivers.length], ["yes", "nursery", count("yes")], ["no", "ではない", count("no")], ["", "未確認", count("")]]
+    .map(([k, t, n]) => `<button data-f="${k}" aria-pressed="${filter === k}">${t} ${n}</button>`).join("");
+  if (broken) { $("hits").innerHTML = `<div class="none"><b>データを読み込めません</b><p>保存されたデータが壊れているようです。中身はそのまま残してあります。</p></div>`; return; }
+  const byName = (a, b) => a.name.localeCompare(b.name, "ja");
+  if (q) {
+    const hits = search(drivers, q).sort(byName);
+    $("hits").innerHTML = hits.slice(0, 50).map((d) => `<button class="hit ${CLS[d.st]}" data-k="${esc(d.k)}">${d.st === "yes" ? LEAF : ""}<div>
+      <span class="ans">${{ yes: "nursery です", no: "nursery ではない", "": "まだ未確認" }[d.st]}</span>
+      <span class="name">${esc(d.name)}</span>
+      <span class="meta">${[d.id, since(d), d.memo].filter(Boolean).map(esc).join("　")}</span></div></button>`).join("") +
+      (hits.length > 50 ? `<p class="hint">ほかに${hits.length - 50}人います。もう少し長く入れてください。</p>` : "") +
+      (hits.length ? "" : `<div class="none"><b>登録がありません</b><p>nursery かどうかは、まだ分かりません。</p><button class="btn primary" id="addq">「${esc(q)}」を登録する</button></div>`);
+    return;
+  }
+  const list = drivers.filter((d) => filter === "all" || d.st === filter).sort(byName);
+  $("hits").innerHTML = list.length
+    ? `<ul class="list">${list.map((d) => `<li><button data-k="${esc(d.k)}"><span class="who"><span class="name">${esc(d.name)}</span><span class="meta">${esc([d.id, d.memo].filter(Boolean).join("　"))}</span></span><span class="tag ${CLS[d.st]}">${d.st === "yes" ? LEAF : ""}${{ yes: "nursery", no: "ではない", "": "未確認" }[d.st]}</span></button></li>`).join("")}</ul>`
+    : drivers.length ? `<p class="hint">あてはまる人はいません。</p>`
+    : `<div class="none"><b>まだだれも登録されていません</b><p>写真・貼り付け・手入力で登録すると、ここでさがせます。</p><button class="btn primary" id="first">登録する</button></div>`;
+}
+$("q").oninput = renderFind;
+$("q").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) $("q").blur(); };
+$("clear").onclick = () => { $("q").value = ""; renderFind(); $("q").focus(); };
+$("chips").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { filter = b.dataset.f; renderFind(); } };
+$("hits").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id === "first") return showTab("add");
+  if (b.id === "addq") {
+    const [r] = parse($("q").value); // ID らしければ ID の欄に入れる
+    return openForm(null, r || { name: $("q").value });
+  }
+  openForm(drivers.find((d) => d.k === b.dataset.k));
+};
+
+// ---------- 1人の登録・変更
+let editing = null;
+function openForm(d, v = d || {}) {
+  editing = d?.k || null;
+  $("dlg-h").textContent = d ? "登録の変更" : "ドライバーを登録";
+  $("f-name").value = v.name || ""; $("f-id").value = v.id || ""; $("f-memo").value = v.memo || "";
+  $("form").elements.st.value = d ? d.st : v.st || "yes";
+  $("f-log").innerHTML = d?.log.length ? "履歴<br>" + d.log.map((l) => `${jp(l.d)}　${LABEL[l.st]}`).join("<br>") : "";
+  $("f-msg").textContent = ""; $("f-del").hidden = !d;
+  $("dlg").showModal();
+  if (d) $("dlg").focus();
+}
+$("f-cancel").onclick = () => $("dlg").close();
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const v = { name: cleanName($("f-name").value), id: cleanId($("f-id").value), st: $("form").elements.st.value, memo: $("f-memo").value };
+  const fail = (t) => { $("f-msg").textContent = t; };
+  if (!v.name) return fail("名前を入れてください。");
+  try {
+    change((list) => {
+      const others = list.filter((d) => d.k !== editing);
+      const dup = v.id && others.find((d) => d.id === v.id);
+      if (dup) throw new Error(`この DP ID は「${dup.name}」で登録済みです。`);
+      if (others.some((d) => sameName(d.name, v.name) && (!v.id || !d.id))) throw new Error("同じ名前の人が登録済みです。別の人なら、両方に DP ID を入れて区別してください。");
+      const d = list.find((x) => x.k === editing);
+      if (editing && !d) throw new Error("この人はもう消されています。");
+      d ? setDriver(d, v, today()) : add(list, v, today());
+    });
+    $("dlg").close();
+  } catch (err) { fail(err.message); }
+};
+$("f-del").onclick = () => {
+  if (!confirm(`「${$("f-name").value}」を消しますか？ 履歴も消えます。`)) return;
+  try { change((list) => { const i = list.findIndex((d) => d.k === editing); if (i >= 0) list.splice(i, 1); }); $("dlg").close(); }
+  catch (e) { $("f-msg").textContent = e.message; }
+};
+$("one").onclick = () => openForm(null);
+
+// ---------- まとめて登録：確認
+let rows = null; // [{ name, id, st, unsure, on }]。on は自分でチェックを変えたときだけ入る
+try { const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null"); if (Array.isArray(d)) rows = d; } catch {}
+const picked = (r, m = match(drivers, r)) => !m.block && (r.on ?? !m.warn);
+function note(r, m) {
+  if (m.warn) return m.warn;
+  if (!m.target) return "新しく登録";
+  const d = m.target, ch = [];
+  if (r.st && r.st !== d.st) ch.push(`${LABEL[d.st]} → ${LABEL[r.st]}`);
+  if (!d.id && cleanId(r.id)) ch.push("DP ID を追加");
+  return ch.length ? "登録済み：" + ch.join("、") : `登録済み（${LABEL[d.st]}）：変更なし`;
+}
+function setRows(r) {
+  rows = r;
+  renderRows();
+  if (r) $("review").scrollIntoView({ block: "start" });
+  else scrollTo(0, 0);
+}
+function renderRows() {
+  try { rows ? sessionStorage.setItem(DRAFT_KEY, JSON.stringify(rows)) : sessionStorage.removeItem(DRAFT_KEY); } catch {}
+  $("review").hidden = !rows; $("inputs").hidden = !!rows;
+  $("rows").innerHTML = (rows || []).map((r, i) => `<li data-i="${i}">
+    <label class="pick"><input type="checkbox" data-p="on" aria-label="${esc(r.name)} を登録する"></label>
+    <div class="f"><input class="nm${r.unsure ? " uns" : ""}" data-p="name" value="${esc(r.name)}" aria-label="名前" autocomplete="off">
+      <input data-p="id" value="${esc(r.id)}" placeholder="DP ID" aria-label="DP ID" autocomplete="off" autocapitalize="characters">
+      <select data-p="st" aria-label="nursery かどうか">${["yes", "no", ""].map((s) => `<option value="${s}"${s === r.st ? " selected" : ""}>${{ yes: "nursery", no: "ではない", "": "未確認" }[s]}</option>`).join("")}</select>
+      <p class="note"></p></div></li>`).join("");
+  refreshRows();
+}
+// 入力中の欄は作り直さず、チェックと説明だけ直す
+function refreshRows() {
+  if (!rows) return;
+  let n = 0;
+  for (const li of $("rows").children) {
+    const r = rows[+li.dataset.i], m = match(drivers, r), c = li.querySelector("[type=checkbox]"), p = li.querySelector(".note");
+    c.checked = picked(r, m); c.disabled = !!m.block; n += c.checked;
+    p.textContent = note(r, m) + (r.unsure ? "　※名前の字に自信がありません" : ""); p.classList.toggle("w", !!m.warn || !!r.unsure);
+  }
+  $("commit").textContent = `${n}人を登録する`; $("commit").disabled = !n;
+}
+$("rows").onchange = (e) => {
+  const p = e.target.dataset.p, r = rows[+e.target.closest("li").dataset.i];
+  r[p] = p === "on" ? e.target.checked : e.target.value;
+  if (p === "name") { r.unsure = false; e.target.classList.remove("uns"); }
+  if (p !== "on") delete r.on; // 内容を直したら、チェックは判定しなおす
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(rows)); } catch {}
+  refreshRows();
+};
+$("review").onclick = (e) => {
+  const b = e.target.closest("[data-all]");
+  if (!b) return;
+  for (const r of rows) { r.st = b.dataset.all; delete r.on; }
+  renderRows();
+};
+$("cancel").onclick = () => { if (confirm("登録せずにやめますか？")) { setStatus(""); setRows(null); } };
+$("commit").onclick = () => {
+  try {
+    const list = rows.filter((r) => picked(r));
+    const n = change((db) => apply(db, list, today()));
+    $("paste").value = "";
+    setRows(null);
+    setStatus(`登録しました（新しい人 ${n.added}人・変更 ${n.updated}人${n.skipped ? `・登録できなかった人 ${n.skipped}人` : ""}）`);
+  } catch (e) { setStatus(e.message, true); }
+};
+$("parse").onclick = () => {
+  const r = uniq(parse($("paste").value));
+  if (!r.length) return setStatus("名前が見つかりませんでした。1行に1人ずつ入れてください。", true);
+  setStatus(""); setRows(r);
+};
+function setStatus(t, err) { $("status").textContent = t; $("status").hidden = !t; $("status").classList.toggle("err", !!err); }
+
+// ---------- 写真の読み取り
+const readKey = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+const otherKey = () => OTHER_KEYS.map(readKey).find(Boolean) || "";
+const getKey = () => readKey(KEY_KEY) || otherKey();
+function toJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      // 小さい漢字まで読めるように、AIが見られる一番大きいサイズ（長辺2576px）にする
+      const sc = Math.min(1, 2576 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+      cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+      const c = cv.getContext("2d");
+      c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+      const out = cv.toDataURL("image/jpeg", 0.88);
+      out.startsWith("data:image/jpeg") ? resolve(out.split(",")[1]) : reject(new Error("画像の変換に失敗しました。"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした。別の写真で試してください。")); };
+    img.src = url;
+  });
+}
+const str = (description) => ({ type: "string", description });
+const obj = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+const SCHEMA = obj({ rows: { type: "array", items: obj({
+  name: str("DP名・Transporter Name などの名前。空欄や「0」の行は空文字"),
+  id: str("DP ID・Transporter ID。なければ空文字"),
+  service: str("サービスタイプの列の文字（例 Nursery Route Level 1）。列がない・読めないときは空文字"),
+  unsure: { type: "boolean", description: "名前かIDの文字に自信がないとき true" },
+}) } });
+const PROMPT = `配達ドライバーの一覧が写った写真です。表の各行を、上から順に1行も飛ばさずに書き写してください。手書きの書き込みは無視してください。
+- 名前と DP ID は写っている字のとおりに書き写してください。姓と名の順番や間の空白もそのままにします。よくある名前に直したり、異体字を別の字に置き換えたりしないでください。
+- DP ID は英数字です。0 と O、1 と I などに注意し、少しでも迷ったら unsure を true にしてください。IDの一部が切れているときは空文字にしてください。
+- service はサービスタイプの列に書いてある文字だけです。途中で切れていても、読めるところまでをそのまま入れてください。ステータスや時間など別の列の文字を入れたり、推測で入れたりしないでください。
+- 見出しの行は入れないでください。写っていない行を想像で足さないでください。ドライバーの一覧でなければ rows を空にしてください。`;
+async function readPhoto(Anthropic, client, data) {
+  let res;
+  try {
+    res = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data } }, { type: "text", text: PROMPT }] }],
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new Error("APIキーが正しくないようです。「設定」で確認してください。");
+    if (e instanceof Anthropic.RateLimitError) throw new Error("混み合っています。少し待ってからもう一度試してください。");
+    if (e instanceof Anthropic.APIConnectionError) throw new Error("通信できませんでした。電波の状態を確認してください。");
+    if (e instanceof Anthropic.APIError && e.status === 400 && /credit|balance/i.test(e.message)) throw new Error("APIのクレジット残高が足りないようです。");
+    if (e instanceof Anthropic.APIError) throw new Error(`AIの呼び出しに失敗しました（${e.status ?? ""}）：${e.message}`);
+    throw e;
+  }
+  if (res.stop_reason === "max_tokens") throw new Error("行が多すぎて途中で切れました。写真を分けて試してください。");
+  if (res.stop_reason !== "end_turn") throw new Error("AIが読み取れませんでした。別の写真で試してください。");
+  let out;
+  try { out = JSON.parse([...res.content].reverse().find((b) => b.type === "text").text).rows; }
+  catch { throw new Error("AIの回答を受け取れませんでした。もう一度試してください。"); }
+  return out.filter((r) => !/^[0０]?$/.test(r.name.trim())).map((r) => ({
+    name: cleanName(r.name), id: cleanId(r.id), unsure: r.unsure,
+    st: /nurs|ナーサリ|初心者/i.test(r.service) ? "yes" : r.service.trim() ? "no" : "", // サービスタイプが写っていなければ未確認
+  }));
+}
+$("photo").onclick = () => {
+  if (getKey()) return $("file").click();
+  showTab("set");
+  $("keyMsg").textContent = "写真の読み取りには APIキーが必要です。ここに入れてください。";
+};
+$("file").onchange = async (ev) => {
+  const files = [...ev.target.files];
+  ev.target.value = "";
+  if (!files.length) return;
+  const btns = [...$("inputs").querySelectorAll("button")];
+  btns.forEach((b) => { b.disabled = true; });
+  const got = [], errs = new Set();
+  let done = 0;
+  const progress = () => setStatus(`読み取り中… ${done} / ${files.length} 枚（1分ほどかかることがあります）`);
+  progress();
+  try {
+    const { default: Anthropic } = await import("../vendor/anthropic-sdk-1.3.0.js");
+    const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
+    await Promise.all(files.map(async (f, i) => {
+      try { got[i] = await readPhoto(Anthropic, client, await toJpeg(f)); } catch (e) { errs.add(e.message || "読み取りに失敗しました。"); }
+      done++; progress();
+    }));
+  } catch { errs.add("読み取りの準備に失敗しました。電波の状態を確認してください。"); }
+  btns.forEach((b) => { b.disabled = false; });
+  const r = uniq(got.flat().filter(Boolean)), failed = files.filter((_, i) => !got[i]).length;
+  setStatus(failed ? `${failed}枚は読み取れませんでした。${[...errs].join(" ")}` : r.length ? "" : "名前が見つかりませんでした。一覧がはっきり写った写真で試してください。", true);
+  if (r.length) setRows(r);
+};
+
+// ---------- バックアップ
+function renderBackup() { const d = readKey(BACKUP_KEY); $("backupAt").textContent = d ? jp(d) : "まだしていません"; }
+$("export").onclick = async () => {
+  load();
+  if (broken || !drivers.length) { $("backupMsg").textContent = broken ? "データを読み込めないため書き出せません。" : "まだデータがありません。"; return; }
+  const file = new File([JSON.stringify({ app: "nursery", at: today(), drivers }, null, 1)], `nursery-${today()}.txt`, { type: "text/plain" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+    localStorage.setItem(BACKUP_KEY, today());
+    $("backupMsg").textContent = `${drivers.length}人分を書き出しました。`; renderBackup();
+  } catch (e) { $("backupMsg").textContent = e.name === "AbortError" ? "書き出しをやめました。" : "書き出せませんでした。"; }
+};
+$("import").onclick = () => $("importFile").click();
+$("importFile").onchange = async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  try {
+    let d;
+    try { d = JSON.parse(await f.text()); } catch {}
+    if (d?.app !== "nursery" || !Array.isArray(d.drivers) || !d.drivers.every(valid)) throw new Error("このアプリで書き出したファイルではないようです。");
+    const n = change((list) => merge(list, d.drivers));
+    refreshRows();
+    $("backupMsg").textContent = `戻しました（足した人 ${n.added}人・新しくした人 ${n.updated}人）。`;
+  } catch (e) { $("backupMsg").textContent = e.message; }
+  ev.target.value = "";
+};
+
+// ---------- 設定
+function renderKey() {
+  const own = readKey(KEY_KEY);
+  $("keyStatus").textContent = own ? `設定済み（最後の4文字：${own.slice(-4)}）` : otherKey() ? "ほかのアプリに入れたキーを使います" : "未設定";
+  $("delKey").hidden = !own;
+}
+$("saveKey").onclick = () => {
+  const v = $("apiKey").value.replace(/[\s\u200b-\u200d\ufeff]/g, "");
+  if (!/^sk-ant-[A-Za-z0-9_-]{80,}$/.test(v)) { $("keyMsg").textContent = "APIキーの形ではないようです。sk-ant- で始まる長いキーを全部コピーして貼り付けてください。"; return; }
+  try { localStorage.setItem(KEY_KEY, v); } catch { $("keyMsg").textContent = "保存できませんでした。"; return; }
+  $("apiKey").value = ""; $("keyMsg").textContent = "保存しました。"; renderKey();
+};
+$("delKey").onclick = () => { try { localStorage.removeItem(KEY_KEY); } catch {} $("keyMsg").textContent = "このアプリのキーを消しました。"; renderKey(); };
+$("appVersion").textContent = APP_VERSION;
+$("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Date.now());
+
+function showTab(t) {
+  for (const k of ["find", "add", "set"]) { $("pane-" + k).hidden = k !== t; $("tab-" + k).setAttribute("aria-selected", k === t); }
+  scrollTo(0, 0);
+}
+for (const k of ["find", "add", "set"]) $("tab-" + k).onclick = () => showTab(k);
+
+load(); renderFind(); renderRows(); renderKey(); renderBackup();
+
+// 公開中の最新版と違えば読み込み直す（Safariが古いページを覚えていることがあるため）
+(async () => {
+  try {
+    const r = await fetch("version.txt?t=" + Date.now(), { cache: "no-store" });
+    const v = (await r.text()).trim();
+    if (r.ok && v && v !== APP_VERSION && !sessionStorage.getItem("nursery.reloaded." + v)) {
+      sessionStorage.setItem("nursery.reloaded." + v, "1");
+      location.replace(location.pathname + "?v=" + Date.now());
+    }
+  } catch {}
+})();
