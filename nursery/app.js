@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02m";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02m";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02n";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02n";
 
-const APP_VERSION = "2027-01-02m";
+const APP_VERSION = "2027-01-02n";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -44,11 +44,11 @@ async function changeNames(fn) {
 }
 // まだいない人だけ足す。もういる人には触らない（手で直した名前もそのまま）
 async function keepNames(list) {
-  const n = { added: 0, known: 0 };
+  const n = { added: 0, known: 0, list: [] }; // list：今回足した人
   await changeNames((m) => {
     for (const { id, name } of list) {
       if (m[id]) { n.known++; continue; }
-      m[id] = { name, d: today() }; n.added++;
+      m[id] = { name, d: today() }; n.added++; n.list.push({ id, name });
     }
   });
   return n;
@@ -120,10 +120,23 @@ $("sheetView").onclick = (e) => { const b = e.target.closest("[data-lv]"); if (b
 const num = (n) => n.toLocaleString("ja-JP");
 function sheetMsg(t, err) { $("sheetMsg").textContent = t; $("sheetMsg").classList.toggle("err", !!err); }
 // 読めなかったときは、前のシートをそのまま残す
+// 今回のファイルで新しく登録した人（見るだけ。アプリを閉じると消える）
+let fresh = [], freshOpen = true;
+function renderFresh() {
+  $("fresh").hidden = !fresh.length;
+  $("fresh-n").textContent = `${num(fresh.length)}人`;
+  $("freshHide").textContent = freshOpen ? "隠す" : "出す"; $("freshHide").setAttribute("aria-expanded", freshOpen);
+  $("freshList").hidden = !freshOpen;
+  $("freshList").innerHTML = fresh.slice(0, 300).map((r) => `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(r.name)}</span><span class="meta" data-copy>${esc(r.id)}</span></span></div></li>`).join("") +
+    (fresh.length > 300 ? `<li class="hint">ほかに${num(fresh.length - 300)}人います。「名前」で見られます。</li>` : "");
+}
+$("freshHide").onclick = () => { freshOpen = !freshOpen; renderFresh(); };
 async function setSheet({ sheet: s, names: list, from = [] }) {
   let tail = "";
-  if (list.length) try { tail = kept(await keepNames(list)) + (from.length ? `（${from.join("、")}）` : ""); } catch { tail = "名前は保存できませんでした。"; }
-  if (!s) return sheetMsg(tail + "シートを読み取れませんでした。dp_id と 365days_blocks_attended の列があるシートか確かめてください。", true);
+  fresh = []; renderFresh();
+  if (list.length) try { const n = await keepNames(list); fresh = n.list; freshOpen = true; renderFresh(); tail = kept(n) + (from.length ? `（${from.join("、")}）` : ""); } catch { tail = "名前は保存できませんでした。"; }
+  if (!s && tail) return sheetMsg(`${tail}受託回数のシートはこのファイルにないので、${sheet ? `前のシート${sheet.date ? `（${jp(sheet.date)}）` : ""}のままです。` : "まだ入っていません。"}`, tail.includes("できません"));
+  if (!s) return sheetMsg("シートを読み取れませんでした。dp_id と 365days_blocks_attended の列があるシートか確かめてください。", true);
   let saved = true;
   try { await sheetDb("readwrite", (st) => st.put(s, "now")); localStorage.removeItem("nursery.sheet"); } catch { saved = false; }
   useSheet(s); sheetFilter = "all";
