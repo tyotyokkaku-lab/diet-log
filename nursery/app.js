@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02o";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02o";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02p";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02p";
 
-const APP_VERSION = "2027-01-02o";
+const APP_VERSION = "2027-01-02p";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -100,7 +100,7 @@ async function loadSheet() {
   } catch {}
 }
 const LV_CLS = { day1: "yes", lv1: "yes", lv2: "yes", done: "no", blank: "unk" };
-const LV_ANS = { day1: "Day1", lv1: "nursery Lv1", lv2: "nursery Lv2", done: "nursery ではない", blank: "回数が空欄です" };
+const LV_ANS = { day1: "Day1", lv1: "nursery Lv1", lv2: "nursery Lv2", done: "通常DP", blank: "回数が空欄です" };
 const isToday = () => sheet?.date === today();
 const turn = (r) => (r.n === null ? "" : `${isToday() ? "今日" : sheet.date ? jp(sheet.date) : "シートの日"}で${r.n + 1}回目`);
 const past = (r) => (r.n === null ? "" : `今まで${num(r.n)}回受託`);
