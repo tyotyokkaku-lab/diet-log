@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Nurseryチェック">
-  <link rel="stylesheet" href="style.css?v=2027-01-02b">
+  <link rel="stylesheet" href="style.css?v=2027-01-02c">
 </head>
 <body>
 <header>
@@ -41,14 +41,16 @@
   <section class="card">
     <h2>今日のシートを入れる</h2>
     <p class="hint">入れると、前のシートと入れ替わります。「登録する」で登録した人は消えません。</p>
-    <button class="btn primary" id="sheetPaste">コピーしたシートを貼り付ける</button>
-    <textarea id="sheetText" rows="2" autocomplete="off" aria-label="シートの貼り付け" placeholder="ボタンで貼れないときは、ここを長押しして「ペースト」"></textarea>
-    <button class="btn" id="sheetPick">Excelファイルを選ぶ</button>
+    <button class="btn primary" id="sheetPick">Excelファイルを選ぶ</button>
     <input type="file" id="sheetFile" hidden>
     <p id="sheetMsg" class="status" role="status"></p>
-    <details><summary>iPhoneでシート全体をコピーするには</summary>
-      <ol><li>Excelで、左上のすみ（Aの左・1の上の ◢）を押すと、全体が選ばれます</li><li>選ばれた所をもう一度押して「コピー」</li><li>ここに戻って「コピーしたシートを貼り付ける」を押し、「ペースト」が出たら押す</li></ol>
-      <p class="hint">うまくいかないときは、Excelの共有ボタンからファイルを「"ファイル"に保存」し、「Excelファイルを選ぶ」で選んでください。</p></details>
+    <details><summary>Excelファイルをスマホに保存するには</summary>
+      <ol><li>Excelで、下に出る「コピーを保存する」を押す</li><li>保存する場所に、このiPhone（の中）を選んで保存する</li><li>ここに戻って「Excelファイルを選ぶ」→「ファイルを選択」で、保存したファイルを選ぶ</li></ol>
+      <p class="hint">Slackから開いたファイルは、Slackの共有ボタンから「"ファイル"に保存」してもかまいません。</p></details>
+    <details><summary>コピーして貼り付ける（人数が少ないとき）</summary>
+      <p class="hint">人数が多いシートは、Excelの制限でコピーできません。</p>
+      <div class="row"><button class="btn" id="sheetPaste">コピーしたシートを貼り付ける</button></div>
+      <textarea id="sheetText" rows="2" autocomplete="off" aria-label="シートの貼り付け" placeholder="ボタンで貼れないときは、ここを長押しして「ペースト」"></textarea></details>
   </section>
   <div id="sheetView" class="pane"></div>
 </div>
@@ -121,6 +123,6 @@
     <button type="button" class="link" id="f-del">この人を消す</button>
   </form>
 </dialog>
-<script type="module" src="app.js?v=2027-01-02b"></script>
+<script type="module" src="app.js?v=2027-01-02c"></script>
 </body>
 </html>
