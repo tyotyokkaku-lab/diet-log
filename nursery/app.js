@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02r";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02r";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02s";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02s";
 
-const APP_VERSION = "2027-01-02r";
+const APP_VERSION = "2027-01-02s";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -46,9 +46,9 @@ async function changeNames(fn) {
 async function keepNames(list) {
   const n = { added: 0, known: 0, list: [] }; // list：今回足した人
   await changeNames((m) => {
-    for (const { id, name, note } of list) {
+    for (const { id, name, unsure } of list) {
       if (m[id]) { n.known++; continue; }
-      m[id] = { name, d: today() }; n.added++; n.list.push({ id, name, note });
+      m[id] = { name, d: today() }; n.added++; n.list.push({ id, name, unsure });
     }
   });
   return n;
@@ -83,12 +83,14 @@ $("nform").onsubmit = async (e) => {
   if (!name) { $("n-msg").textContent = "名前を入れてください。"; return; }
   try {
     await changeNames((m) => { m[id] = { name, d: today() }; });
+    const o = shotNew.find((r) => r.id === id);
+    if (o) { Object.assign(o, { name, unsure: false }); showShotNew(shotNew); }
     $("ndlg").close();
   } catch { nameFail(); }
 };
 $("n-del").onclick = async () => {
   if (!confirm(`「${$("n-name").value}」を「名前」から消しますか？`)) return;
-  try { await changeNames((m) => { delete m[$("n-id").textContent]; }); $("ndlg").close(); } catch { nameFail(); }
+  try { await changeNames((m) => { delete m[$("n-id").textContent]; }); showShotNew(shotNew = shotNew.filter((r) => r.id !== $("n-id").textContent)); $("ndlg").close(); } catch { nameFail(); }
 };
 const kept = (n) => `名前は 新しく${num(n.added)}人 登録しました（登録ずみ ${num(n.known)}人）。`;
 function useSheet(s) { sheet = s; if (s) for (const r of s.rows) r.q = looseId(r.id); } // q は検索用
@@ -126,10 +128,25 @@ function freshList(box) {
   let list = [], open = true;
   const draw = () => {
     box.hidden = !list.length;
-    box.innerHTML = `<div class="fresh-h"><h2>新しく登録した人　${num(list.length)}人</h2><button class="btn" aria-expanded="${open}">${open ? "隠す" : "出す"}</button></div>` + (open ? `<ul class="list">${list.slice(0, 300).map((r) =>
-      `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(r.name)}</span><span class="meta" data-copy>${esc(r.id)}</span>${r.note ? `<span class="note">${esc(r.note)}</span>` : ""}</span></div></li>`).join("")}${list.length > 300 ? `<li class="hint">ほかに${num(list.length - 300)}人います。「名前」で見られます。</li>` : ""}</ul>` : "");
+    // 名前の字に自信がない人（unsure）は、その場で直して登録できるようにする
+    const row = (r, i) => (r.unsure ? `<li><div class="fix" data-i="${i}"><span class="note">${esc(r.err || "名前の字を確かめてください")}</span><input value="${esc(r.draft ?? r.name)}" aria-label="${esc(r.id)} の名前" autocomplete="off" enterkeyhint="done"><button class="btn primary" data-fix>登録</button><span class="meta" data-copy>${esc(r.id)}</span></div></li>`
+      : `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(r.name)}</span><span class="meta" data-copy>${esc(r.id)}</span></span></div></li>`);
+    box.innerHTML = `<div class="fresh-h"><h2>新しく登録した人　${num(list.length)}人</h2><button class="btn" data-open aria-expanded="${open}">${open ? "隠す" : "出す"}</button></div>` +
+      (open ? `<ul class="list">${list.slice(0, 300).map(row).join("")}${list.length > 300 ? `<li class="hint">ほかに${num(list.length - 300)}人います。「名前」で見られます。</li>` : ""}</ul>` : "");
   };
-  box.onclick = (e) => { if (e.target.closest("button")) { open = !open; draw(); } };
+  const at = (e) => list[+e.target.closest(".fix").dataset.i];
+  const fix = async (r) => {
+    const name = cleanName(r.draft ?? r.name);
+    if (!name) r.err = "名前を入れてください";
+    else try { await changeNames((m) => { m[r.id] = { name, d: today() }; }); Object.assign(r, { name, unsure: false }); } catch { r.err = "保存できませんでした。もう一度押してください"; }
+    draw();
+  };
+  box.onclick = (e) => {
+    if (e.target.closest("[data-open]")) { open = !open; draw(); }
+    else if (e.target.closest("[data-fix]")) fix(at(e));
+  };
+  box.oninput = (e) => { at(e).draft = e.target.value; };
+  box.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing && e.target.matches("input")) fix(at(e)); };
   return (l) => { list = l; open = true; draw(); };
 }
 const showFresh = freshList($("fresh")), showShotNew = freshList($("shotNew"));
@@ -312,13 +329,13 @@ $("file").onchange = async (ev) => {
     if (seen.has(c.id)) continue; // 重なって写っている人
     seen.add(c.id);
     if (names[c.id] && (c.ok || names[c.id].name === r.name)) { known++; continue; }
-    if (c.hit) { sure.push({ id: c.id, name: r.name, note: r.unsure ? "名前の字に自信がありません。違っていたら、下の一覧で押して直してください" : "" }); continue; }
+    if (c.hit) { sure.push({ id: c.id, name: r.name, unsure: r.unsure }); continue; }
     const unsure = r.unsure ? "字に自信がありません。確かめてからチェックしてください" : "";
     rows.push({ id: c.id, name: r.name, note: [c.note, unsure].filter(Boolean).join("。"), on: c.ok && !r.unsure });
   }
   let n = { added: 0, list: [] }, lost = false;
   if (sure.length) try { n = await keepNames(sure); } catch { lost = true; rows.unshift(...sure.map((r) => ({ ...r, on: true }))); }
-  showShotNew(shotNew = n.list);
+  showShotNew(shotNew = n.list.sort((a, b) => !!b.unsure - !!a.unsure)); // 確かめてほしい人を上に
   const failed = files.filter((_, i) => !got[i]).length, t = [];
   if (failed) t.push(`${failed}枚は読み取れませんでした。${[...errs].join(" ")}`);
   if (n.added) t.push(`新しく${num(n.added)}人 登録しました。`);

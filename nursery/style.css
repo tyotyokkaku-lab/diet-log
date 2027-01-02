@@ -96,3 +96,6 @@ details .row{margin:6px 0}
 .cps>span{font-size:13px;color:var(--muted)}
 .cps>div{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:4px}
 .cps .cp{padding:8px 2px;font-size:15px;white-space:nowrap}
+.fix{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:10px 0}
+.fix .note,.fix .meta{grid-column:1/-1}
+.list .fix button{width:auto;min-height:44px;padding:8px 18px;display:block;border:1px solid var(--head);background:var(--head);color:var(--on-head)}
