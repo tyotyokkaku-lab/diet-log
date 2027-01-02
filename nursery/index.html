@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Nurseryチェック">
-  <link rel="stylesheet" href="style.css?v=2027-01-02d">
+  <link rel="stylesheet" href="style.css?v=2027-01-02e">
 </head>
 <body>
 <header>
@@ -23,7 +23,8 @@
   <div class="wrap tabs" role="tablist">
     <button role="tab" id="tab-find" aria-controls="pane-find" aria-selected="true">さがす</button>
     <button role="tab" id="tab-data" aria-controls="pane-data" aria-selected="false">データ</button>
-    <button role="tab" id="tab-add" aria-controls="pane-add" aria-selected="false">登録する</button>
+    <button role="tab" id="tab-name" aria-controls="pane-name" aria-selected="false">名前</button>
+    <button role="tab" id="tab-add" aria-controls="pane-add" aria-selected="false">登録</button>
     <button role="tab" id="tab-set" aria-controls="pane-set" aria-selected="false">設定</button>
   </div>
 </header>
@@ -40,7 +41,7 @@
 <div class="pane" id="pane-data" role="tabpanel" aria-labelledby="tab-data" hidden>
   <section class="card">
     <h2>今日のシートを入れる</h2>
-    <p class="hint">入れると、前のシートと入れ替わります。「登録する」で登録した人は消えません。</p>
+    <p class="hint">入れると、前のシートと入れ替わります。「名前」と「登録」の人は消えません。ファイルの中に名前と DP ID の表があれば、「名前」に自動で足します。</p>
     <button class="btn primary" id="sheetPick">Excelファイルを選ぶ</button>
     <input type="file" id="sheetFile" hidden>
     <p id="sheetMsg" class="status" role="status"></p>
@@ -53,6 +54,21 @@
       <textarea id="sheetText" rows="2" autocomplete="off" aria-label="シートの貼り付け" placeholder="ボタンで貼れないときは、ここを長押しして「ペースト」"></textarea></details>
   </section>
   <div id="sheetView" class="pane"></div>
+</div>
+
+<div class="pane" id="pane-name" role="tabpanel" aria-labelledby="tab-name" hidden>
+  <section class="card">
+    <h2>名前と DP ID <span class="n" id="name-n"></span></h2>
+    <p class="hint">ここはシートを入れ替えても消えません。「データ」で入れたファイルや、「登録」で DP ID と一緒に入れた人が、自動でたまります。</p>
+    <details><summary>名簿から足す</summary>
+      <div class="row"><button class="btn" id="namePick">名簿のExcelファイルを選ぶ</button></div>
+      <input type="file" id="nameFile" hidden>
+      <textarea id="nameText" rows="3" autocomplete="off" aria-label="名前と DP ID の貼り付け" placeholder="または、名前と DP ID を1行に1人ずつ貼り付け"></textarea>
+      <div class="row"><button class="btn" id="nameAdd">貼り付けた人を足す</button></div></details>
+    <p id="nameMsg" class="status" role="status"></p>
+  </section>
+  <input id="nq" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前か DP ID でしぼる" aria-label="名前か DP ID でしぼる">
+  <div id="nameList"></div>
 </div>
 
 <div class="pane" id="pane-add" role="tabpanel" aria-labelledby="tab-add" hidden>
@@ -87,7 +103,7 @@
 <div class="pane" id="pane-set" role="tabpanel" aria-labelledby="tab-set" hidden>
   <section class="card">
     <h2>バックアップ</h2>
-    <p class="hint">データはこのスマホの中にだけあります。機種変更や故障で消えないように、ときどき書き出してください。戻すときは、いまのデータに足されます。</p>
+    <p class="hint">「名前」と「登録」の人を書き出します（毎日のシートは入りません）。データはこのスマホの中にだけあります。機種変更や故障で消えないように、ときどき書き出してください。戻すときは、いまのデータに足されます。</p>
     <p>前回の書き出し：<b id="backupAt"></b></p>
     <div class="row"><button class="btn" id="export">書き出す</button><button class="btn" id="import">ファイルから戻す</button></div>
     <input type="file" id="importFile" hidden>
@@ -107,7 +123,7 @@
 </main>
 
 <dialog id="dlg" aria-labelledby="dlg-h">
-  <form id="form" novalidate>
+  <form id="form" class="form" novalidate>
     <h2 id="dlg-h"></h2>
     <label>名前<input id="f-name" autocomplete="off"></label>
     <label>DP ID（なくてもよい）<input id="f-id" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
@@ -123,6 +139,16 @@
     <button type="button" class="link" id="f-del">この人を消す</button>
   </form>
 </dialog>
-<script type="module" src="app.js?v=2027-01-02d"></script>
+<dialog id="ndlg" aria-labelledby="ndlg-h">
+  <form id="nform" class="form" novalidate>
+    <h2 id="ndlg-h">名前の変更</h2>
+    <p>DP ID：<b id="n-id" data-copy></b></p>
+    <label>名前<input id="n-name" autocomplete="off"></label>
+    <p id="n-msg" class="status err" role="alert"></p>
+    <div class="foot"><button type="button" class="btn" id="n-cancel">やめる</button><button class="btn primary">保存する</button></div>
+    <button type="button" class="link" id="n-del">この人を消す</button>
+  </form>
+</dialog>
+<script type="module" src="app.js?v=2027-01-02e"></script>
 </body>
 </html>
