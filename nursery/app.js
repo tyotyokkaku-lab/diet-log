@@ -1,7 +1,7 @@
-import { search, parse, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02j";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02j";
+import { search, parse, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02k";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02k";
 
-const APP_VERSION = "2027-01-02j";
+const APP_VERSION = "2027-01-02k";
 const BACKUP_KEY = "nursery.backupAt";
 
 const $ = (id) => document.getElementById(id);
@@ -195,9 +195,17 @@ function renderFind() {
   }).join("") + more(inSheet.length) + rest.slice(0, MAX).map((r) => `<div class="hit unk"><div><span class="ans">${sheet ? "シートにいません" : "シートがまだです"}</span><span class="name" data-copy>${esc(r.name)}</span><span class="meta">${r.id}</span>${copyBtn(r.id, r.name)}</div></div>`).join("") + more(rest.length) ||
     `<div class="none"><b>見つかりません</b><p>${sheet ? "シートにも「名前」にもいないので、" : "シートがまだ入っていないので、"}nursery かどうかは分かりません。</p></div>`;
 }
-$("q").oninput = renderFind;
+// 貼り付けたらキーボードを閉じて、結果とコピーのボタンが見えるようにする。
+// キーボードアプリの履歴などから入れると貼り付けと分からないことがあるので、一度に8文字以上増えたときも閉じる
+let qLen = 0;
+$("q").oninput = (e) => {
+  const grew = $("q").value.length - qLen;
+  qLen = $("q").value.length;
+  renderFind();
+  if (e.inputType === "insertFromPaste" || (!e.isComposing && grew >= 8)) setTimeout(() => $("q").blur(), 0);
+};
 $("q").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) $("q").blur(); };
-$("clear").onclick = () => { $("q").value = ""; renderFind(); $("q").focus(); };
+$("clear").onclick = () => { $("q").value = ""; qLen = 0; renderFind(); $("q").focus(); };
 $("hits").onclick = (e) => {
   const b = e.target.closest("button");
   if (b?.id === "first") showTab("data");
