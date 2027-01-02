@@ -94,31 +94,13 @@ $("send").addEventListener("click", share);
 if (isIOS) $("save").textContent = "画像を保存・送る";
 else $("send").hidden = !shareOK;
 
-// ホーム画面への入れ方（ホーム画面から開いているときは出さない）
-const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-if (!installed) {
-  $("install").hidden = false;
-  if (/\bLine\//.test(ua)) {
-    $("inLine").hidden = false;
-    $("openOut").href = "./?openExternalBrowser=1";
-  } else $(isIOS ? "ios" : "android").hidden = false;
-}
-let prompt = null;
-addEventListener("beforeinstallprompt", e => {
-  e.preventDefault();
-  prompt = e;
-  $("how").textContent = "圏外でも使えます。";
-  $("add").hidden = false;
+// 画面がスクロールしないので、完了キーか入力欄の外を押したらキーボードを閉じて全体を見せる
+$("text").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("text").blur(); }
 });
-$("add").addEventListener("click", async () => {
-  if (!prompt) return;
-  prompt.prompt();
-  await prompt.userChoice;
-  prompt = null;
-  $("add").hidden = true;
-  $("how").textContent = "ブラウザの「︙」からも追加できます。";
-});
-addEventListener("appinstalled", () => { $("install").hidden = true; });
+document.addEventListener("click", e => { if (!e.target.closest("textarea, button")) $("text").blur(); });
+// iPhone はキーボードを出すと画面がずれたままになることがある
+$("text").addEventListener("blur", () => setTimeout(() => scrollTo(0, 0), 50));
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 update();

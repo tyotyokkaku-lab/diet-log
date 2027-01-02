@@ -21,17 +21,22 @@ html, body, button, input, select, textarea, label, a { touch-action: manipulati
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.7 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif; -webkit-text-size-adjust:100%; }
-main { max-width:480px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom)); }
+/* 画面ぴったりに収めてスクロールさせない。高さが足りないときはQRコードの枠を縮める */
+html, body { height:100%; overflow:hidden; }
+body { position:fixed; inset:0; }
+main { display:flex; flex-direction:column; height:100vh; height:100dvh; max-width:480px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+main > * { flex:none; }
+#stage { flex:0 1 calc(min(100vw, 480px) - 32px); min-height:0; container-type:size; display:flex; justify-content:center; }
 h1 { font-size:22px; line-height:1.3; margin:0 0 12px; }
 textarea { display:block; width:100%; height:104px; font:inherit; font-size:17px; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; resize:none; }
 textarea:focus { outline:2px solid var(--go); outline-offset:-1px; }
 .under { display:flex; justify-content:space-between; align-items:center; min-height:44px; color:var(--sub); font-size:14px; }
 .under button { font:inherit; font-size:16px; border:0; background:none; color:var(--go); min-height:44px; padding:0 0 0 20px; }
-#box { background:#fff; border:1px solid var(--line); border-radius:10px; aspect-ratio:1; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+#box { width:min(100cqw, 100cqh); height:min(100cqw, 100cqh); background:#fff; border:1px solid var(--line); border-radius:10px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
 #box img { display:block; width:100%; height:100%; image-rendering:pixelated; }
 #empty { position:relative; width:100%; height:100%; }
 #empty svg { display:block; width:100%; height:100%; fill:#dfe8e4; }
-#empty span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:min(14vw, 64px); font-weight:700; line-height:1; color:#9fb0a9; white-space:nowrap; }
+#empty span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:16cqmin; font-weight:700; line-height:1; color:#9fb0a9; white-space:nowrap; }
 textarea::placeholder { color:#8a9a94; opacity:1; }
 #msg { margin:10px 0 0; font-size:15px; }
 #msg:empty { display:none; }
@@ -39,38 +44,23 @@ textarea::placeholder { color:#8a9a94; opacity:1; }
 .primary { background:var(--go); border-color:var(--go); color:#fff; }
 .btn:disabled { opacity:.4; }
 button:focus-visible, a:focus-visible { outline:2px solid var(--go); outline-offset:2px; }
-#install { margin-top:28px; padding-top:18px; border-top:1px solid var(--line); }
-h2 { font-size:17px; margin:0 0 6px; }
-#install p { margin:0; }
-ol { margin:0; padding-left:1.5em; }
+@media (orientation:landscape) and (max-height:500px) {
+  main { display:grid; grid-template-columns:1fr calc(100dvh - 32px); grid-auto-rows:min-content; column-gap:20px; max-width:760px; }
+  main > * { grid-column:1; }
+  #stage { grid-column:2; grid-row:1 / span 7; height:calc(100dvh - 32px); }
+}
   </style>
 </head>
 <body>
 <main>
 <h1>文字をQRコードに</h1>
-<textarea id="text" aria-label="QRコードにする文字" placeholder="Amazonに登録しているメールアドレス" inputmode="email" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+<textarea id="text" aria-label="QRコードにする文字" placeholder="Amazonに登録しているメールアドレス" inputmode="email" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done"></textarea>
 <div class="under"><span id="count">0文字</span><button id="clear" type="button" hidden>消す</button></div>
-<div id="box"><div id="empty"><svg viewBox="-2 -2 29 29" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3z" fill-rule="evenodd"/><path d="M18 0h7v7h-7zM19 1v5h5v-5zM20 2h3v3h-3z" fill-rule="evenodd"/><path d="M0 18h7v7h-7zM1 19v5h5v-5zM2 20h3v3h-3z" fill-rule="evenodd"/><path d="M8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM16 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM13 1h1v1h-1zM14 1h1v1h-1zM9 2h1v1h-1zM11 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM9 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM16 3h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM16 4h1v1h-1zM12 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM15 6h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM18 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM8 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM14 17h1v1h-1zM15 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM17 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM24 18h1v1h-1zM9 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM20 19h1v1h-1zM21 19h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1zM24 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM11 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM23 21h1v1h-1zM24 21h1v1h-1zM9 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM18 22h1v1h-1zM21 22h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM11 23h1v1h-1zM16 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM21 23h1v1h-1zM22 23h1v1h-1zM24 23h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM12 24h1v1h-1zM15 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1z"/></svg><span>QRコード</span></div><img id="img" alt="作ったQRコード" data-copy hidden></div>
+<div id="stage"><div id="box"><div id="empty"><svg viewBox="-2 -2 29 29" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 0h7v7h-7zM1 1v5h5v-5zM2 2h3v3h-3z" fill-rule="evenodd"/><path d="M18 0h7v7h-7zM19 1v5h5v-5zM20 2h3v3h-3z" fill-rule="evenodd"/><path d="M0 18h7v7h-7zM1 19v5h5v-5zM2 20h3v3h-3z" fill-rule="evenodd"/><path d="M8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM16 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM13 1h1v1h-1zM14 1h1v1h-1zM9 2h1v1h-1zM11 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM9 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM16 3h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM16 4h1v1h-1zM12 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM15 6h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM18 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM8 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM14 17h1v1h-1zM15 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM8 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM17 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM24 18h1v1h-1zM9 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM20 19h1v1h-1zM21 19h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1zM24 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM11 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM23 21h1v1h-1zM24 21h1v1h-1zM9 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM18 22h1v1h-1zM21 22h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM11 23h1v1h-1zM16 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM21 23h1v1h-1zM22 23h1v1h-1zM24 23h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM12 24h1v1h-1zM15 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1z"/></svg><span>QRコード</span></div><img id="img" alt="作ったQRコード" data-copy hidden></div></div>
 <p id="msg" role="status"></p>
 <button class="btn primary" id="save" type="button" disabled>画像を保存</button>
 <button class="btn" id="send" type="button" disabled hidden>LINEなどで送る</button>
 
-<section id="install" hidden>
-  <h2>ホーム画面に入れる</h2>
-  <div id="inLine" hidden>
-    <p>LINEの中では入れられません。ブラウザで開き直してください。</p>
-    <a class="btn" id="openOut">ブラウザで開く</a>
-  </div>
-  <ol id="ios" hidden>
-    <li>共有ボタン（四角から上向き矢印）を押す。見当たらないときは「…」の中にあります</li>
-    <li>「ホーム画面に追加」を選んで「追加」を押す</li>
-    <li>電波のある所で、ホーム画面から一度開く。次からは圏外でも使えます</li>
-  </ol>
-  <div id="android" hidden>
-    <p id="how">ブラウザの「︙」を押して「ホーム画面に追加」を選びます。圏外でも使えます。</p>
-    <button class="btn" id="add" type="button" hidden>ホーム画面に追加</button>
-  </div>
-</section>
 </main>
 <script src="qrcode-generator-2.0.4.js"></script>
 <script src="app.js"></script>
