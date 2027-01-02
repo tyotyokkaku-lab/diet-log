@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2027-01-02a";
+import { compare, gaps, pairKey } from "./match.js?v=2027-01-02b";
 
-const APP_VERSION = "2027-01-02a";
+const APP_VERSION = "2027-01-02b";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -223,10 +223,10 @@ function renderResult() {
      ${w.length ? `<p class="hint">読み取りの注意<br>${w.map((t) => "・" + esc(t)).join("<br>")}</p>` : ""}
      <button class="btn" id="copy">結果をコピー</button>`;
 }
-async function copyText(btn, text) {
+async function copyText(btn, text, ok = "コピーしました", ng = "コピーできませんでした") {
   const label = btn.dataset.label ||= btn.textContent;
-  try { await navigator.clipboard.writeText(text); btn.textContent = "コピーしました"; }
-  catch { btn.textContent = "コピーできませんでした"; }
+  try { await navigator.clipboard.writeText(text); btn.textContent = ok; }
+  catch { btn.textContent = ng; }
   setTimeout(() => { btn.textContent = label; }, 1800);
 }
 $("result").onclick = (ev) => {
@@ -258,10 +258,14 @@ function renderDps() {
     ...r.added.map((s) => ({ name: s.name, time: s.time, meta: "", tag: cmp ? "add" : "" })),
   ].map((x, i) => ({ ...x, i })).sort((a, b) => mins(a.time) - mins(b.time) || a.i - b.i);
   const TAG = { add: "追加", can: "キャンセル", chk: "要確認" };
-  $("dp-n").textContent = list.length ? list.length + "人" : "";
+  $("dp-n").textContent = list.length ? `（${list.length}人）` : "";
   $("dp-empty").hidden = list.length > 0;
-  $("dp-list").innerHTML = list.map((x) => `<li><div class="who"><div class="name" data-copy>${esc(x.name)}</div>${x.tag ? `<span class="tag ${x.tag}">${TAG[x.tag]}</span>` : ""}<div class="time">${esc(x.time)}</div></div>${x.meta ? `<div class="meta">${esc(x.meta)}</div>` : ""}</li>`).join("");
+  $("dp-list").innerHTML = list.map((x) => `<li><span class="name" data-copy>${esc(x.name)}</span>${x.tag ? `<span class="tag ${x.tag}">${TAG[x.tag]}</span>` : ""}<span class="meta">${esc(x.meta)}</span><span class="time">${esc(x.time)}</span><button class="cp" data-name="${esc(x.name)}" aria-label="${esc(x.name)} をコピー">📋</button></li>`).join("");
 }
+$("dp-list").onclick = (ev) => {
+  const b = ev.target.closest("[data-name]");
+  if (b) copyText(b, b.dataset.name, "✅", "❌");
+};
 function showTab(t) {
   for (const k of ["check", "list"]) {
     $("pane-" + k).hidden = k !== t;
