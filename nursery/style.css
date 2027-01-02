@@ -98,3 +98,4 @@ fieldset{border:0;margin:0;padding:0}legend{font-size:14px;color:var(--muted);pa
 summary{font-size:14px;font-weight:600;min-height:32px}
 ol{margin:6px 0;padding-left:1.5em;font-size:14px}
 details .row{margin:6px 0}
+.hit .past{display:block;font-size:15px;color:var(--fg)}
