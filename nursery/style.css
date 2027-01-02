@@ -91,5 +91,6 @@ details .row{margin:6px 0}
 #shotRows .note{font-size:13px;font-weight:600;color:var(--warn)}
 #shotRows .note:empty{display:none}
 .fresh-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
-#freshList{margin-top:10px}
-#freshList .hint{padding:10px 0}
+.fresh .list{margin-top:10px}
+.fresh .note{display:block;font-size:13px;font-weight:600;color:var(--warn)}
+.fresh .hint{padding:10px 0}

@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Nurseryチェック">
-  <link rel="stylesheet" href="style.css?v=2027-01-02n">
+  <link rel="stylesheet" href="style.css?v=2027-01-02o">
 </head>
 <body>
 <header>
@@ -51,10 +51,7 @@
       <div class="row"><button class="btn" id="sheetPaste">コピーしたシートを貼り付ける</button></div>
       <textarea id="sheetText" rows="2" autocomplete="off" aria-label="シートの貼り付け" placeholder="ボタンで貼れないときは、ここを長押しして「ペースト」"></textarea></details>
   </section>
-  <section id="fresh" hidden>
-    <div class="fresh-h"><h2>新しく登録した人　<span id="fresh-n"></span></h2><button class="btn" id="freshHide" aria-controls="freshList">隠す</button></div>
-    <ul class="list" id="freshList"></ul>
-  </section>
+  <section id="fresh" class="fresh" hidden></section>
   <div id="sheetView" class="pane"></div>
 </div>
 
@@ -71,6 +68,7 @@
     <ul id="shotRows"></ul>
     <div class="foot"><button class="btn" id="shotCancel">やめる</button><button class="btn primary" id="shotGo">登録する</button></div>
   </section>
+  <section id="shotNew" class="fresh" hidden></section>
   <div id="nameList"></div>
 </div>
 
@@ -106,6 +104,6 @@
     <button type="button" class="link" id="n-del">この人を消す</button>
   </form>
 </dialog>
-<script type="module" src="app.js?v=2027-01-02n"></script>
+<script type="module" src="app.js?v=2027-01-02o"></script>
 </body>
 </html>
