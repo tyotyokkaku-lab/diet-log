@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Nurseryチェック">
-  <link rel="stylesheet" href="style.css?v=2027-01-02h">
+  <link rel="stylesheet" href="style.css?v=2027-01-02i">
 </head>
 <body>
 <header>
@@ -24,7 +24,6 @@
     <button role="tab" id="tab-find" aria-controls="pane-find" aria-selected="true">さがす</button>
     <button role="tab" id="tab-data" aria-controls="pane-data" aria-selected="false">データ</button>
     <button role="tab" id="tab-name" aria-controls="pane-name" aria-selected="false">名前</button>
-    <button role="tab" id="tab-add" aria-controls="pane-add" aria-selected="false">登録</button>
     <button role="tab" id="tab-set" aria-controls="pane-set" aria-selected="false">設定</button>
   </div>
 </header>
@@ -34,14 +33,13 @@
     <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前か DP ID" aria-label="名前か DP ID でさがす">
     <button id="clear" aria-label="入力を消す" hidden>×</button>
   </div>
-  <div class="chips" id="chips"></div>
   <div id="hits" aria-live="polite"></div>
 </div>
 
 <div class="pane" id="pane-data" role="tabpanel" aria-labelledby="tab-data" hidden>
   <section class="card">
     <h2>今日のシートを入れる</h2>
-    <p class="hint">入れると、前のシートと入れ替わります。「名前」と「登録」の人は消えません。ファイルの中に名前と DP ID の表があれば、「名前」に自動で足します。</p>
+    <p class="hint">入れると、前のシートと入れ替わります。「名前」の人は消えません。ファイルの中に名前と DP ID の表があれば、まだいない人だけを「名前」に自動で足します。</p>
     <button class="btn primary" id="sheetPick">Excelファイルを選ぶ</button>
     <input type="file" id="sheetFile" hidden>
     <p id="sheetMsg" class="status" role="status"></p>
@@ -59,7 +57,7 @@
 <div class="pane" id="pane-name" role="tabpanel" aria-labelledby="tab-name" hidden>
   <section class="card">
     <h2>名前と DP ID <span class="n" id="name-n"></span></h2>
-    <p class="hint">ここはシートを入れ替えても消えません。「データ」で入れたファイルや、「登録」で DP ID と一緒に入れた人が、自動でたまります。</p>
+    <p class="hint">ここはシートを入れ替えても消えません。「データ」で入れたファイルから、まだいない人だけを自動で足していきます。</p>
     <details><summary>名簿から足す</summary>
       <div class="row"><button class="btn" id="namePick">名簿のExcelファイルを選ぶ</button></div>
       <input type="file" id="nameFile" hidden>
@@ -71,74 +69,20 @@
   <div id="nameList"></div>
 </div>
 
-<div class="pane" id="pane-add" role="tabpanel" aria-labelledby="tab-add" hidden>
-  <div class="pane" id="inputs">
-    <section class="card">
-      <h2>1人ずつ</h2>
-      <button class="btn" id="one">名前を入れて登録</button>
-    </section>
-    <section class="card">
-      <h2>写真からまとめて</h2>
-      <p class="hint">スプレッドシートや名簿の写真から、名前・DP ID・サービスタイプを読み取ります。サービスタイプに Nursery とあれば nursery にします。</p>
-      <button class="btn" id="photo">写真を選ぶ・撮る</button>
-      <input type="file" id="file" accept="image/*" multiple hidden>
-    </section>
-    <section class="card">
-      <h2>文字を貼り付けてまとめて</h2>
-      <p class="hint">1行に1人。名前だけでも、DP ID や「nursery」が一緒でもかまいません。</p>
-      <textarea id="paste" rows="5" autocomplete="off" aria-label="貼り付ける文字" placeholder="山田 太郎　A1B2C3D4E5　nursery"></textarea>
-      <button class="btn" id="parse">確認にすすむ</button>
-    </section>
-  </div>
-  <p id="status" class="status" role="status" hidden></p>
-  <section id="review" hidden>
-    <h2>登録する前の確認</h2>
-    <p class="hint">チェックの付いた人だけ登録します。まちがいはここで直せます。</p>
-    <div class="bulk"><span>全員を</span><button class="btn" data-all="yes">nursery</button><button class="btn" data-all="no">ではない</button><button class="btn" data-all="">未確認</button></div>
-    <ul id="rows"></ul>
-    <div class="foot"><button class="btn" id="cancel">やめる</button><button class="btn primary" id="commit">登録する</button></div>
-  </section>
-</div>
-
 <div class="pane" id="pane-set" role="tabpanel" aria-labelledby="tab-set" hidden>
   <section class="card">
     <h2>バックアップ</h2>
-    <p class="hint">「名前」と「登録」の人を書き出します（毎日のシートは入りません）。データはこのスマホの中にだけあります。機種変更や故障で消えないように、ときどき書き出してください。戻すときは、いまのデータに足されます。</p>
+    <p class="hint">「名前」の人を書き出します（毎日のシートは入りません）。データはこのスマホの中にだけあります。機種変更や故障で消えないように、ときどき書き出してください。戻すときは、いまのデータに足されます。</p>
     <p>前回の書き出し：<b id="backupAt"></b></p>
     <div class="row"><button class="btn" id="export">書き出す</button><button class="btn" id="import">ファイルから戻す</button></div>
     <input type="file" id="importFile" hidden>
     <p id="backupMsg" class="status" role="status"></p>
-  </section>
-  <section class="card">
-    <h2>写真の読み取り</h2>
-    <p class="hint">Claude の APIキーを使います。キーはこのスマホの中にだけ保存します。名簿チェックや食事ログに入れたキーがあれば、それを使います。写真は読み取りのために Anthropic（Claude）に送られ、このアプリには残りません。</p>
-    <p>いまの状態：<b id="keyStatus"></b></p>
-    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-..." aria-label="APIキー">
-    <div class="row"><button class="btn" id="saveKey">保存する</button><button class="btn" id="delKey" hidden>キーを消す</button></div>
-    <p id="keyMsg" class="status" role="status"></p>
   </section>
   <p class="hint">バージョン：<span id="appVersion"></span></p>
   <button class="btn" id="forceUpdate">最新バージョンに更新</button>
 </div>
 </main>
 
-<dialog id="dlg" aria-labelledby="dlg-h">
-  <form id="form" class="form" novalidate>
-    <h2 id="dlg-h"></h2>
-    <label>名前<input id="f-name" autocomplete="off"></label>
-    <label>DP ID（なくてもよい）<input id="f-id" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
-    <fieldset><legend>nursery かどうか</legend><div class="seg">
-      <label><input type="radio" name="st" value="yes"><span>nursery</span></label>
-      <label><input type="radio" name="st" value="no"><span>ではない</span></label>
-      <label><input type="radio" name="st" value=""><span>未確認</span></label>
-    </div></fieldset>
-    <label>メモ（ふりがなを入れると検索できます）<input id="f-memo" autocomplete="off"></label>
-    <div id="f-log"></div>
-    <p id="f-msg" class="status err" role="alert"></p>
-    <div class="foot"><button type="button" class="btn" id="f-cancel">やめる</button><button class="btn primary">保存する</button></div>
-    <button type="button" class="link" id="f-del">この人を消す</button>
-  </form>
-</dialog>
 <dialog id="ndlg" aria-labelledby="ndlg-h">
   <form id="nform" class="form" novalidate>
     <h2 id="ndlg-h">名前の変更</h2>
@@ -149,6 +93,6 @@
     <button type="button" class="link" id="n-del">この人を消す</button>
   </form>
 </dialog>
-<script type="module" src="app.js?v=2027-01-02h"></script>
+<script type="module" src="app.js?v=2027-01-02i"></script>
 </body>
 </html>
