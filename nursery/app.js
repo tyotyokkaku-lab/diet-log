@@ -1,7 +1,7 @@
-import { search, parse, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02i";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02i";
+import { search, parse, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02j";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02j";
 
-const APP_VERSION = "2027-01-02i";
+const APP_VERSION = "2027-01-02j";
 const BACKUP_KEY = "nursery.backupAt";
 
 const $ = (id) => document.getElementById(id);
