@@ -1,5 +1,5 @@
 // 毎日のExcelシート（1人1行。dp_id と 365days_blocks_attended の列がある）を読む
-import { cleanId } from "./store.js?v=2027-01-02b";
+import { cleanId } from "./store.js?v=2027-01-02c";
 
 // シートの回数は前日まで。今日はその次の回になる：0→Day1、1〜3→Lv1（4回目まで）、4〜18→Lv2（5〜19回目）
 export const level = (n) => (n === null ? "blank" : n === 0 ? "day1" : n <= 3 ? "lv1" : n <= 18 ? "lv2" : "done");
@@ -59,32 +59,47 @@ async function unzip(buf) {
     const f = files.get(name);
     if (!f) return null;
     const data = new Uint8Array(buf, f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), f.size);
-    const text = f.m === 0 ? dec.decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
-    return new DOMParser().parseFromString(text, "application/xml");
+    return f.m === 0 ? dec.decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
   };
 }
-const els = (n, t) => [...n.getElementsByTagNameNS("*", t)];
-const textOf = (n) => els(n, "t").filter((t) => t.parentNode.localName !== "rPh").map((t) => t.textContent).join(""); // ふりがなは除く
-const colNo = (ref) => [...ref.replace(/\d+/g, "")].reduce((a, c) => a * 26 + c.charCodeAt(0) - 64, 0) - 1;
+// 5万行を超えるシートがあるので、DOM にはせず文字のまま読む（iPhone のメモリが足りなくなるため）
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const unesc = (t) => (t.includes("&") ? t.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (m, h, d, n) => (h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : ENT[n] ?? m)) : t);
+const attr = (tag, name) => { const m = tag.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`)); return m ? unesc(m[1]) : null; };
+const tags = (xml, t) => [...xml.matchAll(new RegExp(`<(?:\\w+:)?${t}\\s([^>]*)>`, "g"))].map((m) => m[1]);
+const RPH = /<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g; // ふりがなは除く
+const textOf = (x) => { let s = ""; for (const m of (x.includes("rPh") ? x.replace(RPH, "") : x).matchAll(/<(?:\w+:)?t(?:\s[^>]*)?>([^<]*)</g)) s += m[1]; return unesc(s); };
+const colNo = (ref) => { let n = 0; for (let i = 0; i < ref.length; i++) { const c = ref.charCodeAt(i) - 64; if (c < 1) break; n = n * 26 + c; } return n - 1; };
+function readStrings(xml) {
+  const out = [];
+  for (const m of xml.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) out.push(textOf(m[1] || ""));
+  return out;
+}
+function readRows(xml, strs) {
+  const rows = [], CELL = /<(?:\w+:)?c(?:\s([^>]*?))?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g;
+  for (const m of xml.matchAll(/<(?:\w+:)?row(?:\s[^>]*?)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+    const row = [];
+    for (const c of (m[1] || "").matchAll(CELL)) {
+      const a = c[1] || "", at = a.match(/(?:^|\s)r="([A-Z]+)/), i = at ? colNo(at[1]) : row.length;
+      if (i >= 60 || !c[2]) continue; // 使うのは左のほうの列だけ
+      const t = a.match(/(?:^|\s)t="(\w+)"/)?.[1], v = c[2].match(/<(?:\w+:)?v(?:\s[^>]*)?>([^<]*)</)?.[1] ?? "";
+      while (row.length < i) row.push("");
+      row[i] = t === "s" ? strs[+v] ?? "" : t === "inlineStr" ? textOf(c[2]) : unesc(v);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
 async function readXlsx(buf) {
   const open = await unzip(buf), wb = await open("xl/workbook.xml"), rel = await open("xl/_rels/workbook.xml.rels");
   if (!wb || !rel) throw new Error("Excelのファイルではないようです。");
-  const path = Object.fromEntries(els(rel, "Relationship").map((r) => [r.getAttribute("Id"), r.getAttribute("Target").replace(/^\/?(xl\/)?/, "xl/")]));
-  const ss = await open("xl/sharedStrings.xml"), strs = ss ? els(ss, "si").map(textOf) : [];
+  const path = Object.fromEntries(tags(rel, "Relationship").map((r) => [attr(r, "Id"), attr(r, "Target").replace(/^\/?(xl\/)?/, "xl/")]));
+  const strs = readStrings((await open("xl/sharedStrings.xml")) || "");
   // シートがいくつもあるときは、名前に nursery とあるものから順に探す
-  const sheets = els(wb, "sheet").map((s) => ({ name: s.getAttribute("name"), path: path[[...s.attributes].find((a) => a.localName === "id" && a.name.includes(":"))?.value] }))
+  const sheets = tags(wb, "sheet").map((s) => ({ name: attr(s, "name") || "", path: path[attr(s, "\\w+:id")] }))
     .sort((a, b) => /nursery/i.test(b.name) - /nursery/i.test(a.name));
   for (const s of sheets) {
-    const x = s.path && await open(s.path);
-    if (!x) continue;
-    const r = readTable(els(x, "row").map((row) => {
-      const out = [];
-      els(row, "c").forEach((c, i) => {
-        const t = c.getAttribute("t"), val = els(c, "v")[0]?.textContent ?? "", ref = c.getAttribute("r");
-        out[ref ? colNo(ref) : i] = t === "s" ? strs[+val] ?? "" : t === "inlineStr" ? textOf(c) : val;
-      });
-      return Array.from(out, (c) => c ?? "");
-    }));
+    const x = s.path && await open(s.path), r = x && readTable(readRows(x, strs));
     if (r) return r;
   }
   return null;
