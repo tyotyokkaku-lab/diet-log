@@ -1,6 +1,6 @@
 // 家計簿：口座・現金・合計がスプレッドシートと同じように自動で計算される
 (() => {
-  const APP_VERSION = '2027-01-01g';
+  const APP_VERSION = '2027-01-02a';
   const KEY = 'kakeibo.v1';
   let keiOpen = null; // 経費の勘定科目で開いているもの
   let salCtx = null; // 報酬の月ごと表の中身（タップで内訳を出すため）
@@ -1572,13 +1572,16 @@
     const left = cur ? daysLeft() : 0;
     const mine = db.entries.filter((e) => e.date.startsWith(ym));
     const carried = carriedInto(ym);
-    // 持ちこした行で「払」を押した分は、同じ名前の今月の行からは引かない
-    const cpByName = {};
-    carried.forEach((c) => { cpByName[c.name] = (cpByName[c.name] || 0) + (m.cpaid[c.ckey] || 0); });
-    // その月にもう記録した分（未・カードは除く）は払ったものとして引く
-    const paid = (name) => Math.max(0, mine.filter((e) => e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.wallet !== 'pay' && e.wallet !== 'none' && e.item === name).reduce((a, e) => a + e.amount, 0) - (cpByName[name] || 0));
+    // その月にもう記録した分（未・カードは除く）は払ったものとして引く。
+    // 同じ名前の持ちこし（前月分）があれば、先にそちらに充てて、残りを今月の行に充てる
+    const pool = {};
+    mine.forEach((e) => { if (e.kind === 'out' && !e.pend && e.wallet !== 'card' && e.wallet !== 'pay' && e.wallet !== 'none') pool[e.item] = (pool[e.item] || 0) + e.amount; });
+    const paid = (name) => Math.max(0, pool[name] || 0);
     const rows = carried.map((c) => {
-      const done = !!m.done[c.ckey], cp = m.cpaid[c.ckey] || 0;
+      const done = !!m.done[c.ckey];
+      // 「済」にした持ちこしは「払」で記録した分だけ、まだの持ちこしは金額まで充てる
+      const cp = Math.min(done ? m.cpaid[c.ckey] || 0 : c.amt, paid(c.name));
+      pool[c.name] = paid(c.name) - cp;
       return { key: c.ckey, when: prevYm(ym) === c.src ? '前月' : `${+c.src.slice(5)}月`, name: c.name, wallet: (m.wal || {})[c.ckey] || c.wallet, amt: c.amt, rem: done ? 0 : Math.max(0, c.amt - cp), done, carried: true, src: c.src, paidSoFar: cp };
     });
     // 金額が決まっていない支払い（メルカードなど）は、家計簿に同じ項目の「未」があればその金額を使う。なければ「未定」
