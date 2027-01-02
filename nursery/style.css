@@ -77,3 +77,9 @@ ol{margin:6px 0;padding-left:1.5em;font-size:14px}
 details .row{margin:6px 0}
 .hit .past{display:block;font-size:15px;color:var(--fg)}
 .hit .cp{display:block;width:100%;margin-top:10px}
+/* 答え・回数・名前・コピーの4つに分けて見えるように間をあける */
+.hit .ans{margin-bottom:12px}
+.hit .name{margin-top:16px;font-size:25px;line-height:1.35}
+.hit .meta{margin-top:4px}
+.hit .cp{margin-top:18px}
+.hit .ans+.name{margin-top:0}
