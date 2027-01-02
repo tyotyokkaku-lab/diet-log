@@ -6,7 +6,7 @@
   <script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script>
   <style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
   <script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script>
-  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0))return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
+  <style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script>
   <title>内税計算</title>
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="内税計算">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=2027-01-02a">
 </head>
 <body>
   <!-- 内税計算 -->
@@ -119,6 +119,17 @@
     </details>
   </main>
 
+  <!-- 設定 -->
+  <main id="view-set" class="view" hidden>
+    <h1>設定</h1>
+    <section class="upd">
+      <h2>アプリの更新</h2>
+      <p>今のバージョン <span id="appVersion"></span></p>
+      <button type="button" id="forceUpdate">最新バージョンに更新</button>
+      <p class="upd-note">入れた金額や単価は消えません。</p>
+    </section>
+  </main>
+
   <nav class="tabbar">
     <button type="button" data-view="tax">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M8 6h8v3H8z M8 12h2v2H8z M11 12h2v2h-2z M14 12h2v2h-2z M8 16h2v2H8z M11 16h2v2h-2z M14 16h2v2h-2z"/></svg>
@@ -128,7 +139,11 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v10H2z M14 9h4l3 3v4h-7z M6 19a2 2 0 1 0 0-.01z M17 19a2 2 0 1 0 0-.01z"/></svg>
       現場計算
     </button>
+    <button type="button" data-view="set">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10 M17 7h4 M3 17h4 M11 17h10"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+      設定
+    </button>
   </nav>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=2027-01-02a"></script>
 </body>
 </html>

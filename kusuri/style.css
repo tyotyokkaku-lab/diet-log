@@ -194,3 +194,5 @@ html, body { overflow-x: hidden; }
 
 /* ダブルタップでの拡大を防ぐ */
 html, body, button, input, select, textarea, label, a { touch-action: manipulation; }
+
+.update { display: block; width: 100%; min-height: 48px; margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; background: none; font-size: 16px; font-weight: 700; }

@@ -16,7 +16,9 @@ h1{font-size:25px;text-align:center;margin:4px 0 0}
 .big{display:block;width:100%;min-height:54px;border-radius:27px;background:#d6336c;color:#fff;font-size:20px;box-shadow:0 4px 0 #a02050}
 .big:active{transform:translateY(3px);box-shadow:0 1px 0 #a02050}
 .big.sub{background:#fff;color:#6b2f52;box-shadow:0 4px 0 #f3b6cb}
-.ver{text-align:center;font-size:12px;margin:0;color:#8f5574}
+#toSet{min-height:44px;margin:-4px auto -8px;padding:0 20px;font-size:14px;color:#8f5574}
+#set{padding-top:16px}#set .ver{margin:0 0 16px}#set .big+.ver{margin:18px 0 0}
+.ver{text-align:center;font-size:14px;margin:0;color:#8f5574}
 .empty{text-align:center;padding:60px 0;grid-column:1/-1}
 #photos{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:4px}
 #photos button{background:#fff;border-radius:14px;padding:7px 7px 24px;box-shadow:0 3px 0 #f3b6cb}

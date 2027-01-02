@@ -58,6 +58,11 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-of
 .arc-col li .yen,.arc-col .tot .yen{font-family:var(--mono);white-space:nowrap}
 .arc-col .tot{margin-top:auto;border-top:1.5px solid var(--c);padding-top:4px;display:flex;justify-content:space-between;font-weight:700;font-size:.85rem}
 
+/* settings */
+.upd{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.upd h2{font-size:1.05rem;margin:0}.upd p{margin:0}.upd .upd-note{color:var(--muted);font-size:.85rem}
+.upd button{background:var(--ink);color:var(--bg);border:0;border-radius:10px;min-height:48px;font-weight:700;cursor:pointer}
+
 /* record */
 .rec{display:flex;flex-direction:column;align-items:center}
 .rec-btn{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:9px 28px;font-weight:700;cursor:pointer}
@@ -138,6 +143,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-of
   <nav class="tabs" role="tablist" aria-label="表示の切り替え">
     <button type="button" role="tab" id="tabIn" aria-selected="true" aria-controls="viewIn">入力</button>
     <button type="button" role="tab" id="tabData" aria-selected="false" aria-controls="viewData">過去</button>
+    <button type="button" role="tab" id="tabSet" aria-selected="false" aria-controls="viewSet">設定</button>
   </nav>
 
   <div id="viewIn" class="view" role="tabpanel" aria-labelledby="tabIn">
@@ -193,6 +199,15 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-of
 
   <div id="viewData" class="view" role="tabpanel" aria-labelledby="tabData" hidden>
     <div id="archives"><p class="none">読み込み中…</p></div>
+  </div>
+
+  <div id="viewSet" class="view" role="tabpanel" aria-labelledby="tabSet" hidden>
+    <section class="upd">
+      <h2>アプリの更新</h2>
+      <p>今のバージョン <span>__BUILD__</span></p>
+      <button type="button" id="upd">最新バージョンに更新</button>
+      <p class="upd-note">入力した費用や過去の記録は消えません。</p>
+    </section>
   </div>
 
   <div class="foot">
@@ -261,9 +276,8 @@ function render(){
 // タブとデータ
 function showTab(t){
   const d=t==="data";
-  $("tabIn").setAttribute("aria-selected",String(!d));$("tabData").setAttribute("aria-selected",String(d));
-  $("viewIn").hidden=d;$("viewData").hidden=!d;
-  try{localStorage.setItem("warikan-tab",t)}catch(e){}
+  for(const [n,k] of [["In","in"],["Data","data"],["Set","set"]]){$("tab"+n).setAttribute("aria-selected",String(t===k));$("view"+n).hidden=t!==k}
+  if(t!=="set")try{localStorage.setItem("warikan-tab",t)}catch(e){}
   if(d)loadArchives();
 }
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -302,7 +316,9 @@ function initArcDelete(){
 }
 function initTabs(){
   initRecord();initArcDelete();
-  $("tabIn").onclick=()=>showTab("in");$("tabData").onclick=()=>showTab("data");
+  $("tabIn").onclick=()=>showTab("in");$("tabData").onclick=()=>showTab("data");$("tabSet").onclick=()=>showTab("set");
+  $("upd").onclick=()=>location.reload(); // ページは保存されない（no-store）ので、読み込み直せば必ず最新になる
+
   let t="in";try{t=localStorage.getItem("warikan-tab")||"in"}catch(e){}
   showTab(t);
 }

@@ -167,3 +167,13 @@ input, .box, .stepper button { min-height: 48px; padding-top: 8px; padding-botto
 .settings[open] summary { margin-bottom: 12px; }
 main.view { padding-top: calc(env(safe-area-inset-top, 0px) + 14px); }
 h1 { margin-bottom: 14px; }
+
+/* ---- 設定 ---- */
+.upd { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--box); }
+.upd h2 { font-size: 17px; margin: 0 0 6px; }
+.upd p { margin: 0 0 14px; font-size: 16px; }
+.upd button {
+  width: 100%; min-height: 52px; font: inherit; font-size: 17px; font-weight: 700;
+  border: 1px solid var(--accent); border-radius: 8px; background: none; color: var(--accent);
+}
+.upd .upd-note { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
