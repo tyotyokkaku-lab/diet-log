@@ -17,13 +17,3 @@ export function search(list, q) {
     loose(d.name).includes(words.join("")) ||
     tokens(d.name).reverse().map(loose).join("").includes(words.join(""))); // 「名 姓」の順で入っていても「姓名」でさがせる
 }
-
-// ---------- 貼り付けた文字を1行ずつ名前とIDに分ける（両方ある行だけ使う）
-const ID = /^(?:(?=.*\d)(?=.*[A-Z])[A-Z0-9]{8,20}|A[A-Z]{11,15})$/;
-export function parse(text) {
-  return nfkc(text).split(/\r?\n/).map((line) => {
-    let id = "";
-    const rest = line.split(/[\s,、]+/).filter((w) => { if (!id && ID.test(w)) { id = w; return false; } return w && !/^\d+[.)]?$/.test(w); });
-    return { id, name: cleanName(rest.join(" ")) };
-  }).filter((r) => r.id && r.name);
-}

@@ -1,7 +1,7 @@
-import { search, parse, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02k";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02k";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02l";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02l";
 
-const APP_VERSION = "2027-01-02k";
+const APP_VERSION = "2027-01-02l";
 const BACKUP_KEY = "nursery.backupAt";
 
 const $ = (id) => document.getElementById(id);
@@ -88,25 +88,6 @@ $("n-del").onclick = async () => {
   try { await changeNames((m) => { delete m[$("n-id").textContent]; }); $("ndlg").close(); } catch { nameFail(); }
 };
 const kept = (n) => `名前は 新しく${num(n.added)}人 登録しました（登録ずみ ${num(n.known)}人）。`;
-async function addNames(list, from = []) {
-  const say = (t) => { $("nameMsg").textContent = t; };
-  if (!list.length) return say("名前と DP ID が一緒になった表が見つかりませんでした。");
-  try { say(kept(await keepNames(list)) + (from.length ? `読んだシート：${from.join("、")}` : "")); $("nameText").value = ""; } catch { say("保存できませんでした。もう一度試してください。"); }
-}
-$("nameAdd").onclick = () => {
-  const t = $("nameText").value, { names: n } = readText(t);
-  addNames(n.length ? n : parse(t)); // 表でなければ1行ずつ読む
-};
-$("namePick").onclick = () => $("nameFile").click();
-$("nameFile").onchange = async (ev) => {
-  const f = ev.target.files[0];
-  if (!f) return;
-  $("nameMsg").textContent = "読み込み中…";
-  await new Promise((r) => setTimeout(r, 50));
-  try { const r = await readFile(f); await addNames(r.names, r.from); }
-  catch (e) { $("nameMsg").textContent = /[ぁ-ん]/.test(e.message) ? e.message : "ファイルを読み込めませんでした。"; }
-  ev.target.value = "";
-};
 function useSheet(s) { sheet = s; if (s) for (const r of s.rows) r.q = looseId(r.id); } // q は検索用
 async function loadSheet() {
   try {
