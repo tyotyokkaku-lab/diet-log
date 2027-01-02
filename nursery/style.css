@@ -36,9 +36,6 @@ textarea{resize:vertical}
 .search{position:relative}
 .search #q{font-size:20px;min-height:56px;padding:8px 52px 8px 14px;border-radius:12px;background:var(--card);border:2px solid var(--head)}
 #clear{position:absolute;right:4px;top:4px;width:48px;height:48px;border:0;background:none;color:var(--muted);font-size:26px;line-height:1}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chips button{font:inherit;font-size:14px;min-height:40px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
-.chips button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 #hits{display:flex;flex-direction:column;gap:10px}
 .leaf{flex:none;width:1em;height:1.15em}
 .leaf .y{fill:var(--leaf-y)}.leaf .g{fill:var(--leaf-g)}
