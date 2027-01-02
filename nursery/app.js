@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02p";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02p";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02q";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02q";
 
-const APP_VERSION = "2027-01-02p";
+const APP_VERSION = "2027-01-02q";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -100,7 +100,7 @@ async function loadSheet() {
   } catch {}
 }
 const LV_CLS = { day1: "yes", lv1: "yes", lv2: "yes", done: "no", blank: "unk" };
-const LV_ANS = { day1: "Day1", lv1: "nursery Lv1", lv2: "nursery Lv2", done: "通常DP", blank: "回数が空欄です" };
+const LV_ANS = { day1: "Day1", lv1: "Nursery Lv1", lv2: "Nursery Lv2", done: "通常DP", blank: "回数が空欄です" };
 const isToday = () => sheet?.date === today();
 const turn = (r) => (r.n === null ? "" : `${isToday() ? "今日" : sheet.date ? jp(sheet.date) : "シートの日"}で${r.n + 1}回目`);
 const past = (r) => (r.n === null ? "" : `今まで${num(r.n)}回受託`);
@@ -360,7 +360,7 @@ function renderFind() {
       <span class="name" data-copy>${esc(name || r.id)}</span>
       <span class="meta">${esc([name && r.id, r.st, r.rg].filter(Boolean).join("　"))}</span>${copyBtn(r.id, name)}</div></div>`;
   }).join("") + more(inSheet.length) + rest.slice(0, MAX).map((r) => `<div class="hit unk"><div><span class="ans">${sheet ? "シートにいません" : "シートがまだです"}</span><span class="name" data-copy>${esc(r.name)}</span><span class="meta">${r.id}</span>${copyBtn(r.id, r.name)}</div></div>`).join("") + more(rest.length) ||
-    `<div class="none"><b>見つかりません</b><p>${sheet ? "シートにも「名前」にもいないので、" : "シートがまだ入っていないので、"}nursery かどうかは分かりません。</p></div>`;
+    `<div class="none"><b>見つかりません</b><p>${sheet ? "シートにも「名前」にもいないので、" : "シートがまだ入っていないので、"}Nursery かどうかは分かりません。</p></div>`;
 }
 // 貼り付けたらキーボードを閉じて、結果とコピーのボタンが見えるようにする。
 // キーボードアプリの履歴などから入れると貼り付けと分からないことがあるので、一度に8文字以上増えたときも閉じる
