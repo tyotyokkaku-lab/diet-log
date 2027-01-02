@@ -1,7 +1,7 @@
-import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02d";
-import { level, LEVEL, readTable, textTable, readFile } from "./sheet.js?v=2027-01-02d";
+import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02e";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02e";
 
-const APP_VERSION = "2027-01-02d";
+const APP_VERSION = "2027-01-02e";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const DB_KEY = "nursery.drivers";
 const DRAFT_KEY = "nursery.draft"; // sessionStorage：登録前の確認の途中
@@ -35,7 +35,11 @@ function change(fn) {
   const next = structuredClone(drivers), r = fn(next);
   try { localStorage.setItem(DB_KEY, JSON.stringify(next)); }
   catch { throw new Error("保存できませんでした。スマホの空き容量か、プライベートモードでないかを確認してください。"); }
+  // 名前か DP ID が新しくなった人は「名前」にも残す
+  const old = new Map(drivers.map((d) => [d.k, d]));
+  const fresh = next.filter((d) => d.id && (old.get(d.k)?.id !== d.id || old.get(d.k)?.name !== d.name));
   drivers = next; renderSheet();
+  if (fresh.length) keepNames(fresh).catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
   renderFind();
   return r;
@@ -43,6 +47,7 @@ function change(fn) {
 addEventListener("storage", (e) => { if (e.key === DB_KEY) { load(); renderFind(); if (rows) renderRows(); } });
 
 // ---------- データ（毎日入れ替えるシート）
+let names = {}; // ずっと残す名前 { DP ID: { name, d: 最後に確かめた日 } }
 let sheet = null, sheetFilter = "all";
 // 5万人分あると localStorage（約5MB）に入りきらないことがあるので、IndexedDB に入れる
 function sheetDb(mode, fn) {
@@ -57,6 +62,88 @@ function sheetDb(mode, fn) {
     };
   });
 }
+// いま保存されている中身を読んでから足すので、前からある人は消えない
+async function changeNames(fn) {
+  let next;
+  await sheetDb("readwrite", (st) => {
+    const g = st.get("names");
+    g.onsuccess = () => { next = g.result || {}; fn(next); st.put(next, "names"); };
+    return g;
+  });
+  names = next;
+  navigator.storage?.persist?.().catch(() => {});
+  renderNames(); renderSheet(); renderFind();
+}
+async function keepNames(list) {
+  const n = { added: 0, changed: 0 };
+  await changeNames((m) => {
+    for (const { id, name } of list) {
+      const o = m[id];
+      if (!o) n.added++; else if (!sameName(o.name, name)) n.changed++;
+      m[id] = { name, d: today() };
+    }
+  });
+  return n;
+}
+async function loadNames() {
+  try {
+    const m = await sheetDb("readonly", (st) => st.get("names"));
+    if (m) { names = m; renderNames(); renderSheet(); renderFind(); }
+    else { const l = drivers.filter((d) => d.id); if (l.length) await keepNames(l); } // この機能ができる前に登録した人
+  } catch { $("nameMsg").textContent = "名前のデータを読み込めませんでした。アプリを開き直してください。"; }
+}
+const nameOf = (id) => drivers.find((d) => d.id === id)?.name || names[id]?.name || "";
+const nameRows = () => Object.entries(names).map(([id, v]) => ({ id, name: v.name }));
+function renderNames() {
+  const q = $("nq").value.trim(), all = nameRows(), list = (q ? search(all, q) : all).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  $("name-n").textContent = `${num(all.length)}人`;
+  $("nq").hidden = !all.length;
+  $("nameList").innerHTML = list.length ? `<ul class="list">${list.slice(0, 300).map((r) => `<li><button data-id="${esc(r.id)}"><span class="who"><span class="name">${esc(r.name)}</span><span class="meta">${esc(r.id)}</span></span></button></li>`).join("")}</ul>${list.length > 300 ? `<p class="hint">ほかに${num(list.length - 300)}人います。上の欄でしぼれます。</p>` : ""}`
+    : `<p class="hint">${all.length ? "あてはまる人はいません。" : "まだだれもいません。"}</p>`;
+}
+$("nq").oninput = renderNames;
+$("nameList").onclick = (e) => {
+  const b = e.target.closest("[data-id]");
+  if (!b) return;
+  $("n-id").textContent = b.dataset.id; $("n-name").value = names[b.dataset.id].name; $("n-msg").textContent = "";
+  $("ndlg").showModal();
+};
+$("n-cancel").onclick = () => $("ndlg").close();
+const nameFail = () => { $("n-msg").textContent = "保存できませんでした。もう一度試してください。"; };
+$("nform").onsubmit = async (e) => {
+  e.preventDefault();
+  const id = $("n-id").textContent, name = cleanName($("n-name").value);
+  if (!name) { $("n-msg").textContent = "名前を入れてください。"; return; }
+  try {
+    await changeNames((m) => { m[id] = { name, d: today() }; });
+    if (drivers.some((d) => d.id === id && d.name !== name)) change((l) => { const d = l.find((x) => x.id === id); setDriver(d, { name }, today()); });
+    $("ndlg").close();
+  } catch { nameFail(); }
+};
+$("n-del").onclick = async () => {
+  if (!confirm(`「${$("n-name").value}」を「名前」から消しますか？`)) return;
+  try { await changeNames((m) => { delete m[$("n-id").textContent]; }); $("ndlg").close(); } catch { nameFail(); }
+};
+const kept = (n) => `名前は ${num(n.added)}人 増えました${n.changed ? `（名前が変わった人 ${num(n.changed)}人）` : ""}。`;
+async function addNames(list, from = []) {
+  const say = (t) => { $("nameMsg").textContent = t; };
+  if (!list.length) return say("名前と DP ID が一緒になった表が見つかりませんでした。");
+  try { say(kept(await keepNames(list)) + (from.length ? `読んだシート：${from.join("、")}` : "")); $("nameText").value = ""; } catch { say("保存できませんでした。もう一度試してください。"); }
+}
+$("nameAdd").onclick = () => {
+  const t = $("nameText").value, { names: n } = readText(t);
+  addNames(n.length ? n : parse(t).filter((r) => r.id && r.name).map(({ id, name }) => ({ id, name }))); // 表でなければ1行ずつ読む
+};
+$("namePick").onclick = () => $("nameFile").click();
+$("nameFile").onchange = async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  $("nameMsg").textContent = "読み込み中…";
+  await new Promise((r) => setTimeout(r, 50));
+  try { const r = await readFile(f); await addNames(r.names, r.from); }
+  catch (e) { $("nameMsg").textContent = /[ぁ-ん]/.test(e.message) ? e.message : "ファイルを読み込めませんでした。"; }
+  ev.target.value = "";
+};
 function useSheet(s) { sheet = s; if (s) for (const r of s.rows) r.q = looseId(r.id); } // q は検索用
 async function loadSheet() {
   try {
@@ -77,25 +164,27 @@ function renderSheet() {
   for (const r of sheet.rows) n[level(r.n)] = (n[level(r.n)] || 0) + 1;
   if (sheetFilter !== "all" && !n[sheetFilter]) sheetFilter = "all";
   const list = sheet.rows.filter((r) => sheetFilter === "all" || level(r.n) === sheetFilter);
-  const names = new Map(drivers.filter((d) => d.id).map((d) => [d.id, d.name]));
+  const reg = new Map(drivers.filter((d) => d.id).map((d) => [d.id, d.name]));
   $("sheetView").innerHTML = `${stale()}<h2>${sheet.date ? jp(sheet.date) + " のシート" : "入っているシート"}　${num(sheet.rows.length)}人</h2>
     <div class="chips">${[["all", "すべて", sheet.rows.length], ...Object.keys(LEVEL).filter((k) => n[k]).map((k) => [k, LEVEL[k], n[k]])].map(([k, t, c]) => `<button data-lv="${k}" aria-pressed="${sheetFilter === k}">${t} ${num(c)}</button>`).join("")}</div>
-    <ul class="list">${list.slice(0, 300).map((r) => { const lv = level(r.n), name = names.get(r.id); return `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(name || r.id)}</span><span class="meta">${esc([name && r.id, r.st, r.rg, turn(r), past(r)].filter(Boolean).join("　"))}</span></span><span class="tag ${LV_CLS[lv]}">${LV_CLS[lv] === "yes" ? LEAF : ""}${LEVEL[lv]}</span></div></li>`; }).join("")}</ul>
+    <ul class="list">${list.slice(0, 300).map((r) => { const lv = level(r.n), name = reg.get(r.id) || names[r.id]?.name; return `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(name || r.id)}</span><span class="meta">${esc([name && r.id, r.st, r.rg, turn(r), past(r)].filter(Boolean).join("　"))}</span></span><span class="tag ${LV_CLS[lv]}">${LV_CLS[lv] === "yes" ? LEAF : ""}${LEVEL[lv]}</span></div></li>`; }).join("")}</ul>
     ${list.length > 300 ? `<p class="hint">ほかに${num(list.length - 300)}人います。「さがす」でさがせます。</p>` : ""}`;
 }
 $("sheetView").onclick = (e) => { const b = e.target.closest("[data-lv]"); if (b) { sheetFilter = b.dataset.lv; renderSheet(); } };
 const num = (n) => n.toLocaleString("ja-JP");
 function sheetMsg(t, err) { $("sheetMsg").textContent = t; $("sheetMsg").classList.toggle("err", !!err); }
 // 読めなかったときは、前のシートをそのまま残す
-async function setSheet(s) {
-  if (!s) return sheetMsg("シートを読み取れませんでした。dp_id と 365days_blocks_attended の列があるシートか確かめてください。", true);
-  let kept = true;
-  try { await sheetDb("readwrite", (st) => st.put(s, "now")); localStorage.removeItem("nursery.sheet"); } catch { kept = false; }
+async function setSheet({ sheet: s, names: list, from = [] }) {
+  let tail = "";
+  if (list.length) try { tail = kept(await keepNames(list)) + (from.length ? `（${from.join("、")}）` : ""); } catch { tail = "名前は保存できませんでした。"; }
+  if (!s) return sheetMsg(tail + "シートを読み取れませんでした。dp_id と 365days_blocks_attended の列があるシートか確かめてください。", true);
+  let saved = true;
+  try { await sheetDb("readwrite", (st) => st.put(s, "now")); localStorage.removeItem("nursery.sheet"); } catch { saved = false; }
   useSheet(s); sheetFilter = "all";
-  sheetMsg(`${num(s.rows.length)}人分を入れました。「さがす」で調べられます。` + (kept ? "" : "ただし保存できなかったので、アプリを閉じると消えます。"), !kept);
+  sheetMsg(`${num(s.rows.length)}人分を入れました。「さがす」で調べられます。` + (saved ? "" : "ただしシートは保存できなかったので、アプリを閉じると消えます。") + (tail || "名前と DP ID の表は、ありませんでした。"), !saved);
   renderSheet(); renderFind();
 }
-const pasteSheet = (text) => setSheet(readTable(textTable(text)));
+const pasteSheet = (text) => setSheet(readText(text));
 $("sheetPaste").onclick = async () => {
   let text;
   try { text = await navigator.clipboard.readText(); } catch { return sheetMsg("貼り付けできませんでした。下の欄を長押しして「ペースト」してください。", true); }
@@ -127,16 +216,16 @@ function renderFind() {
   if (broken) { $("hits").innerHTML = `<div class="none"><b>データを読み込めません</b><p>保存されたデータが壊れているようです。中身はそのまま残してあります。</p></div>`; return; }
   const byName = (a, b) => a.name.localeCompare(b.name, "ja");
   if (q) {
-    const found = search(drivers, q).sort(byName), qid = queryId(q), ids = new Set(found.map((d) => d.id).filter(Boolean));
+    const found = search(drivers, q).sort(byName), qid = queryId(q), known = search(nameRows(), q).sort(byName), ids = new Set([...found, ...known].map((d) => d.id).filter(Boolean));
     // シートにいる人はシートの回数で答える。名前は、同じ DP ID で登録した人から付ける
     const inSheet = (sheet?.rows || []).filter((r) => (qid && r.q.includes(qid)) || ids.has(r.id));
-    const sheetIds = new Set(inSheet.map((r) => r.id)), hits = found.filter((d) => !sheetIds.has(d.id));
+    const sheetIds = new Set(inSheet.map((r) => r.id)), hits = found.filter((d) => !sheetIds.has(d.id)), rest = known.filter((r) => !sheetIds.has(r.id) && !drivers.some((d) => d.id === r.id));
     const top = inSheet.slice(0, 50).map((r) => {
       const lv = level(r.n), d = drivers.find((x) => x.id === r.id);
       return `<button class="hit ${LV_CLS[lv]}" ${d ? `data-k="${esc(d.k)}"` : `data-new="${r.id}"`}>${LV_CLS[lv] === "yes" ? LEAF : ""}<div>
       <span class="ans">${LV_ANS[lv]}</span>${turn(r) ? `<span class="turn">${turn(r)}</span><span class="past">${past(r)}</span>` : ""}
-      <span class="name">${esc(d?.name || r.id)}</span>
-      <span class="meta">${esc([d && r.id, r.st, r.rg, d?.memo].filter(Boolean).join("　"))}</span></div></button>`;
+      <span class="name">${esc(nameOf(r.id) || r.id)}</span>
+      <span class="meta">${esc([nameOf(r.id) && r.id, r.st, r.rg, d?.memo].filter(Boolean).join("　"))}</span></div></button>`;
     }).join("") + (inSheet.length > 50 ? `<p class="hint">ほかに${num(inSheet.length - 50)}人います。もう少し長く入れてください。</p>` : "");
     if (inSheet.length) { $("hits").innerHTML = stale() + top + (hits.length ? `<h2>シートにいない、登録した人</h2>` : ""); } else $("hits").innerHTML = sheet && hits.length ? `<p class="hint">シートにはいません。登録した内容を出しています。</p>` : "";
     $("hits").innerHTML += hits.slice(0, 50).map((d) => `<button class="hit ${CLS[d.st]}" data-k="${esc(d.k)}">${d.st === "yes" ? LEAF : ""}<div>
@@ -144,7 +233,8 @@ function renderFind() {
       <span class="name">${esc(d.name)}</span>
       <span class="meta">${[d.id, since(d), d.memo].filter(Boolean).map(esc).join("　")}</span></div></button>`).join("") +
       (hits.length > 50 ? `<p class="hint">ほかに${hits.length - 50}人います。もう少し長く入れてください。</p>` : "") +
-      (hits.length || inSheet.length ? "" : `<div class="none"><b>${sheet ? "シートにも登録にもいません" : "登録がありません"}</b><p>nursery かどうかは、まだ分かりません。</p><button class="btn primary" id="addq">「${esc(q)}」を登録する</button></div>`);
+      rest.slice(0, 50).map((r) => `<button class="hit unk" data-new="${r.id}"><div><span class="ans">${sheet ? "シートにいません" : "シートがまだです"}</span><span class="name">${esc(r.name)}</span><span class="meta">${r.id}</span></div></button>`).join("") +
+      (hits.length || inSheet.length || rest.length ? "" : `<div class="none"><b>${sheet ? "シートにも登録にもいません" : "登録がありません"}</b><p>nursery かどうかは、まだ分かりません。</p><button class="btn primary" id="addq">「${esc(q)}」を登録する</button></div>`);
     return;
   }
   const list = drivers.filter((d) => filter === "all" || d.st === filter).sort(byName);
@@ -166,7 +256,7 @@ $("hits").onclick = (e) => {
     const [r] = parse($("q").value); // ID らしければ ID の欄に入れる
     return openForm(null, r || { name: $("q").value });
   }
-  if (b.dataset.new) return openForm(null, { id: b.dataset.new, st: LV_CLS[level(sheet.rows.find((r) => r.id === b.dataset.new)?.n ?? null)] === "no" ? "no" : "yes" });
+  if (b.dataset.new) return openForm(null, { id: b.dataset.new, name: nameOf(b.dataset.new), st: LV_CLS[level((sheet?.rows || []).find((r) => r.id === b.dataset.new)?.n ?? null)] === "no" ? "no" : "yes" });
   openForm(drivers.find((d) => d.k === b.dataset.k));
 };
 
@@ -375,8 +465,9 @@ $("file").onchange = async (ev) => {
 function renderBackup() { const d = readKey(BACKUP_KEY); $("backupAt").textContent = d ? jp(d) : "まだしていません"; }
 $("export").onclick = async () => {
   load();
-  if (broken || !drivers.length) { $("backupMsg").textContent = broken ? "データを読み込めないため書き出せません。" : "まだデータがありません。"; return; }
-  const file = new File([JSON.stringify({ app: "nursery", at: today(), drivers }, null, 1)], `nursery-${today()}.txt`, { type: "text/plain" });
+  const nn = Object.keys(names).length;
+  if (broken || !(drivers.length || nn)) { $("backupMsg").textContent = broken ? "データを読み込めないため書き出せません。" : "まだデータがありません。"; return; }
+  const file = new File([JSON.stringify({ app: "nursery", at: today(), drivers, names }, null, 1)], `nursery-${today()}.txt`, { type: "text/plain" });
   try {
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
     else {
@@ -385,7 +476,7 @@ $("export").onclick = async () => {
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     }
     localStorage.setItem(BACKUP_KEY, today());
-    $("backupMsg").textContent = `${drivers.length}人分を書き出しました。`; renderBackup();
+    $("backupMsg").textContent = `登録 ${drivers.length}人・名前 ${num(nn)}人を書き出しました。`; renderBackup();
   } catch (e) { $("backupMsg").textContent = e.name === "AbortError" ? "書き出しをやめました。" : "書き出せませんでした。"; }
 };
 $("import").onclick = () => $("importFile").click();
@@ -397,8 +488,17 @@ $("importFile").onchange = async (ev) => {
     try { d = JSON.parse(await f.text()); } catch {}
     if (d?.app !== "nursery" || !Array.isArray(d.drivers) || !d.drivers.every(valid)) throw new Error("このアプリで書き出したファイルではないようです。");
     const n = change((list) => merge(list, d.drivers));
+    let more = 0;
+    await changeNames((m) => {
+      for (const [id, v] of Object.entries(d.names || {})) {
+        if (cleanId(id) !== id || typeof v?.name !== "string" || !cleanName(v.name)) continue;
+        const o = m[id], day = /^\d{4}-\d{2}-\d{2}$/.test(v.d) ? v.d : "";
+        if (!o) more++;
+        if (!o || day > o.d) m[id] = { name: cleanName(v.name), d: day };
+      }
+    });
     refreshRows();
-    $("backupMsg").textContent = `戻しました（足した人 ${n.added}人・新しくした人 ${n.updated}人）。`;
+    $("backupMsg").textContent = `戻しました（足した人 ${n.added}人・新しくした人 ${n.updated}人・名前 ${num(more)}人）。`;
   } catch (e) { $("backupMsg").textContent = e.message; }
   ev.target.value = "";
 };
@@ -421,12 +521,12 @@ $("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Da
 
 function showTab(t) {
   if (t === "find" || t === "data") { renderFind(); renderSheet(); } // 日付が変わっていたら出しなおす
-  for (const k of ["find", "data", "add", "set"]) { $("pane-" + k).hidden = k !== t; $("tab-" + k).setAttribute("aria-selected", k === t); }
+  for (const k of ["find", "data", "name", "add", "set"]) { $("pane-" + k).hidden = k !== t; $("tab-" + k).setAttribute("aria-selected", k === t); }
   scrollTo(0, 0);
 }
-for (const k of ["find", "data", "add", "set"]) $("tab-" + k).onclick = () => showTab(k);
+for (const k of ["find", "data", "name", "add", "set"]) $("tab-" + k).onclick = () => showTab(k);
 
-load(); loadSheet(); renderSheet(); renderFind(); renderRows(); renderKey(); renderBackup();
+load(); loadSheet(); loadNames(); renderNames(); renderSheet(); renderFind(); renderRows(); renderKey(); renderBackup();
 
 // 公開中の最新版と違えば読み込み直す（Safariが古いページを覚えていることがあるため）
 (async () => {
