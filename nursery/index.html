@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Nurseryチェック">
-  <link rel="stylesheet" href="style.css?v=2027-01-02k">
+  <link rel="stylesheet" href="style.css?v=2027-01-02l">
 </head>
 <body>
 <header>
@@ -55,16 +55,8 @@
 </div>
 
 <div class="pane" id="pane-name" role="tabpanel" aria-labelledby="tab-name" hidden>
-  <section class="card">
-    <h2>名前と DP ID <span class="n" id="name-n"></span></h2>
-    <p class="hint">ここはシートを入れ替えても消えません。「データ」で入れたファイルから、まだいない人だけを自動で足していきます。</p>
-    <details><summary>名簿から足す</summary>
-      <div class="row"><button class="btn" id="namePick">名簿のExcelファイルを選ぶ</button></div>
-      <input type="file" id="nameFile" hidden>
-      <textarea id="nameText" rows="3" autocomplete="off" aria-label="名前と DP ID の貼り付け" placeholder="または、名前と DP ID を1行に1人ずつ貼り付け"></textarea>
-      <div class="row"><button class="btn" id="nameAdd">貼り付けた人を足す</button></div></details>
-    <p id="nameMsg" class="status" role="status"></p>
-  </section>
+  <h2>名前と DP ID　<span id="name-n"></span></h2>
+  <p id="nameMsg" class="status err" role="status"></p>
   <input id="nq" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="名前か DP ID でしぼる" aria-label="名前か DP ID でしぼる">
   <div id="nameList"></div>
 </div>
@@ -93,6 +85,6 @@
     <button type="button" class="link" id="n-del">この人を消す</button>
   </form>
 </dialog>
-<script type="module" src="app.js?v=2027-01-02k"></script>
+<script type="module" src="app.js?v=2027-01-02l"></script>
 </body>
 </html>
