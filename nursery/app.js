@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02s";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02s";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02t";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02t";
 
-const APP_VERSION = "2027-01-02s";
+const APP_VERSION = "2027-01-02t";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -65,11 +65,13 @@ function renderNames() {
   const q = $("nq").value.trim(), all = nameRows(), list = (q ? search(all, q) : all).sort((a, b) => a.name.localeCompare(b.name, "ja"));
   $("name-n").textContent = `${num(all.length)}人`; $("total").textContent = `名前 ${num(all.length)}人`;
   $("nq").hidden = !all.length;
-  $("nameList").innerHTML = list.length ? `<ul class="list">${list.slice(0, 300).map((r) => `<li><button data-id="${esc(r.id)}"><span class="who"><span class="name">${esc(r.name)}</span><span class="meta">${esc(r.id)}</span></span></button></li>`).join("")}</ul>${list.length > 300 ? `<p class="hint">ほかに${num(list.length - 300)}人います。上の欄でしぼれます。</p>` : ""}`
+  $("nameList").innerHTML = list.length ? `<ul class="list">${list.slice(0, 300).map((r) => `<li class="two"><button data-id="${esc(r.id)}"><span class="who"><span class="name">${esc(r.name)}</span><span class="meta">${esc(r.id)}</span></span></button><button class="lcp" data-cp="${esc(`${r.id} ${r.name}`)}" aria-label="${esc(r.name)} のIDと名前をコピー">コピー</button></li>`).join("")}</ul>${list.length > 300 ? `<p class="hint">ほかに${num(list.length - 300)}人います。上の欄でしぼれます。</p>` : ""}`
     : `<p class="hint">${all.length ? "あてはまる人はいません。" : "まだだれもいません。"}</p>`;
 }
 $("nq").oninput = renderNames;
 $("nameList").onclick = (e) => {
+  const cp = e.target.closest("[data-cp]");
+  if (cp) return copyText(cp, cp.dataset.cp); // 「ID 名前」の順
   const b = e.target.closest("[data-id]");
   if (!b) return;
   $("n-id").textContent = b.dataset.id; $("n-name").value = names[b.dataset.id].name; $("n-msg").textContent = "";
