@@ -1,8 +1,11 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02l";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02l";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02m";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02m";
 
-const APP_VERSION = "2027-01-02l";
+const APP_VERSION = "2027-01-02m";
 const BACKUP_KEY = "nursery.backupAt";
+const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
+const KEY_KEY = "nursery.apiKey";
+const OTHER_KEYS = ["meibo.apiKey", "dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -53,7 +56,7 @@ async function keepNames(list) {
 async function loadNames() {
   try {
     const m = await sheetDb("readonly", (st) => st.get("names"));
-    if (m) { names = m; renderNames(); renderSheet(); renderFind(); }
+    if (m) { names = m; renderNames(); renderSheet(); renderFind(); refreshShot(); }
   } catch { $("nameMsg").textContent = "名前のデータを読み込めませんでした。アプリを開き直してください。"; }
 }
 const nameOf = (id) => names[id]?.name || "";
@@ -146,6 +149,166 @@ $("sheetFile").onchange = async (ev) => {
   ev.target.value = "";
 };
 
+// ---------- 写真の読み取り
+const readKey = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };
+const otherKey = () => OTHER_KEYS.map(readKey).find(Boolean) || "";
+const getKey = () => readKey(KEY_KEY) || otherKey();
+function toJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      // 小さい漢字まで読めるように、AIが見られる一番大きいサイズ（長辺2576px）にする
+      const sc = Math.min(1, 2576 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+      cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+      const c = cv.getContext("2d");
+      c.fillStyle = "#fff"; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+      const out = cv.toDataURL("image/jpeg", 0.88);
+      out.startsWith("data:image/jpeg") ? resolve(out.split(",")[1]) : reject(new Error("画像の変換に失敗しました。"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("画像を読み込めませんでした。別の写真で試してください。")); };
+    img.src = url;
+  });
+}
+const str = (description) => ({ type: "string", description });
+const obj = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+const SCHEMA = obj({ rows: { type: "array", items: obj({
+  name: str("DP名・Transporter Name などの名前。空欄や「0」の行は空文字"),
+  id: str("DP ID・Transporter ID。なければ空文字"),
+  unsure: { type: "boolean", description: "名前かIDの文字に自信がないとき true" },
+}) } });
+const PROMPT = `配達ドライバーの一覧が写った写真です。表の各行を、上から順に1行も飛ばさずに書き写してください。手書きの書き込みは無視してください。
+- 名前と DP ID は写っている字のとおりに書き写してください。姓と名の順番や間の空白もそのままにします。よくある名前に直したり、異体字を別の字に置き換えたりしないでください。
+- DP ID は英数字です。0 と O、1 と I などに注意し、少しでも迷ったら unsure を true にしてください。IDの一部が切れているときは空文字にしてください。
+- 見出しの行は入れないでください。写っていない行を想像で足さないでください。ドライバーの一覧でなければ rows を空にしてください。`;
+async function readPhoto(Anthropic, client, data) {
+  let res;
+  try {
+    res = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data } }, { type: "text", text: PROMPT }] }],
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new Error("APIキーが正しくないようです。「設定」で確認してください。");
+    if (e instanceof Anthropic.RateLimitError) throw new Error("混み合っています。少し待ってからもう一度試してください。");
+    if (e instanceof Anthropic.APIConnectionError) throw new Error("通信できませんでした。電波の状態を確認してください。");
+    if (e instanceof Anthropic.APIError && e.status === 400 && /credit|balance/i.test(e.message)) throw new Error("APIのクレジット残高が足りないようです。");
+    if (e instanceof Anthropic.APIError) throw new Error(`AIの呼び出しに失敗しました（${e.status ?? ""}）：${e.message}`);
+    throw e;
+  }
+  if (res.stop_reason === "max_tokens") throw new Error("行が多すぎて途中で切れました。写真を分けて試してください。");
+  if (res.stop_reason !== "end_turn") throw new Error("AIが読み取れませんでした。別の写真で試してください。");
+  let out;
+  try { out = JSON.parse([...res.content].reverse().find((b) => b.type === "text").text).rows; }
+  catch { throw new Error("AIの回答を受け取れませんでした。もう一度試してください。"); }
+  return out.map((r) => ({ name: cleanName(r.name), id: cleanId(r.id), unsure: r.unsure })).filter((r) => !/^0?$/.test(r.name));
+}
+
+// 読み取ったIDを、入っているシートのIDと照らし合わせる（1文字でも違うと別の人になるため）
+function checkId(id) {
+  if (!sheet || !id || sheet.rows.some((r) => r.id === id)) return { id, note: "", ok: true };
+  const q = looseId(id), same = sheet.rows.filter((r) => r.q === q);
+  if (same.length === 1) return { id: same[0].id, note: "O と 0、I と 1 などの読み違いを、シートのIDに合わせて直しました", ok: true };
+  const near = sheet.rows.filter((r) => { // 1文字だけ違うID
+    if (r.q.length !== q.length) return false;
+    let d = 0;
+    for (let i = 0; i < q.length && d < 2; i++) if (r.q[i] !== q[i]) d++;
+    return d === 1;
+  });
+  if (near.length === 1) return { id: near[0].id, note: `「${id}」と読めましたが、シートにある近いIDにしました。合っていたらチェックしてください`, ok: false };
+  return { id, note: "シートにないIDです。合っていたらチェックしてください", ok: false };
+}
+// 登録する前の確認。[{ id, name, note, on }]
+const DRAFT_KEY = "nursery.shot";
+let shot = null;
+try { const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null"); if (Array.isArray(d)) shot = d; } catch {}
+function saveShot() { try { shot ? sessionStorage.setItem(DRAFT_KEY, JSON.stringify(shot)) : sessionStorage.removeItem(DRAFT_KEY); } catch {} }
+const shotOk = (r) => /^[A-Z0-9]{8,20}$/.test(r.id) && !!r.name && !names[r.id];
+const shotNote = (r) => (!r.name ? "名前を入れてください" : !shotOk(r) ? (names[r.id] ? `登録ずみです（${names[r.id].name}）` : "DP ID を入れてください") : r.note);
+function renderShot() {
+  saveShot();
+  $("shot").hidden = !shot; $("photo").hidden = !!shot;
+  $("shotRows").innerHTML = (shot || []).map((r, i) => `<li data-i="${i}"><label class="pick"><input type="checkbox" data-p="on" aria-label="${esc(r.name)} を登録する"></label>
+    <div><input data-p="name" value="${esc(r.name)}" aria-label="名前" placeholder="名前" autocomplete="off"><input data-p="id" value="${esc(r.id)}" aria-label="DP ID" placeholder="DP ID" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><p class="note"></p></div></li>`).join("");
+  refreshShot();
+}
+// 入力中の欄は作り直さず、チェックと説明だけ直す
+function refreshShot() {
+  if (!shot) return;
+  let n = 0;
+  for (const li of $("shotRows").children) {
+    const r = shot[+li.dataset.i], c = li.querySelector("[type=checkbox]"), ok = shotOk(r);
+    c.checked = ok && r.on; c.disabled = !ok; n += c.checked;
+    li.querySelector(".note").textContent = shotNote(r);
+  }
+  $("shotGo").textContent = `${n}人を登録する`; $("shotGo").disabled = !n;
+}
+$("shotRows").onchange = (e) => {
+  const k = e.target.dataset.p, r = shot[+e.target.closest("li").dataset.i];
+  if (k === "on") r.on = e.target.checked;
+  else {
+    r[k] = e.target.value = k === "id" ? cleanId(e.target.value) : cleanName(e.target.value);
+    r.on = true;
+    if (k === "id") { const c = !sheet || sheet.rows.some((x) => x.id === r.id); r.on = c; r.note = c ? "" : "シートにないIDです。合っていたらチェックしてください"; }
+  }
+  saveShot(); refreshShot();
+};
+function shotMsg(t, err) { $("shotMsg").textContent = t; $("shotMsg").classList.toggle("err", !!err); }
+$("shotCancel").onclick = () => { if (confirm("登録せずにやめますか？")) { shot = null; shotMsg(""); renderShot(); } };
+$("shotGo").onclick = async () => {
+  try {
+    const n = await keepNames(shot.filter((r) => r.on && shotOk(r)));
+    shot = null; renderShot(); shotMsg(`新しく${num(n.added)}人 登録しました。`);
+  } catch { shotMsg("保存できませんでした。もう一度試してください。", true); }
+};
+$("photo").onclick = () => {
+  if (getKey()) return $("file").click();
+  showTab("set");
+  $("keyMsg").textContent = "スクショの読み取りには Claude の APIキーが必要です。ここに入れてください。";
+};
+$("file").onchange = async (ev) => {
+  const files = [...ev.target.files];
+  ev.target.value = "";
+  if (!files.length) return;
+  $("photo").disabled = true;
+  const got = [], errs = new Set();
+  let done = 0;
+  const progress = () => shotMsg(`読み取り中… ${done} / ${files.length} 枚（1分ほどかかることがあります）`);
+  progress();
+  try {
+    const { default: Anthropic } = await import("../vendor/anthropic-sdk-1.3.0.js");
+    const client = new Anthropic({ apiKey: getKey(), dangerouslyAllowBrowser: true });
+    await Promise.all(files.map(async (f, i) => {
+      try { got[i] = await readPhoto(Anthropic, client, await toJpeg(f)); } catch (e) { errs.add(e.message || "読み取りに失敗しました。"); }
+      done++; progress();
+    }));
+  } catch { errs.add("読み取りの準備に失敗しました。電波の状態を確認してください。"); }
+  $("photo").disabled = false;
+  const all = got.flat().filter(Boolean), seen = new Set(), rows = [];
+  let known = 0, noId = 0;
+  for (const r of all) {
+    if (!r.id) { noId++; continue; }
+    const c = checkId(r.id);
+    if (seen.has(c.id)) continue; // 重なって写っている人
+    seen.add(c.id);
+    if (names[c.id] && (c.ok || names[c.id].name === r.name)) { known++; continue; }
+    const unsure = r.unsure ? "字に自信がありません。確かめてからチェックしてください" : "";
+    rows.push({ id: c.id, name: r.name, note: [c.note, unsure].filter(Boolean).join("。"), on: c.ok && !r.unsure });
+  }
+  const failed = files.filter((_, i) => !got[i]).length, t = [];
+  if (failed) t.push(`${failed}枚は読み取れませんでした。${[...errs].join(" ")}`);
+  if (all.length) t.push(rows.length ? `まだいない人が${rows.length}人いました。` : "新しい人はいませんでした。");
+  else if (!failed) t.push("名前が見つかりませんでした。DP ID と名前がはっきり写ったスクショで試してください。");
+  if (known) t.push(`登録ずみの${known}人はスルーしました。`);
+  if (noId) t.push(`DP ID が写っていない${noId}人は登録できません。`);
+  shotMsg(t.join(""), !!failed || !all.length);
+  if (rows.length) { shot = rows; renderShot(); }
+};
+
 // ---------- さがす
 // コピーするのは「ID 名前」の順。名前が分からなければ ID だけ
 const copyBtn = (id, name) => `<button class="btn cp" data-cp="${esc([id, name].filter(Boolean).join(" "))}">${id && name ? "IDと名前を" : id ? "IDを" : "名前を"}コピー</button>`;
@@ -228,6 +391,18 @@ $("importFile").onchange = async (ev) => {
 };
 
 // ---------- 設定
+function renderKey() {
+  const own = readKey(KEY_KEY);
+  $("keyStatus").textContent = own ? `設定済み（最後の4文字：${own.slice(-4)}）` : otherKey() ? "ほかのアプリに入れたキーを使います" : "未設定";
+  $("delKey").hidden = !own;
+}
+$("saveKey").onclick = () => {
+  const v = $("apiKey").value.replace(/[\s\u200b-\u200d\ufeff]/g, "");
+  if (!/^sk-ant-[A-Za-z0-9_-]{80,}$/.test(v)) { $("keyMsg").textContent = "APIキーの形ではないようです。sk-ant- で始まる長いキーを全部コピーして貼り付けてください。"; return; }
+  try { localStorage.setItem(KEY_KEY, v); } catch { $("keyMsg").textContent = "保存できませんでした。"; return; }
+  $("apiKey").value = ""; $("keyMsg").textContent = "保存しました。"; renderKey();
+};
+$("delKey").onclick = () => { try { localStorage.removeItem(KEY_KEY); } catch {} $("keyMsg").textContent = "このアプリのキーを消しました。"; renderKey(); };
 $("appVersion").textContent = APP_VERSION;
 $("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Date.now());
 
@@ -238,8 +413,7 @@ function showTab(t) {
 }
 for (const k of ["find", "data", "name", "set"]) $("tab-" + k).onclick = () => showTab(k);
 
-try { localStorage.removeItem("nursery.apiKey"); } catch {} // 前の版の写真読み取り用。もう使わない
-loadSheet(); loadNames(); renderNames(); renderSheet(); renderFind(); renderBackup();
+loadSheet(); loadNames(); renderNames(); renderSheet(); renderFind(); renderBackup(); renderKey(); renderShot();
 
 // 公開中の最新版と違えば読み込み直す（Safariが古いページを覚えていることがあるため）
 (async () => {
