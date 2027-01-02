@@ -1,5 +1,5 @@
 // 圏外でも開けるようにする。直したら CACHE の番号を上げる（全ファイルを取り直し、次に開いたときに新しくなる）
-const CACHE = "qr-1";
+const CACHE = "qr-2";
 const FILES = ["./", "app.js", "qrcode-generator-2.0.4.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

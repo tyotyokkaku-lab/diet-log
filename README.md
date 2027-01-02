@@ -306,6 +306,7 @@ Excelの「時間」と「給料」の2つの表を1つにまとめた、スマ�
 - 配るURLは `https://moji-qr.pages.dev/?openExternalBrowser=1`（アカウント名が入らないように Cloudflare Pages に載せている。後ろの部分は、LINEで開いたときにLINEの中ではなくSafari・Chromeで開かせるためのもの）
 - フォルダ名の頭の `_` は、GitHub Pages（`tyotyokkaku-lab.github.io/diet-log/`）に出さないため。取らない。`qr/sw.js` は、前のURLを開いたことのある携帯から保存分を消すためだけに残している
 - **直したら Cloudflare にも載せ直す**（mainに入れるだけでは `moji-qr.pages.dev` は変わらない）：`python3 _qr/tools/build_pages.py _worker.bundle` で1つにまとめ、`POST /accounts/<アカウントID>/pages/projects/moji-qr/deployments` に `manifest={}`・`branch=main`・`_worker.bundle=@_worker.bundle` をフォームで送る
+- 入力欄の薄い文字は「Amazonに登録しているメールアドレス」。メールアドレスを打ちやすいキーボードが出る（日本語にも切り替えられる）。何も入れていないときの模様は飾りで、読み取れるQRコードではない
 - 画像（PNG）として保存できる。iPhoneは共有の画面の「画像を保存」、Androidはダウンロード。「LINEなどで送る」もできる
 - 文字は端末の中だけでQRコードにする（どこにも送らず、保存もしない）。APIキー不要。日本語・絵文字はUTF-8で入れる。日本語で約980文字まで
 - ホーム画面に入れると圏外でも使える（`sw.js`）。直したら `sw.js` の `CACHE` の番号を上げる（上げないと古い画面のまま残る）
