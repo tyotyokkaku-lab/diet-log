@@ -1,6 +1,6 @@
 // おくすりチェック：処方された薬を「朝・夕・寝る前」ごとにチェックしていく
 (() => {
-  const APP_VERSION = '2026-12-08d';
+  const APP_VERSION = '2027-01-02a';
   const $ = (id) => document.getElementById(id);
 
   // ---------- 薬（お薬手帳の No.1〜8） ----------
@@ -519,4 +519,6 @@
     } catch {}
   })();
   document.getElementById('appVersion').textContent = APP_VERSION;
+  // 記録は残したまま、新しいページを読み込み直す
+  document.getElementById('forceUpdate').addEventListener('click', () => location.replace(location.pathname + '?v=' + Date.now()));
 })();

@@ -1,9 +1,11 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script><meta name="robots" content="noindex"><meta name="theme-color" content="#eef0ef"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="ふたり貯金"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-180.png"><link rel="manifest" href="/m/__BOX__.webmanifest">
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script>["gesturestart","gesturechange","gestureend"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener("touchmove",function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});</script><style>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable],[data-copy]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}</style>
+<script>(function(){function ok(t){t=t&&t.nodeType===3?t.parentNode:t;return !!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable],[data-copy]"))}["selectstart","contextmenu"].forEach(function(n){document.addEventListener(n,function(e){if(!ok(e.target))e.preventDefault()})})})();</script><style>html,body{overscroll-behavior:none}</style><script>(function(){var x0=0,y0=0,yp=0;document.addEventListener("touchstart",function(e){if(e.touches.length===1){x0=e.touches[0].clientX;y0=yp=e.touches[0].clientY}},{passive:true});document.addEventListener("touchmove",function(e){if(e.touches.length!==1||!e.cancelable)return;var t=e.touches[0],d=t.clientY-yp;yp=t.clientY;if(Math.abs(t.clientX-x0)>Math.abs(t.clientY-y0)||Math.abs(t.clientY-y0)<10)return;var el=e.target.nodeType===3?e.target.parentNode:e.target,sc=null;for(;el&&el.nodeType===1&&el!==document.body&&el!==document.documentElement;el=el.parentNode){var o=getComputedStyle(el).overflowY;if((o==="auto"||o==="scroll")&&el.scrollHeight>el.clientHeight+1){sc=el;break}}sc=sc||document.scrollingElement||document.documentElement;var top=sc.scrollTop<=0,bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1;if((top&&d>0)||(bot&&d<0))e.preventDefault()},{passive:false})})();</script><meta name="robots" content="noindex"><meta name="theme-color" content="#eef0ef"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="ふたり貯金"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-180.png"><link rel="manifest" href="/m/__BOX__.webmanifest">
 <title>ふたり貯金</title>
 <style>[hidden]{display:none!important}html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}input{-webkit-user-select:text;user-select:text}.pay .t{white-space:nowrap;font-size:clamp(12px,3.6vw,15px)!important}.wrap{padding-top:calc(32px + env(safe-area-inset-top,0px))!important}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
+html,body,button,input,select,textarea,label,a{touch-action:manipulation}
 /* VOICE everyday, a couple's shared savings jar
    IDEA the same ticket + two columns as their 旅行費用 page
    PICTURE the yellow ticket with the big balance, month dots per person
@@ -81,6 +83,7 @@ ul.log .x.arm{color:#c0392b;font-weight:900}
 details{margin-top:18px;color:var(--sub)}
 details summary{cursor:pointer;font-weight:700}
 .set{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:10px;margin-top:10px;align-items:end}
+.upd{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}.upd p{margin:0 0 8px;font-size:14px}.upd .btn{width:100%}
 .set label{font-size:14px;display:grid;gap:4px}
 .sync{display:flex;align-items:center;gap:8px;color:var(--sub);margin-top:18px;font-size:14px}
 .sync i{width:10px;height:10px;border-radius:50%;background:var(--ok);flex:none}
@@ -144,12 +147,16 @@ table.pb{width:100%;border-collapse:collapse;font-size:14px}
   </section>
 
   <details>
-    <summary>設定（毎月の金額・スタート時の残高）</summary>
+    <summary>設定</summary>
     <form class="set" id="sf">
       <label>毎月の入金額（1人あたり）<input id="monthly" class="amt" inputmode="numeric"></label>
       <label>スタート時の残高<input id="start" class="amt" inputmode="numeric"></label>
       <button class="btn ghost" type="submit">保存</button>
     </form>
+    <div class="upd">
+      <p>今のバージョン <span class="num">__BUILD__</span></p>
+      <button class="btn ghost" type="button" id="upd">最新バージョンに更新</button>
+    </div>
   </details>
 
   <div class="sync wait" id="sync"><i></i><span>接続中…</span></div>
@@ -264,6 +271,8 @@ $("#sf").addEventListener("submit",ev=>{
   mutate(()=>api("PUT","/config",next));
 });
 
+// ページは保存されない（no-store）ので、読み込み直せば必ず最新になる
+$("#upd").onclick=()=>location.reload();
 render();
 if(!BOX)setSync("bad","URLが正しくありません");
 else{

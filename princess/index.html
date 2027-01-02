@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="プリンセス">
-  <link rel="stylesheet" href="style.css?v=2026-12-30a">
+  <link rel="stylesheet" href="style.css?v=2027-01-02a">
 </head>
 <body>
 <div id="app">
@@ -26,7 +26,12 @@
     <button class="big" id="start">あそぶ</button>
     <button class="big sub" id="cont" hidden>つづきから</button>
     <button class="big sub" id="toAlbum">あるばむ</button>
-    <p class="ver">バージョン <span id="ver"></span></p>
+    <button id="toSet">せってい</button>
+  </div>
+  <div id="set" class="page" hidden>
+    <p class="ver">いまの バージョン <span id="ver"></span></p>
+    <button class="big" id="forceUpdate">あたらしく する</button>
+    <p class="ver">あるばむの しゃしんは きえないよ</p>
   </div>
   <div id="album" class="page" hidden><div id="photos"></div></div>
   <div id="stage" hidden>
@@ -41,6 +46,6 @@
   </footer>
   <footer id="show" hidden><div class="row"><button class="big sub" id="photo">しゃしんに のこす</button><button class="big sub" id="again">なおす</button></div><button class="big" id="fin">おしまい</button></footer>
 </div>
-<script type="module" src="app.js?v=2026-12-30a"></script>
+<script type="module" src="app.js?v=2027-01-02a"></script>
 </body>
 </html>

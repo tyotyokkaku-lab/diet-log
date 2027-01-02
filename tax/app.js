@@ -1,5 +1,6 @@
 // 内税計算 ＋ 現場計算（発泡スチロール処分費・運搬費）
 (() => {
+  const APP_VERSION = '2027-01-02a';
   const $ = (id) => document.getElementById(id);
 
   // 全角数字・カンマも受け付ける
@@ -40,11 +41,15 @@
   function show(view) {
     document.querySelectorAll("main.view").forEach((v) => { v.hidden = v.id !== 'view-' + view; });
     tabs.forEach((b) => b.classList.toggle('on', b.dataset.view === view));
-    save('tax.view', view);
+    if (view !== 'set') save('tax.view', view); // 次に開いたときは計算の画面から
     updateScroll();
   }
   tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
   show(load('tax.view') === 'site' ? 'site' : 'tax');
+
+  // ---------- 設定 ----------
+  $('appVersion').textContent = APP_VERSION;
+  $('forceUpdate').addEventListener('click', () => location.replace(location.pathname + '?v=' + Date.now()));
 
   // ---------- 内税計算 ----------
   {

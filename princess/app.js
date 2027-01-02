@@ -1,6 +1,6 @@
-import { princess, scene, tool, bubble, strayAt, twinkle, flower, heart } from "./art.js?v=2026-12-30a";
-import { unlock, setMute, rub, sfx, startSong, stopSong } from "./sound.js?v=2026-12-30a";
-const APP_VERSION = "2026-12-30a", STORE = "princess.v1", MAX = 40;
+import { princess, scene, tool, bubble, strayAt, twinkle, flower, heart } from "./art.js?v=2027-01-02a";
+import { unlock, setMute, rub, sfx, startSong, stopSong } from "./sound.js?v=2027-01-02a";
+const APP_VERSION = "2027-01-02a", STORE = "princess.v1", MAX = 40;
 const $ = (id) => document.getElementById(id), pickOne = (a) => a[Math.floor(Math.random() * a.length)], clone = (o) => JSON.parse(JSON.stringify(o));
 let S = { album: [], cur: null, mute: false };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch {}
@@ -35,8 +35,8 @@ const pic = (d, id, box, bg = true, extra = "") => `<svg xmlns="http://www.w3.or
 
 // ---------- ページ ----------
 function go(p) {
-  page = p; $("menu").hidden = p !== "menu"; $("album").hidden = p !== "album"; $("stage").hidden = p !== "play" && p !== "show"; $("foot").hidden = p !== "play"; $("show").hidden = p !== "show"; $("back").hidden = p === "menu" || p === "show";
-  $("title").textContent = p === "album" ? "あるばむ" : p === "show" ? "おひろめ" : p === "play" ? "おめかし" : ""; rub(0); drag = null;
+  page = p; $("menu").hidden = p !== "menu"; $("album").hidden = p !== "album"; $("set").hidden = p !== "set"; $("stage").hidden = p !== "play" && p !== "show"; $("foot").hidden = p !== "play"; $("show").hidden = p !== "show"; $("back").hidden = p === "menu" || p === "show";
+  $("title").textContent = p === "album" ? "あるばむ" : p === "set" ? "せってい" : p === "show" ? "おひろめ" : p === "play" ? "おめかし" : ""; rub(0); drag = null;
   if (p !== "show") stopSong(); if (p === "menu") menu(); if (p === "album") album();
 }
 function menu() {
@@ -51,6 +51,8 @@ function play(d) { D = d; foam = []; saved = false; go("play"); setTab(d.dirt.le
 $("start").onclick = () => { unlock(); sfx.pick(); play(plain()); };
 $("cont").onclick = () => { unlock(); sfx.pick(); play(clone(S.cur)); };
 $("toAlbum").onclick = () => { sfx.tap(); go("album"); };
+$("toSet").onclick = () => { sfx.tap(); go("set"); };
+$("forceUpdate").onclick = () => location.replace(location.pathname + "?v=" + Date.now());
 $("back").onclick = () => { sfx.tap(); keep(); go("menu"); };
 const keep = () => { if (page === "play" && D) { S.cur = clone(D); save(); } };
 addEventListener("pagehide", keep); document.addEventListener("visibilitychange", () => { if (document.hidden) { keep(); rub(0); } });

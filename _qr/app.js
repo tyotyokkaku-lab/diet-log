@@ -1,4 +1,5 @@
 "use strict";
+const APP_VERSION = "2027-01-02a"; // 直したら sw.js の CACHE と一緒に上げる
 const $ = id => document.getElementById(id);
 const ua = navigator.userAgent;
 const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -101,6 +102,27 @@ $("text").addEventListener("keydown", e => {
 document.addEventListener("click", e => { if (!e.target.closest("textarea, button")) $("text").blur(); });
 // iPhone はキーボードを出すと画面がずれたままになることがある
 $("text").addEventListener("blur", () => setTimeout(() => scrollTo(0, 0), 50));
+
+// 設定：圏外用に保存した画面を消して、最新を取り直す
+$("appVersion").textContent = APP_VERSION;
+$("openSet").addEventListener("click", () => { $("updMsg").textContent = ""; $("set").showModal(); });
+$("closeSet").addEventListener("click", () => $("set").close());
+$("set").addEventListener("click", e => { if (e.target === $("set")) $("set").close(); });
+$("forceUpdate").addEventListener("click", async () => {
+  $("forceUpdate").disabled = true;
+  $("updMsg").textContent = "更新しています…";
+  try {
+    // つながらないときに消すと開けなくなるので、先に確かめる
+    const r = await fetch("sw.js?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    if ("serviceWorker" in navigator) for (const g of await navigator.serviceWorker.getRegistrations()) await g.unregister();
+    if ("caches" in window) for (const k of await caches.keys()) if (k.startsWith("qr-")) await caches.delete(k);
+    location.reload();
+  } catch (e) {
+    $("updMsg").textContent = "更新できませんでした。電波のあるところでもう一度押してください。";
+    $("forceUpdate").disabled = false;
+  }
+});
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 update();
