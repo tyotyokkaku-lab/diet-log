@@ -1,5 +1,5 @@
 // 毎日のExcelシート（1人1行。dp_id と 365days_blocks_attended の列がある）を読む
-import { cleanId, cleanName } from "./store.js?v=2027-01-02f";
+import { cleanId, cleanName } from "./store.js?v=2027-01-02g";
 
 // シートの回数は前日まで。今日はその次の回になる：0→Day1、1〜3→Lv1（4回目まで）、4〜18→Lv2（5〜19回目）
 export const level = (n) => (n === null ? "blank" : n === 0 ? "day1" : n <= 3 ? "lv1" : n <= 18 ? "lv2" : "done");
@@ -64,9 +64,11 @@ export function findCols(table) {
   }
   return guess.length ? { id, name: near(guess) } : null;
 }
+// IDの列だと分かったあとは、形の変わったID（A で始まらないなど）も落とさない
+const inIdCol = (v) => { const s = String(v ?? "").normalize("NFKC").trim(); return /^[A-Z0-9]{8,20}$/.test(s) ? s : ""; };
 export function readNames(table, c = findCols(table)) {
   const m = new Map();
-  if (c) for (const r of table) { const name = isId(r[c.id]) && okName(r[c.name]); if (name) m.set(String(r[c.id]).trim(), name); }
+  if (c) for (const r of table) { const id = inIdCol(r[c.id]), name = id && okName(r[c.name]); if (name) m.set(id, name); }
   return [...m].map(([id, name]) => ({ id, name }));
 }
 export const readText = (text) => { const t = textTable(text); return { sheet: readTable(t), names: readNames(t) }; };
@@ -141,7 +143,7 @@ async function readXlsx(buf) {
     const t = readRows(x, strs);
     if (use) out.sheet = readTable(t);
     const names = cols ? readNames(t, cols) : [];
-    if (names.length) out.from.push(s.name);
+    if (names.length) out.from.push(`${s.name} ${names.length}人`);
     for (const n of names) if (!got.has(n.id)) got.set(n.id, n);
   }
   out.names = [...got.values()];

@@ -18,7 +18,8 @@ export function search(list, q) {
   const words = tokens(q).map(loose), id = queryId(q);
   if (!words.length) return [];
   return list.filter((d) => (id && looseId(d.id).includes(id)) || words.every((w) => loose(d.name).includes(w)) ||
-    loose(d.name).includes(words.join("")) || (d.memo && loose(d.memo).includes(words.join(""))));
+    loose(d.name).includes(words.join("")) || tokens(d.name).reverse().map(loose).join("").includes(words.join("")) || // 「名 姓」の順で入っていても「姓名」でさがせる
+    (d.memo && loose(d.memo).includes(words.join(""))));
 }
 
 // 読み取った1行が台帳のだれか。target が null なら新しい人。warn があるときは、選ばない限り保存しない。block は保存できない

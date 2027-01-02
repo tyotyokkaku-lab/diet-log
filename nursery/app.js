@@ -1,7 +1,7 @@
-import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02f";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02f";
+import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02g";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02g";
 
-const APP_VERSION = "2027-01-02f";
+const APP_VERSION = "2027-01-02g";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const DB_KEY = "nursery.drivers";
 const DRAFT_KEY = "nursery.draft"; // sessionStorage：登録前の確認の途中
