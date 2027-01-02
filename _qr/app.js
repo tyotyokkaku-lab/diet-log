@@ -53,8 +53,7 @@ function update() {
   if (current) $("img").src = current; else $("img").removeAttribute("src");
   $("img").hidden = !current;
   $("empty").hidden = !!current;
-  $("empty").textContent = text ? "文字が多すぎてQRコードにできません" : "文字を入れると、ここにQRコードが出ます";
-  $("msg").textContent = text && !q ? "文字を減らしてください。日本語は約980文字までです。"
+  $("msg").textContent = text && !q ? "文字が多すぎてQRコードにできません。減らしてください。日本語は約980文字までです。"
     : q && q.getModuleCount() > 97 ? "文字が多いので、読み取りにくいことがあります。" : "";
   $("save").disabled = $("send").disabled = !current;
 }
