@@ -89,7 +89,7 @@ export function parse(text) {
       const words = cell.replace(NO, " ").replace(YES, " ").replace(/[()[\]{}:：;●・*]+(?=\s|$)|(^|\s)[()[\]{}●・*-]+/g, " ").split(/\s+/).filter(Boolean);
       const rest = words.filter((w) => {
         const t = w.replace(/^[(\[]|[)\]]$/g, "");
-        if (!id && ID.test(t)) { id = t.toUpperCase(); return false; }
+        if (!id && (ID.test(t) || /^A[A-Z]{11,15}$/.test(t))) { id = t.toUpperCase(); return false; }
         return !JUNK.test(t);
       });
       if (rest.length) names.push(rest.join(" "));

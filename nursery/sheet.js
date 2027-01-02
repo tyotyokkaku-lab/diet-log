@@ -1,5 +1,5 @@
 // 毎日のExcelシート（1人1行。dp_id と 365days_blocks_attended の列がある）を読む
-import { cleanId, cleanName } from "./store.js?v=2027-01-02e";
+import { cleanId, cleanName } from "./store.js?v=2027-01-02f";
 
 // シートの回数は前日まで。今日はその次の回になる：0→Day1、1〜3→Lv1（4回目まで）、4〜18→Lv2（5〜19回目）
 export const level = (n) => (n === null ? "blank" : n === 0 ? "day1" : n <= 3 ? "lv1" : n <= 18 ? "lv2" : "done");
@@ -40,7 +40,8 @@ export function readTable(table) {
 }
 
 // ---------- 名前と DP ID の組を探す（どのシートでも、見出しの名前が違っていてもよいように中身で見分ける）
-const isId = (v) => /^A(?=[A-Z]*\d)[A-Z0-9]{9,15}$/.test(String(v ?? "").trim());
+// 数字が1つも入っていないIDもある（その場合は12文字以上）
+const isId = (v) => /^A(?:(?=[A-Z]*\d)[A-Z0-9]{9,15}|[A-Z]{11,15})$/.test(String(v ?? "").trim());
 const NAME_HEAD = /(dp|transporter|driver|provider|da|ドライバー|配達員|メンバー)_?(name|名)|^(name|名前|氏名|お名前)$/;
 const okName = (v) => { const s = cleanName(v); return s.length >= 2 && s.length <= 40 && !/^[#\d]/.test(s) && !isId(s) && /\p{L}/u.test(s) ? s : ""; };
 export function findCols(table) {
