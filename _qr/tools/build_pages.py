@@ -1,5 +1,5 @@
-"""qr/ のファイルを1つにまとめて、Cloudflare Pages（moji-qr）に載せる _worker.bundle を作る。
-使い方: python3 qr/tools/build_pages.py 出力先   （載せ方は README）"""
+"""_qr/ のファイルを1つにまとめて、Cloudflare Pages（moji-qr）に載せる _worker.bundle を作る。
+使い方: python3 _qr/tools/build_pages.py 出力先   （載せ方は README）"""
 import base64, json, pathlib, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
