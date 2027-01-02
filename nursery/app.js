@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02u";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02u";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02v";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02v";
 
-const APP_VERSION = "2027-01-02u";
+const APP_VERSION = "2027-01-02v";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -16,7 +16,7 @@ const jp = (d) => d.split("-").map(Number).join("/");
 
 // ---------- データ（毎日入れ替えるシート）と、ずっと残す名前
 let names = {}; // ずっと残す名前 { DP ID: { name, d: 登録した日 } }
-let sheet = null, sheetFilter = "all";
+let sheet = null;
 // 5万人分あると localStorage（約5MB）に入りきらないことがあるので、IndexedDB に入れる
 function sheetDb(mode, fn) {
   return new Promise((resolve, reject) => {
@@ -111,16 +111,11 @@ const past = (r) => (r.n === null ? "" : `今まで${num(r.n)}回受託`);
 const stale = () => (!sheet || isToday() ? "" : `<p class="old">${sheet.date ? `${jp(sheet.date)} のシートです。今日のシートではありません。` : "シートに日付がありません。今日のものか確かめてください。"}</p>`);
 function renderSheet() {
   if (!sheet) { $("sheetView").innerHTML = `<p class="hint">まだシートが入っていません。</p>`; return; }
-  const n = {};
-  for (const r of sheet.rows) n[level(r.n)] = (n[level(r.n)] || 0) + 1;
-  if (sheetFilter !== "all" && !n[sheetFilter]) sheetFilter = "all";
-  const list = sheet.rows.filter((r) => sheetFilter === "all" || level(r.n) === sheetFilter);
+  const list = sheet.rows;
   $("sheetView").innerHTML = `${stale()}<h2>${sheet.date ? jp(sheet.date) + " のシート" : "入っているシート"}　${num(sheet.rows.length)}人</h2>
-    <div class="chips">${[["all", "すべて", sheet.rows.length], ...Object.keys(LEVEL).filter((k) => n[k]).map((k) => [k, LEVEL[k], n[k]])].map(([k, t, c]) => `<button data-lv="${k}" aria-pressed="${sheetFilter === k}">${t} ${num(c)}</button>`).join("")}</div>
     <ul class="list">${list.slice(0, 300).map((r) => { const lv = level(r.n), name = nameOf(r.id); return `<li><div class="li"><span class="who"><span class="name" data-copy>${esc(name || r.id)}</span><span class="meta">${esc([name && r.id, r.st, r.rg, turn(r), past(r)].filter(Boolean).join("　"))}</span></span><span class="tag ${LV_CLS[lv]}">${LV_CLS[lv] === "yes" ? LEAF : ""}${LEVEL[lv]}</span></div></li>`; }).join("")}</ul>
     ${list.length > 300 ? `<p class="hint">ほかに${num(list.length - 300)}人います。「さがす」でさがせます。</p>` : ""}`;
 }
-$("sheetView").onclick = (e) => { const b = e.target.closest("[data-lv]"); if (b) { sheetFilter = b.dataset.lv; renderSheet(); } };
 const num = (n) => n.toLocaleString("ja-JP");
 function sheetMsg(t, err) { $("sheetMsg").textContent = t; $("sheetMsg").classList.toggle("err", !!err); }
 // 読めなかったときは、前のシートをそのまま残す
@@ -160,7 +155,7 @@ async function setSheet({ sheet: s, names: list, from = [] }) {
   if (!s) return sheetMsg("シートを読み取れませんでした。dp_id と 365days_blocks_attended の列があるシートか確かめてください。", true);
   let saved = true;
   try { await sheetDb("readwrite", (st) => st.put(s, "now")); localStorage.removeItem("nursery.sheet"); } catch { saved = false; }
-  useSheet(s); sheetFilter = "all";
+  useSheet(s);
   sheetMsg(`${num(s.rows.length)}人分を入れました。「さがす」で調べられます。` + (saved ? "" : "ただしシートは保存できなかったので、アプリを閉じると消えます。") + (tail || "名前と DP ID の表は、ありませんでした。"), !saved);
   renderSheet(); renderFind();
 }
