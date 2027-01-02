@@ -1,7 +1,7 @@
-import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02g";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02g";
+import { LABEL, search, match, setDriver, add, apply, uniq, parse, merge, valid, cleanId, cleanName, sameName, looseId, queryId } from "./store.js?v=2027-01-02h";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02h";
 
-const APP_VERSION = "2027-01-02g";
+const APP_VERSION = "2027-01-02h";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const DB_KEY = "nursery.drivers";
 const DRAFT_KEY = "nursery.draft"; // sessionStorage：登録前の確認の途中
@@ -206,6 +206,13 @@ $("sheetFile").onchange = async (ev) => {
 // ---------- さがす
 let filter = "all";
 const since = (d) => { const l = d.log[d.log.length - 1]; return l ? `${jp(l.d)} に記録` : ""; };
+// コピーするのは「ID 名前」の順。名前が分からなければ ID だけ
+const copyBtn = (id, name) => `<button class="btn cp" data-cp="${esc([id, name].filter(Boolean).join(" "))}">${id && name ? "IDと名前を" : id ? "IDを" : "名前を"}コピー</button>`;
+async function copyText(b, text) {
+  const label = b.dataset.label ||= b.textContent;
+  try { await navigator.clipboard.writeText(text); b.textContent = "✅ コピーしました"; } catch { b.textContent = "コピーできませんでした"; }
+  setTimeout(() => { b.textContent = label; }, 1800);
+}
 function renderFind() {
   const q = $("q").value.trim(), count = (s) => drivers.filter((d) => d.st === s).length;
   $("total").textContent = `登録 ${drivers.length}人`;
@@ -222,19 +229,19 @@ function renderFind() {
     const sheetIds = new Set(inSheet.map((r) => r.id)), hits = found.filter((d) => !sheetIds.has(d.id)), rest = known.filter((r) => !sheetIds.has(r.id) && !drivers.some((d) => d.id === r.id));
     const top = inSheet.slice(0, 50).map((r) => {
       const lv = level(r.n), d = drivers.find((x) => x.id === r.id);
-      return `<button class="hit ${LV_CLS[lv]}" ${d ? `data-k="${esc(d.k)}"` : `data-new="${r.id}"`}>${LV_CLS[lv] === "yes" ? LEAF : ""}<div>
+      return `<div class="hit ${LV_CLS[lv]}">${LV_CLS[lv] === "yes" ? LEAF : ""}<div>
       <span class="ans">${LV_ANS[lv]}</span>${turn(r) ? `<span class="turn">${turn(r)}</span><span class="past">${past(r)}</span>` : ""}
-      <span class="name">${esc(nameOf(r.id) || r.id)}</span>
-      <span class="meta">${esc([nameOf(r.id) && r.id, r.st, r.rg, d?.memo].filter(Boolean).join("　"))}</span></div></button>`;
+      <span class="name" data-copy>${esc(nameOf(r.id) || r.id)}</span>
+      <span class="meta">${esc([nameOf(r.id) && r.id, r.st, r.rg, d?.memo].filter(Boolean).join("　"))}</span>${copyBtn(r.id, nameOf(r.id))}</div></div>`;
     }).join("") + (inSheet.length > 50 ? `<p class="hint">ほかに${num(inSheet.length - 50)}人います。もう少し長く入れてください。</p>` : "");
     if (inSheet.length) { $("hits").innerHTML = stale() + top + (hits.length ? `<h2>シートにいない、登録した人</h2>` : ""); } else $("hits").innerHTML = sheet && hits.length ? `<p class="hint">シートにはいません。登録した内容を出しています。</p>` : "";
-    $("hits").innerHTML += hits.slice(0, 50).map((d) => `<button class="hit ${CLS[d.st]}" data-k="${esc(d.k)}">${d.st === "yes" ? LEAF : ""}<div>
+    $("hits").innerHTML += hits.slice(0, 50).map((d) => `<div class="hit ${CLS[d.st]}">${d.st === "yes" ? LEAF : ""}<div>
       <span class="ans">${{ yes: "nursery です", no: "nursery ではない", "": "まだ未確認" }[d.st]}</span>
       <span class="name">${esc(d.name)}</span>
-      <span class="meta">${[d.id, since(d), d.memo].filter(Boolean).map(esc).join("　")}</span></div></button>`).join("") +
+      <span class="meta">${[d.id, since(d), d.memo].filter(Boolean).map(esc).join("　")}</span>${copyBtn(d.id, d.name)}</div></div>`).join("") +
       (hits.length > 50 ? `<p class="hint">ほかに${hits.length - 50}人います。もう少し長く入れてください。</p>` : "") +
-      rest.slice(0, 50).map((r) => `<button class="hit unk" data-new="${r.id}"><div><span class="ans">${sheet ? "シートにいません" : "シートがまだです"}</span><span class="name">${esc(r.name)}</span><span class="meta">${r.id}</span></div></button>`).join("") +
-      (hits.length || inSheet.length || rest.length ? "" : `<div class="none"><b>${sheet ? "シートにも登録にもいません" : "登録がありません"}</b><p>nursery かどうかは、まだ分かりません。</p><button class="btn primary" id="addq">「${esc(q)}」を登録する</button></div>`);
+      rest.slice(0, 50).map((r) => `<div class="hit unk"><div><span class="ans">${sheet ? "シートにいません" : "シートがまだです"}</span><span class="name">${esc(r.name)}</span><span class="meta">${r.id}</span>${copyBtn(r.id, r.name)}</div></div>`).join("") +
+      (hits.length || inSheet.length || rest.length ? "" : `<div class="none"><b>${sheet ? "シートにも登録にもいません" : "登録がありません"}</b><p>nursery かどうかは、まだ分かりません。</p></div>`);
     return;
   }
   const list = drivers.filter((d) => filter === "all" || d.st === filter).sort(byName);
@@ -252,11 +259,7 @@ $("hits").onclick = (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.id === "first") return showTab("data");
-  if (b.id === "addq") {
-    const [r] = parse($("q").value); // ID らしければ ID の欄に入れる
-    return openForm(null, r || { name: $("q").value });
-  }
-  if (b.dataset.new) return openForm(null, { id: b.dataset.new, name: nameOf(b.dataset.new), st: LV_CLS[level((sheet?.rows || []).find((r) => r.id === b.dataset.new)?.n ?? null)] === "no" ? "no" : "yes" });
+  if (b.dataset.cp) return copyText(b, b.dataset.cp);
   openForm(drivers.find((d) => d.k === b.dataset.k));
 };
 
