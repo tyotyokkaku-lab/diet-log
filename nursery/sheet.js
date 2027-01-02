@@ -1,5 +1,5 @@
 // 毎日のExcelシート（1人1行。dp_id と 365days_blocks_attended の列がある）を読む
-import { cleanId, cleanName } from "./store.js?v=2027-01-02v";
+import { cleanId, cleanName } from "./store.js?v=2027-01-02w";
 
 // シートの回数は前日まで。今日はその次の回になる：0→Day1、1〜3→Lv1（4回目まで）、4〜18→Lv2（5〜19回目）
 export const level = (n) => (n === null ? "blank" : n === 0 ? "day1" : n <= 3 ? "lv1" : n <= 18 ? "lv2" : "done");

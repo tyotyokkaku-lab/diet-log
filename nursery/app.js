@@ -1,7 +1,7 @@
-import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02v";
-import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02v";
+import { search, cleanId, cleanName, looseId, queryId } from "./store.js?v=2027-01-02w";
+import { level, LEVEL, readText, readFile } from "./sheet.js?v=2027-01-02w";
 
-const APP_VERSION = "2027-01-02v";
+const APP_VERSION = "2027-01-02w";
 const BACKUP_KEY = "nursery.backupAt";
 const MODEL = "claude-opus-5-6"; // スクショの読み取りに使うAIのモデル
 const KEY_KEY = "nursery.apiKey";
@@ -360,7 +360,7 @@ function renderFind() {
   const q = $("q").value.trim();
   $("clear").hidden = !$("q").value;
   if (!q) {
-    $("hits").innerHTML = sheet ? `${stale()}<div class="none"><b>${num(sheet.rows.length)}人のシートからさがせます</b><p>上に DP ID か名前を入れてください。一部だけでもさがせます。</p></div>`
+    $("hits").innerHTML = sheet ? `${stale()}<div class="none"><b>${num(sheet.rows.length)}人のシートからさがせます</b><p>上に DP ID か名前を入れてください。<br>一部だけでもさがせます。</p></div>`
       : `<div class="none"><b>まだシートが入っていません</b><p>「データ」に今日のシートを入れると、DP ID でさがせます。</p><button class="btn primary" id="first">シートを入れる</button></div>`;
     return;
   }
