@@ -90,3 +90,6 @@ details .row{margin:6px 0}
 #shotRows .pick input{width:24px;height:24px;margin:0;accent-color:var(--leaf-g)}
 #shotRows .note{font-size:13px;font-weight:600;color:var(--warn)}
 #shotRows .note:empty{display:none}
+.fresh-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#freshList{margin-top:10px}
+#freshList .hint{padding:10px 0}
