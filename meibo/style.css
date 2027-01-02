@@ -47,7 +47,8 @@ header .tabs{display:grid;grid-template-columns:1fr 1fr;min-height:0}
 #result:empty{display:none}
 .group{border-radius:12px;padding:14px;background:var(--card);border:1px solid var(--line)}
 .group h2{display:flex;justify-content:space-between;align-items:baseline}
-.group h2 .copy{margin-left:10px;padding:4px 16px;font-size:15px}
+.group h2{align-items:center}
+.group h2 .cp{margin:-4px 0 -4px 4px;min-height:44px;width:44px;vertical-align:middle}
 .group h2 b{font-size:24px;line-height:1.2}
 .group h2 b small{font-size:14px}
 .group.add{background:var(--add-bg);border-color:transparent}.group.add h2{color:var(--add)}
@@ -56,8 +57,8 @@ header .tabs{display:grid;grid-template-columns:1fr 1fr;min-height:0}
 .group ul{list-style:none;margin:8px 0 0;padding:0}
 .group li{padding:8px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
 .group .name{font-size:19px;font-weight:700}
-.who{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.who .time{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.who{display:flex;align-items:center;gap:4px}
+.who .time{margin-left:auto;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
 .group .meta{font-size:13px;overflow-wrap:anywhere}
 .pair{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline}
 .pair span{font-size:13px}
@@ -88,3 +89,5 @@ input:not([type=file]){font:inherit;font-size:16px;width:100%;min-height:44px;pa
 .cp:active{opacity:.5}
 .tag{flex:none;font-size:11px;font-weight:700;padding:1px 6px;border-radius:99px}
 .tag.add{color:var(--add);background:var(--add-bg)}.tag.can{color:var(--can);background:var(--can-bg)}.tag.chk{color:var(--chk);background:var(--chk-bg)}
+.who .cp{width:44px;min-height:40px}
+.who .name,.who .meta{min-width:0;overflow-wrap:anywhere}

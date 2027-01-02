@@ -1,7 +1,7 @@
 import Anthropic from "../vendor/anthropic-sdk-1.3.0.js";
-import { compare, gaps, pairKey } from "./match.js?v=2027-01-02b";
+import { compare, gaps, pairKey } from "./match.js?v=2027-01-02c";
 
-const APP_VERSION = "2027-01-02b";
+const APP_VERSION = "2027-01-02c";
 const MODEL = "claude-opus-5-6"; // 写真の読み取りに使うAIのモデル
 const KEY_KEY = "meibo.apiKey";
 const OTHER_KEYS = ["dietlog.apiKey", "shiftcal.apiKey", "mahjong.apiKey"]; // 同じサイトのほかのアプリに入れたキーも使う
@@ -117,6 +117,7 @@ const PROMPT = `配達ドライバーの一覧が写った写真です。まず�
 - 名前は写っている字のとおりに書き写してください。姓と名の順番や間の空白もそのままにします。よくある名前に直したり、異体字（邊・邉・辺、嶋・島、埜・野、薗・園など）を別の字に置き換えたりしないでください。
 - 端で一部が切れている行も、名前が読めれば入れてください。名前の字に少しでも迷ったら unsure を true にしてください。
 - time は開始の時刻だけです。sheet の「6 時間」のようなシフトの長さは時刻ではないので入れないでください。画面の一番上に出ているスマホの時計も入れないでください。開始時刻の列が写っていないか切れているときは空文字にし、推測で入れないでください。
+- id はそのまま貼り付けて使うので、1文字ずつ正確に書き写してください。0 と O、1 と I、5 と S、8 と B に気をつけてください。
 - 見出しの行は入れないでください。写っていない行を想像で足さないでください。`;
 
 async function readPhoto(client, photo) {
@@ -190,6 +191,8 @@ const ready = () => allRead() && SIDES.every((s) => of(s).length);
 const paperMeta = (r) => [r.no ? "No." + r.no : "", r.route].filter(Boolean).join("　");
 const sheetMeta = (r) => [r.id, r.no ? r.no + "行目" : ""].filter(Boolean).join("　");
 
+const cpBtn = (text, what) => `<button class="cp" data-cp="${esc(text)}" aria-label="${what}「${esc(text)}」をコピー">📋</button>`;
+
 function warnings(r) {
   const w = [];
   of("paper").forEach((p, i) => {
@@ -211,8 +214,8 @@ function renderResult() {
   if (busy || !ready()) { last = null; $("result").innerHTML = ""; return; }
   const r = last = compare(all("paper"), all("sheet"), decisions());
   const w = warnings(r);
-  const group = (cls, title, sub, list, meta) => `<section class="group ${cls}"><h2><span>${title}${cls === "can" && list.length ? `<button class="btn copy" id="copyCan" aria-label="キャンセルDP全員の名前をコピー">コピー</button>` : ""}</span><b>${list.length}<small>人</small></b></h2><p class="hint">${sub}</p>${
-    list.length ? `<ul>${list.map((x) => `<li><div class="who"><div class="name" data-copy>${esc(x.name)}</div>${x.time ? `<div class="time">${esc(x.time)}</div>` : ""}</div><div class="meta" data-copy>${esc(meta(x))}</div></li>`).join("")}</ul>` : ""}</section>`;
+  const group = (cls, title, sub, list, meta) => `<section class="group ${cls}"><h2><span>${title}${cls === "can" && list.length ? `<button class="cp" id="copyCan" aria-label="キャンセルDP全員の名前をコピー">📋</button>` : ""}</span><b>${list.length}<small>人</small></b></h2><p class="hint">${sub}</p>${
+    list.length ? `<ul>${list.map((x) => `<li><div class="who"><div class="name" data-copy>${esc(x.name)}</div>${cls === "add" ? cpBtn(x.name, "名前") : ""}${x.time ? `<div class="time">${esc(x.time)}</div>` : ""}</div>${cls === "add" && x.id ? `<div class="who"><div class="meta" data-copy>${esc(x.id)}</div>${cpBtn(x.id, "DP ID")}${x.no ? `<div class="meta">${x.no}行目</div>` : ""}</div>` : `<div class="meta" data-copy>${esc(meta(x))}</div>`}</li>`).join("")}</ul>` : ""}</section>`;
   $("result").innerHTML =
     (r.check.length ? `<section class="group chk"><h2>要確認<b>${r.check.length}<small>組</small></b></h2><p class="hint">名前が少しだけ違います。同じ人か選んでください。「同じ人」は覚えて、次からは聞きません。</p><ul>${r.check.map((c, i) =>
       `<li><div class="pair"><span>紙</span><div class="name">${esc(c.p.name)}</div><span>シート</span><div class="name">${esc(c.s.name)}</div></div>
@@ -239,7 +242,7 @@ $("result").onclick = (ev) => {
     render();
     return;
   }
-  if (ev.target.id === "copyCan") copyText(ev.target, last.canceled.map((x) => x.name).join("\n")); // 名前だけを1行ずつ
+  if (ev.target.id === "copyCan") copyText(ev.target, last.canceled.map((x) => x.name).join("\n"), "✅", "❌"); // 名前だけを1行ずつ
   if (ev.target.id === "copy") {
     // 貼り付け先の様式：「●Noshow」の下にキャンセルDPの名前を1行ずつ
     copyText(ev.target, "●Noshow\n" + (last.canceled.map((x) => x.name).join("\n") || "なし"));
@@ -260,12 +263,12 @@ function renderDps() {
   const TAG = { add: "追加", can: "キャンセル", chk: "要確認" };
   $("dp-n").textContent = list.length ? `（${list.length}人）` : "";
   $("dp-empty").hidden = list.length > 0;
-  $("dp-list").innerHTML = list.map((x) => `<li><span class="name" data-copy>${esc(x.name)}</span>${x.tag ? `<span class="tag ${x.tag}">${TAG[x.tag]}</span>` : ""}<span class="meta">${esc(x.meta)}</span><span class="time">${esc(x.time)}</span><button class="cp" data-name="${esc(x.name)}" aria-label="${esc(x.name)} をコピー">📋</button></li>`).join("");
+  $("dp-list").innerHTML = list.map((x) => `<li><span class="name" data-copy>${esc(x.name)}</span>${x.tag ? `<span class="tag ${x.tag}">${TAG[x.tag]}</span>` : ""}<span class="meta">${esc(x.meta)}</span><span class="time">${esc(x.time)}</span>${cpBtn(x.name, "名前")}</li>`).join("");
 }
-$("dp-list").onclick = (ev) => {
-  const b = ev.target.closest("[data-name]");
-  if (b) copyText(b, b.dataset.name, "✅", "❌");
-};
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-cp]");
+  if (b) copyText(b, b.dataset.cp, "✅", "❌");
+});
 function showTab(t) {
   for (const k of ["check", "list"]) {
     $("pane-" + k).hidden = k !== t;
